@@ -61,7 +61,8 @@ describe("ClinicPicker", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Selecione a clínica" })).toBeTruthy();
-    expect(screen.getByText("Plataforma Teste")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "CuraDesk" })).toBeTruthy();
+    expect(screen.getByText(/^Plataforma Teste ·/)).toBeTruthy();
 
     await userEvent.setup().click(screen.getByRole("button", { name: /Clínica Boa Vista/ }));
 

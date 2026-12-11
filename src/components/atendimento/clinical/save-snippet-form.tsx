@@ -14,7 +14,7 @@ interface SaveSnippetFormProps {
 }
 
 const INPUT_CLASS =
-  "w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]";
+  "w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent";
 
 /** Saves text selected in a SOAP field as a personal `SOAP_SNIPPET`. */
 export function SaveSnippetForm({ section, text, onCancel, onSaved }: SaveSnippetFormProps) {
@@ -57,13 +57,13 @@ export function SaveSnippetForm({ section, text, onCancel, onSaved }: SaveSnippe
   }
 
   return (
-    <div className="mt-1.5 space-y-1.5 rounded-lg border border-[#9ED8DF] bg-[#F4FAFB] p-2">
-      <p className="line-clamp-2 text-[11px] text-[#263547]/75">“{text}”</p>
+    <div className="mt-1.5 space-y-1.5 rounded-lg border border-primary-300 bg-neutral-50 p-2">
+      <p className="line-clamp-2 text-[11px] text-neutral-900/75">“{text}”</p>
       <div className="grid gap-1.5 sm:grid-cols-2">
         <div>
           <label
             htmlFor={`${idPrefix}-title`}
-            className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
+            className="mb-0.5 block text-[11px] font-semibold text-neutral-900"
           >
             Nome do trecho
           </label>
@@ -80,7 +80,7 @@ export function SaveSnippetForm({ section, text, onCancel, onSaved }: SaveSnippe
         <div>
           <label
             htmlFor={`${idPrefix}-trigger`}
-            className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
+            className="mb-0.5 block text-[11px] font-semibold text-neutral-900"
           >
             Atalho (opcional)
           </label>
@@ -95,9 +95,11 @@ export function SaveSnippetForm({ section, text, onCancel, onSaved }: SaveSnippe
           />
         </div>
       </div>
-      <p className="text-[11px] text-[#263547]/65">Modelos não devem conter dados de pacientes.</p>
+      <p className="text-[11px] text-neutral-900/65">
+        Modelos não devem conter dados de pacientes.
+      </p>
       {error !== null && (
-        <p role="alert" className="text-[11px] font-medium text-red-800">
+        <p role="alert" className="text-[11px] font-medium text-danger-800">
           {error}
         </p>
       )}
@@ -105,7 +107,7 @@ export function SaveSnippetForm({ section, text, onCancel, onSaved }: SaveSnippe
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-md border border-slate-300 px-2 py-0.5 text-[11px] font-semibold text-[#263547]"
+          className="rounded-md border border-neutral-300 px-2 py-0.5 text-[11px] font-semibold text-neutral-900"
         >
           Cancelar
         </button>
@@ -115,7 +117,7 @@ export function SaveSnippetForm({ section, text, onCancel, onSaved }: SaveSnippe
           onClick={() => {
             void handleSave();
           }}
-          className="rounded-md bg-[#1E7A84] px-2 py-0.5 text-[11px] font-semibold text-white disabled:opacity-60"
+          className="rounded-md bg-primary-600 px-2 py-0.5 text-[11px] font-semibold text-white disabled:opacity-60"
         >
           {isSaving ? "Salvando..." : "Salvar trecho"}
         </button>

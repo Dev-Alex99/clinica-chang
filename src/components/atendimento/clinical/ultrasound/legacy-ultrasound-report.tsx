@@ -25,13 +25,13 @@ export function LegacyUltrasoundReport({
   const lines = specialtyPayloadLinesPtBr(payload);
   return (
     <div className="space-y-3">
-      <p className="rounded-lg border border-[#C3E7EC] bg-[#E6F6F8]/60 px-3 py-2 text-xs text-[#263547]">
+      <p className="rounded-lg border border-neutral-200 bg-primary-50/60 px-3 py-2 text-xs text-neutral-900">
         {disabled
           ? "Laudo no formato anterior aos tipos de exame: exibido como foi registrado, somente leitura."
           : "Rascunho no formato anterior aos tipos de exame: conclua-o neste formato."}
       </p>
       {disabled ? (
-        <ul className="space-y-1 text-sm text-[#263547]">
+        <ul className="space-y-1 text-sm text-neutral-900">
           {lines.map((line, index) => (
             // The lines never reorder, and two findings may read the same.
             <li key={`${String(index)}-${line}`}>{line}</li>

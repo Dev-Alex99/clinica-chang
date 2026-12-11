@@ -126,13 +126,13 @@ export function UltrasoundAttachments({
   }
 
   return (
-    <div className="rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-4">
+    <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
+          <h4 className="text-xs font-bold uppercase tracking-wide text-primary-700">
             Documentos anexos (PDF)
           </h4>
-          <p className="text-xs text-[#263547]/70">
+          <p className="text-xs text-neutral-900/70">
             Laudos externos, pedidos e outros documentos em PDF (máx. 15 MB por arquivo).
           </p>
         </div>
@@ -150,7 +150,7 @@ export function UltrasoundAttachments({
           />
           <label
             htmlFor={inputId}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#263547] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] ${
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-primary-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-700 ${
               isUploading ? "pointer-events-none opacity-60" : ""
             }`}
           >
@@ -162,16 +162,16 @@ export function UltrasoundAttachments({
       {uploadError !== null && (
         <div
           role="alert"
-          className="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800"
+          className="mt-2 rounded-lg border border-danger-300 bg-danger-50 px-3 py-2 text-xs text-danger-800"
         >
           {uploadError}
         </div>
       )}
 
       {isLoading ? (
-        <p className="mt-3 text-xs text-[#263547]/80">Carregando anexos...</p>
+        <p className="mt-3 text-xs text-neutral-900/80">Carregando anexos...</p>
       ) : attachments.length === 0 ? (
-        <p className="mt-3 text-xs text-[#263547]/80">
+        <p className="mt-3 text-xs text-neutral-900/80">
           Nenhum documento anexado a este atendimento.
         </p>
       ) : (
@@ -182,11 +182,11 @@ export function UltrasoundAttachments({
         <section aria-labelledby={earlierHeadingId} className="mt-4">
           <h5
             id={earlierHeadingId}
-            className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
+            className="text-xs font-bold uppercase tracking-wide text-primary-700"
           >
             Imagens anteriores
           </h5>
-          <p className="text-xs text-[#263547]/70">
+          <p className="text-xs text-neutral-900/70">
             Enviadas antes das imagens do laudo: somente consulta, não entram no PDF.
           </p>
           <AttachmentLinkList attachments={earlierImages} />

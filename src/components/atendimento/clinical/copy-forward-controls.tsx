@@ -76,7 +76,7 @@ export const CopyForwardControl = memo(function CopyForwardControl({
   return (
     <span className="flex flex-wrap items-center gap-1">
       {needsReview && (
-        <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+        <span className="rounded-full border border-warning-300 bg-warning-50 px-2 py-0.5 text-[11px] font-semibold text-warning-900">
           <span>Copiado — revise</span>
           {author !== null && <span className="font-normal"> ({author})</span>}
         </span>
@@ -93,7 +93,7 @@ export const CopyForwardControl = memo(function CopyForwardControl({
               setIsConfirming(true);
             }
           }}
-          className="min-h-7 rounded-md border border-[#C3E7EC] px-1.5 py-0.5 text-[11px] font-semibold text-[#1E7A84] hover:bg-[#E6F6F8]"
+          className="min-h-7 rounded-md border border-neutral-200 px-1.5 py-0.5 text-[11px] font-semibold text-primary-700 hover:bg-primary-50"
         >
           {buttonText}
         </button>
@@ -154,13 +154,13 @@ export const SpecialtyCopyForwardStrip = memo(function SpecialtyCopyForwardStrip
   return (
     <section
       aria-label="Copiar seções da especialidade da última consulta"
-      className="rounded-2xl border border-[#C3E7EC] bg-white px-4 py-2.5 shadow-2xs"
+      className="rounded-2xl border border-neutral-200 bg-white px-4 py-2.5 shadow-2xs"
     >
       <ul className="flex flex-col gap-1.5">
         {keys.map((key) => (
           <li
             key={key}
-            className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#263547]"
+            className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-900"
           >
             <span className="font-semibold">{COPY_FORWARD_SECTION_LABELS[key]}</span>
             <CopyForwardControl

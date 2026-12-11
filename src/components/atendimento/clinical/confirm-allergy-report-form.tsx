@@ -101,18 +101,18 @@ export function ConfirmAllergyReportForm({
       onSubmit={(event) => {
         void handleSubmit(event);
       }}
-      className="mt-2 rounded-xl border border-red-200 bg-white p-2.5"
+      className="mt-2 rounded-xl border border-danger-200 bg-white p-2.5"
     >
-      <p id={introId} className="text-[11px] text-amber-900">
+      <p id={introId} className="text-[11px] text-warning-900">
         Relato do paciente: “{report.reportedText}”. Ajuste a substância antes de salvar e registre
         uma alergia para cada substância relatada.
       </p>
       {rows.map((row, index) => (
         <fieldset
           key={row.key}
-          className="mt-2 grid gap-2 border-t border-red-100 pt-1.5 first-of-type:border-t-0 sm:grid-cols-2 lg:grid-cols-12"
+          className="mt-2 grid gap-2 border-t border-danger-100 pt-1.5 first-of-type:border-t-0 sm:grid-cols-2 lg:grid-cols-12"
         >
-          <legend className="text-[11px] font-bold uppercase tracking-wide text-red-800">
+          <legend className="text-[11px] font-bold uppercase tracking-wide text-danger-800">
             Alergia {index + 1}
           </legend>
           <AllergyFields
@@ -130,7 +130,7 @@ export function ConfirmAllergyReportForm({
                 onClick={() => {
                   removeRow(row.key);
                 }}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#263547] hover:bg-slate-50"
+                className="rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-xs font-semibold text-neutral-900 hover:bg-neutral-50"
               >
                 Remover
               </button>
@@ -139,7 +139,7 @@ export function ConfirmAllergyReportForm({
         </fieldset>
       ))}
       {errorMessage !== null && (
-        <p role="alert" className="mt-2 text-xs font-medium text-red-800">
+        <p role="alert" className="mt-2 text-xs font-medium text-danger-800">
           {errorMessage}
         </p>
       )}
@@ -149,7 +149,7 @@ export function ConfirmAllergyReportForm({
           type="button"
           disabled={rows.length >= MAX_ALLERGIES_PER_REPORT}
           onClick={addRow}
-          className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+          className="rounded-lg border border-danger-200 bg-white px-2.5 py-1 text-xs font-semibold text-danger-700 hover:bg-danger-50 disabled:opacity-50"
         >
           + Adicionar outra alergia
         </button>
@@ -157,14 +157,14 @@ export function ConfirmAllergyReportForm({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#263547] hover:bg-slate-50"
+            className="rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-xs font-semibold text-neutral-900 hover:bg-neutral-50"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="rounded-lg bg-red-700 px-3 py-1 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-60"
+            className="rounded-lg bg-danger-700 px-3 py-1 text-xs font-semibold text-white hover:bg-danger-800 disabled:opacity-60"
           >
             {isSubmitting ? "Salvando..." : "Salvar"}
           </button>

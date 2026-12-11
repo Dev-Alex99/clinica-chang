@@ -31,7 +31,7 @@ interface TemplateEditorProps {
 }
 
 const inputClass =
-  "w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]";
+  "w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent";
 
 /** Inline form of one template: title, shortcut (snippets) and the category's fields. */
 export function TemplateEditor({
@@ -54,7 +54,7 @@ export function TemplateEditor({
     };
     return (
       <div key={id} className="space-y-1">
-        <label htmlFor={id} className="block text-xs font-semibold text-[#263547]">
+        <label htmlFor={id} className="block text-xs font-semibold text-neutral-900">
           {spec.label}
         </label>
         {spec.kind === "section" ? (
@@ -99,14 +99,17 @@ export function TemplateEditor({
 
   return (
     <form
-      className="space-y-2.5 rounded-xl border border-[#9ED8DF] bg-[#F4FAFB] p-3"
+      className="space-y-2.5 rounded-xl border border-primary-300 bg-neutral-50 p-3"
       onSubmit={(event) => {
         event.preventDefault();
         onSave(draft);
       }}
     >
       <div className="space-y-1">
-        <label htmlFor={`${idPrefix}-title`} className="block text-xs font-semibold text-[#263547]">
+        <label
+          htmlFor={`${idPrefix}-title`}
+          className="block text-xs font-semibold text-neutral-900"
+        >
           Título do modelo
         </label>
         <input
@@ -125,7 +128,7 @@ export function TemplateEditor({
         <div className="space-y-1">
           <label
             htmlFor={`${idPrefix}-trigger`}
-            className="block text-xs font-semibold text-[#263547]"
+            className="block text-xs font-semibold text-neutral-900"
           >
             Atalho (opcional, ex.: ivas)
           </label>
@@ -143,14 +146,14 @@ export function TemplateEditor({
       )}
       {TEMPLATE_FIELDS[category].map(renderField)}
       {medications.length > 0 && (
-        <div className="text-xs text-[#263547]">
+        <div className="text-xs text-neutral-900">
           <p className="font-semibold">Medicamentos do kit</p>
           <ul className="list-inside list-disc">
             {medications.map((medication, index) => (
               <li key={`${medication}-${index}`}>{medication}</li>
             ))}
           </ul>
-          <p className="mt-1 text-[#263547]/70">
+          <p className="mt-1 text-neutral-900/70">
             Para alterar os medicamentos, aplique o kit no atendimento, ajuste a receita e use
             “Editar” no modelo.
           </p>
@@ -160,14 +163,14 @@ export function TemplateEditor({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-[#263547] hover:bg-slate-50"
+          className="rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm font-semibold text-neutral-900 hover:bg-neutral-50"
         >
           Cancelar
         </button>
         <button
           type="submit"
           disabled={isSaving}
-          className="rounded-lg bg-[#1E7A84] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#17626A] disabled:opacity-60"
+          className="rounded-lg bg-primary-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
         >
           {isSaving ? "Salvando..." : saveLabel}
         </button>

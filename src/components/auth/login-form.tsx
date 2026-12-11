@@ -11,7 +11,7 @@ import {
   secondFactorPayload,
 } from "@/components/auth/second-factor-field";
 import type { SecondFactorValue } from "@/components/auth/second-factor-field";
-import { ClinicaChangLogo } from "@/components/brand/clinica-chang-logo";
+import { CuraDeskLogo } from "@/components/brand/curadesk-logo";
 import { roleSchema } from "@/lib/auth/roles";
 
 const loginSuccessSchema = z.object({
@@ -29,34 +29,107 @@ const loginErrorSchema = z.object({
   code: z.string().optional(),
 });
 
+const WRONG_CREDENTIALS = "E-mail ou senha incorretos. Tente novamente.";
+
+const FIELD_CLASS =
+  "block min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-3.5 py-2 text-[15px] text-neutral-950 placeholder:text-neutral-500 transition-colors hover:border-neutral-400 focus:border-primary-600 focus:outline-none focus:ring-3 focus:ring-accent/55 aria-invalid:border-danger-600 aria-invalid:focus:ring-danger-200";
+
+interface FieldErrors {
+  readonly email?: string;
+  readonly password?: string;
+}
+
 export interface LoginFormProps {
   /** Platform name (`PLATFORM_NAME`): no clinic is known before signing in. */
   readonly platformName: string;
 }
 
+function AlertIcon({ className }: { readonly className: string }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className={className}>
+      <circle cx="10" cy="10" r="7.25" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M10 6.25V10.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="10" cy="13.4" r="0.95" fill="currentColor" />
+    </svg>
+  );
+}
+
+function FieldError({ id, message }: { readonly id: string; readonly message: string }) {
+  return (
+    <p id={id} className="mt-1.5 flex items-start gap-1.5 text-[13px] font-medium text-danger-700">
+      <AlertIcon className="mt-px h-4 w-4 shrink-0" />
+      {message}
+    </p>
+  );
+}
+
+function EyeIcon({ open }: { readonly open: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-[18px] w-[18px]"
+      aria-hidden="true"
+    >
+      {open ? (
+        <>
+          <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+          <circle cx="12" cy="12" r="3" />
+        </>
+      ) : (
+        <>
+          <path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-2.4 3.3" />
+          <path d="M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7c1.9 0 3.6-.6 5-1.5" />
+          <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+          <path d="m3 3 18 18" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 export function LoginForm({ platformName }: LoginFormProps) {
   const router = useRouter();
-  const identifierInputRef = useRef<HTMLInputElement | null>(null);
-  const [identifier, setIdentifier] = useState("");
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
+  const passwordInputRef = useRef<HTMLInputElement | null>(null);
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  /** A failure of the whole attempt (wrong credentials, network), announced as an alert. */
+  const [formError, setFormError] = useState<string | null>(null);
+  const [credentialsRejected, setCredentialsRejected] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   /** Set once the password is accepted and the account asks for its second factor. */
   const [secondFactor, setSecondFactor] = useState<SecondFactorValue | null>(null);
 
+  function fail(message: string, rejected: boolean): void {
+    setFormError(message);
+    setCredentialsRejected(rejected);
+    emailInputRef.current?.focus();
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    setErrorMessage(null);
+    setFormError(null);
+    setCredentialsRejected(false);
 
-    const trimmedIdentifier = identifier.trim();
-    if (trimmedIdentifier.length === 0 || password.length === 0) {
-      setErrorMessage("Informe seu usuário ou e-mail e sua senha para entrar.");
-      identifierInputRef.current?.focus();
+    const trimmedEmail = email.trim();
+    const missing: FieldErrors = {
+      ...(trimmedEmail.length === 0 ? { email: "Informe seu e-mail." } : {}),
+      ...(password.length === 0 ? { password: "Informe sua senha." } : {}),
+    };
+    setFieldErrors(missing);
+    if (missing.email !== undefined || missing.password !== undefined) {
+      (missing.email !== undefined ? emailInputRef : passwordInputRef).current?.focus();
       return;
     }
     if (secondFactor !== null && !isSecondFactorComplete(secondFactor)) {
-      setErrorMessage(
+      setFormError(
         secondFactor.kind === "totp"
           ? "Digite o código de 6 dígitos do aplicativo autenticador."
           : "Digite o código de recuperação completo.",
@@ -71,8 +144,7 @@ export function LoginForm({ platformName }: LoginFormProps) {
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         body: JSON.stringify({
-          identifier: trimmedIdentifier,
-          email: trimmedIdentifier,
+          email: trimmedEmail,
           password,
           ...(secondFactor !== null ? secondFactorPayload(secondFactor) : {}),
         }),
@@ -87,36 +159,29 @@ export function LoginForm({ platformName }: LoginFormProps) {
 
       if (!response.ok) {
         const parsedError = loginErrorSchema.safeParse(rawBody);
-        if (parsedError.success && parsedError.data.code === "MFA_REQUIRED") {
+        const code = parsedError.success ? parsedError.data.code : undefined;
+        if (code === "MFA_REQUIRED") {
           setSecondFactor(EMPTY_SECOND_FACTOR);
           return;
         }
-        if (
-          parsedError.success &&
-          parsedError.data.code === "MFA_INVALID" &&
-          secondFactor !== null
-        ) {
+        if (code === "MFA_INVALID" && parsedError.success && secondFactor !== null) {
           setSecondFactor({ kind: secondFactor.kind, code: "" });
-          setErrorMessage(parsedError.data.error);
+          setFormError(parsedError.data.error);
           return;
         }
-        if (parsedError.success) {
-          setErrorMessage(parsedError.data.error);
-        } else if (response.status === 401) {
-          setErrorMessage("Usuário, e-mail ou senha inválidos. Verifique suas credenciais.");
-        } else if (response.status === 422 || response.status === 400) {
-          setErrorMessage("Dados de acesso inválidos. Informe seu usuário ou e-mail e sua senha.");
+        if (response.status === 401) {
+          fail(WRONG_CREDENTIALS, true);
+        } else if (parsedError.success) {
+          fail(parsedError.data.error, false);
         } else {
-          setErrorMessage("Não foi possível autenticar no momento. Tente novamente.");
+          fail("Não foi possível entrar agora. Tente novamente em instantes.", false);
         }
-        identifierInputRef.current?.focus();
         return;
       }
 
       const parsedSuccess = loginSuccessSchema.safeParse(rawBody);
       if (!parsedSuccess.success) {
-        setErrorMessage("Resposta inesperada do servidor ao autenticar.");
-        identifierInputRef.current?.focus();
+        fail("Resposta inesperada do servidor ao entrar. Tente novamente.", false);
         return;
       }
 
@@ -137,164 +202,141 @@ export function LoginForm({ platformName }: LoginFormProps) {
       );
       router.refresh();
     } catch {
-      setErrorMessage("Erro de conexão com o servidor. Verifique sua rede e tente novamente.");
-      identifierInputRef.current?.focus();
+      fail("Sem conexão com o servidor. Verifique sua rede e tente novamente.", false);
     } finally {
       setIsSubmitting(false);
     }
   }
 
-  return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-[var(--surface-page)] px-4 py-8">
-      <div className="w-full max-w-[400px] overflow-hidden rounded-2xl border border-[var(--brand-aqua-border)] bg-white shadow-[0_8px_24px_rgba(38,53,71,0.07)]">
-        {/* Coastal-aqua brand header band */}
-        <div className="border-b border-[var(--brand-aqua-border)] bg-gradient-to-br from-[#9ED8DF] via-[#BCE6EB] to-[#D7F1F4] px-6 py-5 text-center">
-          <div className="flex flex-col items-center">
-            <ClinicaChangLogo variant="full" name={platformName} />
-            <h1 className="sr-only">{platformName} — Acesso ao Sistema</h1>
-            <p className="mt-2 text-xs font-medium text-[#263547]/85">
-              Gestão Clínica, Recepção e Prontuário Eletrônico
-            </p>
-          </div>
-        </div>
+  const emailInvalid = fieldErrors.email !== undefined || credentialsRejected;
+  const passwordInvalid = fieldErrors.password !== undefined || credentialsRejected;
+  const describedBy = (fieldErrorId: string | null): string | undefined => {
+    const ids = [fieldErrorId, credentialsRejected ? "login-error" : null].filter(
+      (id): id is string => id !== null,
+    );
+    return ids.length > 0 ? ids.join(" ") : undefined;
+  };
 
-        {/* Form body */}
-        <div className="space-y-4 p-6">
-          {errorMessage !== null && (
-            <div
-              id="login-error"
-              role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
+  return (
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-neutral-50 px-4 py-10">
+      <div className="w-full max-w-[400px] rounded-2xl border border-neutral-200 bg-white px-6 pt-8 pb-7 shadow-[0_1px_2px_rgba(20,26,24,0.04),0_16px_40px_-20px_rgba(20,26,24,0.18)] sm:px-8">
+        <CuraDeskLogo className="h-9 w-auto" />
+
+        <h1 className="mt-9 font-display text-2xl font-semibold text-neutral-950">Entrar</h1>
+        <p className="mt-1.5 text-sm text-neutral-600">Acesse o prontuário da sua clínica.</p>
+
+        {formError !== null && (
+          <div
+            id="login-error"
+            role="alert"
+            className="mt-6 flex items-start gap-2.5 rounded-lg border border-danger-border bg-danger-bg px-3.5 py-3 text-sm font-medium text-danger-text"
+          >
+            <AlertIcon className="mt-px h-[18px] w-[18px] shrink-0" />
+            <span>{formError}</span>
+          </div>
+        )}
+
+        <form
+          onSubmit={(event) => {
+            void handleSubmit(event);
+          }}
+          className="mt-6 space-y-5"
+          noValidate
+        >
+          <div>
+            <label
+              htmlFor="login-email"
+              className="mb-1.5 block text-sm font-medium text-neutral-900"
             >
-              {errorMessage}
+              E-mail
+            </label>
+            <input
+              ref={emailInputRef}
+              id="login-email"
+              name="email"
+              type="email"
+              inputMode="email"
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="next"
+              required
+              aria-invalid={emailInvalid || undefined}
+              aria-describedby={describedBy(
+                fieldErrors.email !== undefined ? "login-email-error" : null,
+              )}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="seu.email@clinica.com.br"
+              className={FIELD_CLASS}
+            />
+            {fieldErrors.email !== undefined && (
+              <FieldError id="login-email-error" message={fieldErrors.email} />
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="login-password"
+              className="mb-1.5 block text-sm font-medium text-neutral-900"
+            >
+              Senha
+            </label>
+            <div className="relative">
+              <input
+                ref={passwordInputRef}
+                id="login-password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                enterKeyHint="done"
+                required
+                aria-invalid={passwordInvalid || undefined}
+                aria-describedby={describedBy(
+                  fieldErrors.password !== undefined ? "login-password-error" : null,
+                )}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className={`${FIELD_CLASS} pr-12`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((previous) => !previous)}
+                aria-pressed={showPassword}
+                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                aria-controls="login-password"
+                className="absolute inset-y-1 right-1 inline-flex w-10 items-center justify-center rounded-md text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
+              >
+                <EyeIcon open={!showPassword} />
+              </button>
             </div>
+            {fieldErrors.password !== undefined && (
+              <FieldError id="login-password-error" message={fieldErrors.password} />
+            )}
+          </div>
+
+          {secondFactor !== null && (
+            <SecondFactorField
+              value={secondFactor}
+              onChange={setSecondFactor}
+              disabled={isSubmitting}
+            />
           )}
 
-          <form
-            onSubmit={(event) => {
-              void handleSubmit(event);
-            }}
-            className="space-y-4"
-            noValidate
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-primary-600 px-4 py-2 text-[15px] font-semibold text-white shadow-[0_1px_2px_rgba(1,60,39,0.2)] transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <div>
-              <label
-                htmlFor="login-identifier"
-                className="mb-1.5 block text-sm font-semibold text-[#263547]"
-              >
-                Usuário ou E-mail
-              </label>
-              <input
-                ref={identifierInputRef}
-                id="login-identifier"
-                name="username"
-                type="text"
-                autoComplete="username"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                enterKeyHint="next"
-                required
-                aria-invalid={errorMessage !== null || undefined}
-                aria-describedby={errorMessage !== null ? "login-error" : undefined}
-                value={identifier}
-                onChange={(event) => setIdentifier(event.target.value)}
-                placeholder="adalfa"
-                className="block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#263547] placeholder:text-slate-500 transition-colors focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="login-password"
-                className="mb-1.5 block text-sm font-semibold text-[#263547]"
-              >
-                Senha
-              </label>
-              <div className="relative">
-                <input
-                  id="login-password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  enterKeyHint="done"
-                  required
-                  aria-invalid={errorMessage !== null || undefined}
-                  aria-describedby={errorMessage !== null ? "login-error" : undefined}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Digite sua senha"
-                  className="block min-h-10 w-full rounded-lg border border-slate-300 bg-white py-2 pr-11 pl-3.5 text-sm text-[#263547] placeholder:text-slate-500 transition-colors focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-pressed={showPassword}
-                  aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                  className="absolute inset-y-0 right-0 inline-flex items-center justify-center rounded-r-lg px-3 text-slate-500 transition-colors hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
-                >
-                  {showPassword ? (
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="h-4 w-4"
-                      aria-hidden="true"
-                    >
-                      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-                      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
-                      <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
-                      <line x1="1" y1="1" x2="23" y2="23" />
-                    </svg>
-                  ) : (
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="h-4 w-4"
-                      aria-hidden="true"
-                    >
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                      <circle cx="12" cy="12" r="3" />
-                    </svg>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {secondFactor !== null && (
-              <SecondFactorField
-                value={secondFactor}
-                onChange={setSecondFactor}
-                disabled={isSubmitting}
-              />
-            )}
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-[#263547] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isSubmitting
-                ? "Entrando..."
-                : secondFactor !== null
-                  ? "Verificar e entrar"
-                  : "Entrar no sistema"}
-            </button>
-          </form>
-        </div>
-
-        {/* Clinic footer */}
-        <div className="border-t border-[var(--brand-aqua-border)]/70 bg-[#F4FAFB] px-6 py-2.5 text-center text-xs text-[#263547]/75">
-          {platformName}
-        </div>
+            {isSubmitting ? "Entrando…" : secondFactor !== null ? "Verificar e entrar" : "Entrar"}
+          </button>
+        </form>
       </div>
+
+      <p className="mt-6 text-center text-xs text-neutral-600">
+        {platformName} · Gestão clínica e prontuário eletrônico
+      </p>
     </main>
   );
 }

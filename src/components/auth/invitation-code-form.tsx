@@ -13,7 +13,7 @@ const acceptedSchema = z.object({ data: z.object({ mfaSetupRequired: z.boolean()
 const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
 
 const INPUT_CLASS =
-  "mt-1 block min-h-11 w-full rounded-lg border border-[var(--brand-aqua-border)] bg-white px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]";
+  "mt-1 block min-h-11 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600";
 
 /**
  * "Convites" (spec 02, ticket 14): the signed-in professional types the code a clinic's admin
@@ -68,13 +68,13 @@ export function InvitationCodeForm({ navigate }: InvitationCodeFormProps) {
   return (
     <section
       aria-labelledby={`${fieldId}-title`}
-      className="space-y-3 border-t border-[var(--brand-aqua-border)] pt-4"
+      className="space-y-3 border-t border-neutral-200 pt-4"
     >
       <div>
-        <h2 id={`${fieldId}-title`} className="text-base font-bold text-[#263547]">
+        <h2 id={`${fieldId}-title`} className="text-base font-bold text-neutral-900">
           Convites
         </h2>
-        <p className="mt-1 text-sm text-[#263547]/85">
+        <p className="mt-1 text-sm text-neutral-900/85">
           Recebeu um código de convite de uma clínica? Informe-o para entrar na equipe dela.
         </p>
       </div>
@@ -82,7 +82,7 @@ export function InvitationCodeForm({ navigate }: InvitationCodeFormProps) {
       {errorMessage !== null && (
         <p
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
+          className="rounded-lg border border-danger-200 bg-danger-50 px-3.5 py-2.5 text-sm font-medium text-danger-800"
         >
           {errorMessage}
         </p>
@@ -94,7 +94,7 @@ export function InvitationCodeForm({ navigate }: InvitationCodeFormProps) {
           void submit(event);
         }}
       >
-        <label className="block text-sm font-semibold text-[#263547]">
+        <label className="block text-sm font-semibold text-neutral-900">
           Código do convite
           <input
             className={`${INPUT_CLASS} font-mono uppercase tracking-widest`}
@@ -110,7 +110,7 @@ export function InvitationCodeForm({ navigate }: InvitationCodeFormProps) {
 
         {needsNewPassword && (
           <>
-            <label className="block text-sm font-semibold text-[#263547]">
+            <label className="block text-sm font-semibold text-neutral-900">
               Senha atual
               <input
                 className={INPUT_CLASS}
@@ -122,7 +122,7 @@ export function InvitationCodeForm({ navigate }: InvitationCodeFormProps) {
                 onChange={(event) => setCurrentPassword(event.target.value)}
               />
             </label>
-            <label className="block text-sm font-semibold text-[#263547]">
+            <label className="block text-sm font-semibold text-neutral-900">
               Nova senha
               <input
                 className={INPUT_CLASS}
@@ -140,7 +140,7 @@ export function InvitationCodeForm({ navigate }: InvitationCodeFormProps) {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="min-h-11 w-full rounded-lg bg-[#1E7A84] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#17636B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+          className="min-h-11 w-full rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isSubmitting ? "Verificando..." : "Aceitar convite"}
         </button>

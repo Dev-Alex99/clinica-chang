@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import type { PrescriptionSafetyAlertDto } from "./api-schemas";
+import { CriticalBadge } from "@/components/shared/status-badge";
 
 const JUSTIFICATION_MIN_LENGTH = 10;
 const JUSTIFICATION_MAX_LENGTH = 500;
@@ -16,8 +17,8 @@ export function SafetyAlertCard({ alert }: { readonly alert: PrescriptionSafetyA
     <div
       className={
         isCritical
-          ? "flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-red-900"
-          : "flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900"
+          ? "flex items-start gap-2 rounded-xl border border-danger-300 bg-danger-50 px-3 py-2 text-danger-900"
+          : "flex items-start gap-2 rounded-xl border border-warning-300 bg-warning-50 px-3 py-2 text-warning-900"
       }
     >
       <svg
@@ -26,8 +27,8 @@ export function SafetyAlertCard({ alert }: { readonly alert: PrescriptionSafetyA
         aria-hidden="true"
         className={
           isCritical
-            ? "mt-0.5 h-4 w-4 shrink-0 text-red-700"
-            : "mt-0.5 h-4 w-4 shrink-0 text-amber-700"
+            ? "mt-0.5 h-4 w-4 shrink-0 text-danger-700"
+            : "mt-0.5 h-4 w-4 shrink-0 text-warning-700"
         }
       >
         <path
@@ -44,12 +45,15 @@ export function SafetyAlertCard({ alert }: { readonly alert: PrescriptionSafetyA
         />
       </svg>
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-bold leading-snug">{alert.titlePt}</p>
+        <p className="text-xs font-bold leading-snug">
+          {isCritical && <CriticalBadge className="mr-1.5 align-[1px]" />}
+          {alert.titlePt}
+        </p>
         <p
           className={
             isCritical
-              ? "mt-0.5 text-[11px] leading-snug text-red-900/90"
-              : "mt-0.5 text-[11px] leading-snug text-amber-900/90"
+              ? "mt-0.5 text-[11px] leading-snug text-danger-900/90"
+              : "mt-0.5 text-[11px] leading-snug text-warning-900/90"
           }
         >
           {alert.messagePt}
@@ -105,20 +109,20 @@ export function PrescriptionSafetyDialog({
       labelledBy={titleId}
       onClose={onCancel}
       busy={busy}
-      className="max-w-lg rounded-2xl border-red-200 p-5"
+      className="max-w-lg rounded-2xl border-danger-200 p-5"
     >
       <form noValidate onSubmit={handleSubmit} className="space-y-3">
-        <h2 id={titleId} className="text-sm font-bold text-red-900">
+        <h2 id={titleId} className="text-sm font-bold text-danger-900">
           Alertas críticos de segurança
         </h2>
-        <p className="text-xs text-[#263547]">{message}</p>
+        <p className="text-xs text-neutral-900">{message}</p>
         <div className="space-y-2">
           {alerts.map((alert) => (
             <SafetyAlertCard key={alert.id} alert={alert} />
           ))}
         </div>
         <div className="space-y-1">
-          <label htmlFor={fieldId} className="block text-xs font-semibold text-[#263547]">
+          <label htmlFor={fieldId} className="block text-xs font-semibold text-neutral-900">
             Justificativa clínica
           </label>
           <textarea
@@ -135,14 +139,14 @@ export function PrescriptionSafetyDialog({
             onChange={(event) => {
               setJustification(event.target.value);
             }}
-            className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20 aria-invalid:border-red-600"
+            className="block w-full rounded-lg border border-neutral-300 px-3 py-2 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20 aria-invalid:border-danger-600"
           />
           {showError && !isValid && (
-            <p id={errorId} className="text-xs font-semibold text-red-700">
+            <p id={errorId} className="text-xs font-semibold text-danger-700">
               {JUSTIFICATION_REQUIRED_MESSAGE}
             </p>
           )}
-          <p className="text-[11px] text-slate-600">
+          <p className="text-[11px] text-neutral-600">
             Fica registrada no documento, sem ser impressa na receita.
           </p>
         </div>
@@ -152,14 +156,14 @@ export function PrescriptionSafetyDialog({
             data-dialog-dismiss
             disabled={busy}
             onClick={onCancel}
-            className="min-h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700"
+            className="min-h-9 rounded-lg border border-neutral-300 bg-white px-3 text-xs font-semibold text-neutral-700"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={busy}
-            className="min-h-9 rounded-lg bg-red-700 px-3 text-xs font-semibold text-white disabled:opacity-55"
+            className="min-h-9 rounded-lg bg-danger-700 px-3 text-xs font-semibold text-white disabled:opacity-55"
           >
             {busy ? "Emitindo..." : "Emitir com justificativa"}
           </button>

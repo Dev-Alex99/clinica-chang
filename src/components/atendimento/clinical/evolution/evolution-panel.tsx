@@ -55,11 +55,11 @@ function EntryButton({
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left hover:bg-[#E6F6F8] focus-visible:outline-2 focus-visible:outline-[#1E7A84]"
+      className="flex w-full items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-primary-600"
     >
       <span className="min-w-0">
-        <span className="block truncate text-xs font-semibold text-[#263547]">{entry.label}</span>
-        <span className="block text-[11px] tabular-nums text-[#263547]/80">
+        <span className="block truncate text-xs font-semibold text-neutral-900">{entry.label}</span>
+        <span className="block text-[11px] tabular-nums text-neutral-900/80">
           {[
             value === null ? null : `${value} ${unitLabel(entry.unit)}`.trim(),
             latest === undefined ? null : formatObservationDate(latest.time),
@@ -113,7 +113,7 @@ function CategorySection({
     <section aria-labelledby={headingId}>
       <h3
         id={headingId}
-        className="mb-1 px-2 text-[11px] font-bold uppercase tracking-wide text-[#1E7A84]"
+        className="mb-1 px-2 text-[11px] font-bold uppercase tracking-wide text-primary-700"
       >
         {title}
       </h3>
@@ -156,10 +156,10 @@ function ValuesTable({
   const single = entry.lines.length === 1;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-[11px] text-[#263547]">
+      <table className="w-full text-left text-[11px] text-neutral-900">
         <caption className="sr-only">{`Valores de ${entry.label}`}</caption>
         <thead>
-          <tr className="border-b border-[#C3E7EC]">
+          <tr className="border-b border-neutral-200">
             <th scope="col" className="py-1 pr-2 font-semibold">
               Data
             </th>
@@ -183,7 +183,7 @@ function ValuesTable({
           {rows.map((row) => {
             const first = row.values.find((value) => value !== undefined);
             return (
-              <tr key={row.time} className="border-b border-[#E6F6F8] last:border-0">
+              <tr key={row.time} className="border-b border-neutral-100 last:border-0">
                 <td className="py-1 pr-2 tabular-nums">{formatObservationDate(row.time)}</td>
                 {row.values.map((value, index) => (
                   <td
@@ -224,7 +224,7 @@ const CHART_MODES = [
 type ChartMode = (typeof CHART_MODES)[number]["key"];
 
 const TOGGLE_CLASS =
-  "cursor-pointer rounded-lg border border-[#C3E7EC] px-2 py-1 text-[11px] font-semibold text-[#263547] has-checked:bg-[#263547] has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-[#1E7A84]";
+  "cursor-pointer rounded-lg border border-neutral-200 px-2 py-1 text-[11px] font-semibold text-neutral-900 has-checked:bg-primary-600 has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-primary-600";
 
 function EntryDetail({ entry, growthPatient, birth, onBack }: EntryDetailProps) {
   const [period, setPeriod] = useState<PeriodKey>("ALL");
@@ -236,11 +236,11 @@ function EntryDetail({ entry, growthPatient, birth, onBack }: EntryDetailProps) 
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-bold text-[#263547]">{entry.label}</h3>
+        <h3 className="text-sm font-bold text-neutral-900">{entry.label}</h3>
         <button
           type="button"
           onClick={onBack}
-          className="rounded-lg px-2 py-1 text-[11px] font-semibold text-[#1E7A84] hover:bg-[#E6F6F8]"
+          className="rounded-lg px-2 py-1 text-[11px] font-semibold text-primary-700 hover:bg-primary-50"
         >
           Voltar à lista
         </button>
@@ -343,20 +343,20 @@ export function EvolutionPanel({
 
   if (state.kind === "loading") {
     return (
-      <p role="status" className="p-3 text-xs text-[#263547]/80">
+      <p role="status" className="p-3 text-xs text-neutral-900/80">
         Carregando evolução...
       </p>
     );
   }
   if (state.kind === "error") {
     return (
-      <p role="alert" className="p-3 text-xs text-red-800">
+      <p role="alert" className="p-3 text-xs text-danger-800">
         Não foi possível carregar a evolução.
       </p>
     );
   }
   if (state.entries.length === 0) {
-    return <p className="p-3 text-xs text-[#263547]/70">Nenhuma observação registrada.</p>;
+    return <p className="p-3 text-xs text-neutral-900/70">Nenhuma observação registrada.</p>;
   }
   const open = state.entries.find((entry) => entry.key === openKey);
   return (

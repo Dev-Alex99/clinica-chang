@@ -32,7 +32,7 @@ export function PrescriptionSafetyStatus({
       )}
 
       {status === "loading" && (
-        <p role="status" className="text-xs font-semibold text-slate-600">
+        <p role="status" className="text-xs font-semibold text-neutral-600">
           Verificando alergias e medicações...
         </p>
       )}
@@ -40,7 +40,7 @@ export function PrescriptionSafetyStatus({
       {status === "failed" && (
         <div
           role="alert"
-          className="space-y-2 rounded-xl border border-red-400 bg-red-50 px-3 py-2 text-xs text-red-950"
+          className="space-y-2 rounded-xl border border-danger-400 bg-danger-50 px-3 py-2 text-xs text-danger-950"
         >
           <p className="font-bold">
             Segurança NÃO verificada: falha ao carregar alergias e medicações.
@@ -52,14 +52,14 @@ export function PrescriptionSafetyStatus({
               onChange={(event) => {
                 onUnverifiedAcknowledgedChange(event.target.checked);
               }}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-red-700"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-danger-700"
             />
             <span>Ciente: prescrever sem verificação automática, sob minha responsabilidade</span>
           </label>
           <button
             type="button"
             onClick={onRetry}
-            className="min-h-8 rounded-lg border border-red-400 bg-white px-3 font-semibold"
+            className="min-h-8 rounded-lg border border-danger-400 bg-white px-3 font-semibold"
           >
             Verificar novamente
           </button>

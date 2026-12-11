@@ -39,7 +39,7 @@ interface PrescriptionGroupingSummaryProps {
 }
 
 const OPTION_CLASS =
-  "flex items-center gap-2 rounded-lg border border-[#9ED8DF] bg-[#E6F6F8]/70 px-2.5 py-1.5 text-[11px] font-semibold text-[#263547]";
+  "flex items-center gap-2 rounded-lg border border-primary-300 bg-primary-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-neutral-900";
 
 export function PrescriptionGroupingSummary({
   groups,
@@ -57,7 +57,7 @@ export function PrescriptionGroupingSummary({
     <div className="space-y-1.5">
       <p
         role="status"
-        className="rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#263547]"
+        className="rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-neutral-900"
       >
         {prescriptionGroupingSummary(groups)}
       </p>
@@ -69,7 +69,7 @@ export function PrescriptionGroupingSummary({
             onChange={(event) => {
               onMarkAsAntimicrobialChange(event.target.checked);
             }}
-            className="h-3.5 w-3.5 accent-[#1E7A84]"
+            className="h-3.5 w-3.5 accent-primary-600"
           />
           <span>Contém antimicrobiano fora do catálogo (2 vias — RDC 471)</span>
         </label>
@@ -82,13 +82,13 @@ export function PrescriptionGroupingSummary({
             onChange={(event) => {
               onContinuousUseChange(event.target.checked);
             }}
-            className="h-3.5 w-3.5 accent-[#1E7A84]"
+            className="h-3.5 w-3.5 accent-primary-600"
           />
           <span>Uso Contínuo (validade 90 dias — RDC ANVISA nº 471/2021)</span>
         </label>
       )}
       {categories.has("CONTROLLED_SPECIAL") && (
-        <p className="rounded-lg border border-[#E8C9B5] bg-[#FBF3EE] px-2.5 py-1.5 text-[11px] font-medium text-[#5A2D14]">
+        <p className="rounded-lg border border-warning-200 bg-warning-50 px-2.5 py-1.5 text-[11px] font-medium text-warning-900">
           Receita de Controle Especial (2 vias — Portaria 344): somente medicamentos das listas C1 e
           C5, com quantidade e duração de até 60 dias. Exige o endereço completo do paciente e o
           telefone da clínica.

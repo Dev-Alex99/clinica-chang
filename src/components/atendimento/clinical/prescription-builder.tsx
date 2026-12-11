@@ -498,17 +498,17 @@ export function PrescriptionBuilder({
       {active && (
         <div
           onKeyDown={handleKeyDown}
-          className="space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3"
+          className="space-y-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-[#1E7A84]">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-primary-700">
               Medicamentos ({items.length})
             </span>
             {lastPrescription !== null && (
               <button
                 type="button"
                 onClick={handleRepeatLastPrescription}
-                className="rounded-lg border border-[#9ED8DF] bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
+                className="rounded-lg border border-primary-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-50 hover:text-neutral-900"
               >
                 Repetir Última Receita
               </button>
@@ -558,7 +558,7 @@ export function PrescriptionBuilder({
             }}
           />
           {favoriteStatus !== null && (
-            <p role="status" className="text-[11px] font-semibold text-emerald-800">
+            <p role="status" className="text-[11px] font-semibold text-success-800">
               {favoriteStatus}
             </p>
           )}

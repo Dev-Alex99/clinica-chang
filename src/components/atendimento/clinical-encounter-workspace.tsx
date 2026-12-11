@@ -64,7 +64,7 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
     return (
       <div
         role="alert"
-        className="rounded-2xl border border-red-300 bg-red-50 p-8 text-center text-sm text-red-900"
+        className="rounded-2xl border border-danger-300 bg-danger-50 p-8 text-center text-sm text-danger-900"
       >
         <p className="font-bold">O formulário clínico do atendimento não foi carregado</p>
         <p className="mt-1">{UNEXPECTED_RESPONSE_MESSAGE}</p>
@@ -505,7 +505,7 @@ function EncounterWorkspace({
           onClick={() => {
             setSidebarCollapsed(!isSidebarCollapsed);
           }}
-          className={`${HEADER_ACTION_CLASS} border border-[#C3E7EC] bg-white text-[#263547] hover:bg-[#E6F6F8]`}
+          className={`${HEADER_ACTION_CLASS} border border-neutral-200 bg-white text-neutral-900 hover:bg-primary-50`}
         >
           {isSidebarCollapsed ? "Mostrar painel" : "Recolher painel"}
         </button>
@@ -519,13 +519,13 @@ function EncounterWorkspace({
           {isSigned && record !== null && <SignedRecordBanner record={record} />}
 
           {isLoadingRecord ? (
-            <div className="rounded-2xl border border-[#C3E7EC] bg-white p-8 text-center text-sm text-[#263547]/70">
+            <div className="rounded-2xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-900/70">
               Carregando prontuário do atendimento...
             </div>
           ) : recordLoadError !== null ? (
             <div
               role="alert"
-              className="rounded-2xl border border-red-300 bg-red-50 p-8 text-center text-sm text-red-900"
+              className="rounded-2xl border border-danger-300 bg-danger-50 p-8 text-center text-sm text-danger-900"
             >
               <p className="font-bold">O prontuário não foi carregado</p>
               <p className="mt-1">{recordLoadError}</p>
@@ -537,7 +537,7 @@ function EncounterWorkspace({
                 onClick={() => {
                   void loadCurrentRecord();
                 }}
-                className="mt-3 min-h-10 rounded-xl bg-[#263547] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1B2735]"
+                className="mt-3 min-h-10 rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700"
               >
                 Tentar novamente
               </button>

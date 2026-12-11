@@ -57,7 +57,7 @@ export function ImmunotherapyCloseNotice({ immunotherapy }: ImmunotherapyCloseNo
         <div
           role="note"
           aria-labelledby="immunotherapy-close-notice-title"
-          className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+          className="rounded-xl border border-warning-300 bg-warning-50 px-3 py-2 text-xs text-warning-900"
         >
           <p id="immunotherapy-close-notice-title" className="font-semibold">
             Imunoterapia em observação
@@ -71,7 +71,7 @@ export function ImmunotherapyCloseNotice({ immunotherapy }: ImmunotherapyCloseNo
         </div>
       )}
       {immunotherapy.nextDoseDate !== null && (
-        <p className="text-xs text-[#263547]">
+        <p className="text-xs text-neutral-900">
           Próxima aplicação de imunoterapia: {formatClinicDate(immunotherapy.nextDoseDate)}
         </p>
       )}

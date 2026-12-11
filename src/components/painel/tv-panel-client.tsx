@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { TvBrandLogo } from "./tv-brand-logo";
 
 export interface TvPanelClientProps {
   readonly initialPaired: boolean;
@@ -207,65 +208,6 @@ function speakPatientCall(patientName: string, roomName: string): void {
   } catch {
     // Ignore speech synthesis failures on unsupported TV browsers
   }
-}
-
-function TvBrandLogo({ name, large = false }: { readonly name: string; readonly large?: boolean }) {
-  return (
-    <div className="inline-flex items-center gap-3 select-none">
-      <svg
-        viewBox="0 0 64 64"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className={large ? "h-11 w-11 shrink-0 text-[#9ED8DF]" : "h-9 w-9 shrink-0 text-[#9ED8DF]"}
-        aria-hidden="true"
-      >
-        <path
-          d="M24.5 9.5C22.2 9.5 20.5 11.1 20.5 13.4"
-          stroke="currentColor"
-          strokeWidth="3.4"
-          strokeLinecap="round"
-        />
-        <circle cx="25.2" cy="9.5" r="2.6" fill="currentColor" />
-        <path
-          d="M47.5 9.5C49.8 9.5 51.5 11.1 51.5 13.4"
-          stroke="currentColor"
-          strokeWidth="3.4"
-          strokeLinecap="round"
-        />
-        <circle cx="46.8" cy="9.5" r="2.6" fill="currentColor" />
-        <path
-          d="M20.5 13.4V20.5C20.5 29.8 27.3 36.8 36 36.8C44.7 36.8 51.5 29.8 51.5 20.5V13.4"
-          stroke="currentColor"
-          strokeWidth="3.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M36 36.8V45.8C36 52.3 30.8 57.5 24.2 57.5C17.6 57.5 12.5 52.3 12.5 45.8V39.2"
-          stroke="currentColor"
-          strokeWidth="3.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle
-          cx="12.5"
-          cy="33.2"
-          r="6.2"
-          stroke="currentColor"
-          strokeWidth="3.2"
-          fill="rgba(158, 216, 223, 0.2)"
-        />
-        <circle cx="12.5" cy="33.2" r="2.4" fill="#FFFFFF" />
-      </svg>
-      <span
-        className={`font-bold tracking-[-0.025em] text-white ${
-          large ? "text-2xl sm:text-3xl" : "text-xl sm:text-2xl"
-        }`}
-      >
-        {name}
-      </span>
-    </div>
-  );
 }
 
 export function TvPanelClient({
@@ -715,7 +657,7 @@ export function TvPanelClient({
         {/* Breathing ambient coastal-aqua glow */}
         <div
           aria-hidden="true"
-          className="animate-tv-ambient-breathe pointer-events-none absolute -top-40 left-1/2 h-[34rem] w-[52rem] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(158,216,223,0.22)_0%,rgba(158,216,223,0)_70%)] blur-3xl"
+          className="animate-tv-ambient-breathe pointer-events-none absolute -top-40 left-1/2 h-[34rem] w-[52rem] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(128,218,177,0.22)_0%,rgba(128,218,177,0)_70%)] blur-3xl"
         />
 
         {/* Minimal top bar */}
@@ -725,7 +667,7 @@ export function TvPanelClient({
             <div className="text-2xl font-bold tracking-tight text-white tabular-nums sm:text-3xl">
               {clock.time}
             </div>
-            <div className="mt-0.5 text-xs font-medium capitalize text-[#9ED8DF]/80 sm:text-sm">
+            <div className="mt-0.5 text-xs font-medium capitalize text-primary-200/80 sm:text-sm">
               {clock.dateLabel}
             </div>
           </div>
@@ -733,25 +675,25 @@ export function TvPanelClient({
 
         {/* Centered luminous pairing card */}
         <main className="relative z-10 flex flex-1 items-center justify-center px-6 py-4">
-          <section className="w-full max-w-2xl rounded-3xl border border-[#9ED8DF]/25 bg-white/[0.06] p-8 shadow-[0_28px_72px_rgba(6,11,18,0.55)] backdrop-blur-xl sm:p-10">
+          <section className="w-full max-w-2xl rounded-3xl border border-primary-300/25 bg-white/[0.06] p-8 shadow-[0_28px_72px_rgba(6,11,18,0.55)] backdrop-blur-xl sm:p-10">
             <div className="text-center">
               <h1 className="text-2xl font-bold tracking-[-0.02em] text-white sm:text-3xl">
                 Conectar TV da Sala de Espera
               </h1>
-              <p className="mt-2 text-sm text-[#C3E7EC]/85 sm:text-base">
+              <p className="mt-2 text-sm text-primary-100/85 sm:text-base">
                 Vincule esta tela na recepção para exibir as chamadas de pacientes ao vivo.
               </p>
             </div>
 
             {/* Giant 6-character pairing code */}
-            <div className="mt-8 flex flex-col items-center rounded-2xl border border-[#9ED8DF]/30 bg-[#111B27]/75 px-6 py-7 shadow-[inset_0_2px_16px_rgba(0,0,0,0.35)]">
+            <div className="mt-8 flex flex-col items-center rounded-2xl border border-primary-300/30 bg-neutral-950/75 px-6 py-7 shadow-[inset_0_2px_16px_rgba(0,0,0,0.35)]">
               {generatingCode && pairingCode === null ? (
                 <div className="flex flex-col items-center gap-3 py-4">
                   <span
                     aria-hidden="true"
-                    className="h-10 w-10 animate-spin rounded-full border-4 border-white/15 border-t-[#9ED8DF]"
+                    className="h-10 w-10 animate-spin rounded-full border-4 border-white/15 border-t-primary-300"
                   />
-                  <span className="text-sm font-medium text-[#C3E7EC]">
+                  <span className="text-sm font-medium text-primary-100">
                     Gerando código de pareamento...
                   </span>
                 </div>
@@ -772,14 +714,14 @@ export function TvPanelClient({
                     <span
                       className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold tabular-nums ${
                         isCodeExpired
-                          ? "border border-amber-300/35 bg-amber-400/15 text-amber-200"
-                          : "border border-[#9ED8DF]/25 bg-[#9ED8DF]/10 text-[#C3E7EC]"
+                          ? "border border-warning-300/35 bg-warning-400/15 text-warning-200"
+                          : "border border-primary-300/25 bg-primary-200/10 text-primary-100"
                       }`}
                     >
                       <span
                         aria-hidden="true"
                         className={`h-2 w-2 rounded-full ${
-                          isCodeExpired ? "bg-amber-300" : "animate-pulse bg-[#9ED8DF]"
+                          isCodeExpired ? "bg-warning-300" : "animate-pulse bg-primary-200"
                         }`}
                       />
                       {isCodeExpired
@@ -793,7 +735,7 @@ export function TvPanelClient({
                         void requestNewPairingCode();
                       }}
                       disabled={generatingCode}
-                      className="inline-flex items-center gap-2 rounded-full border border-[#9ED8DF]/35 bg-[#9ED8DF]/15 px-4 py-1.5 text-sm font-semibold text-[#E6F6F8] transition-colors hover:bg-[#9ED8DF]/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9ED8DF] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex items-center gap-2 rounded-full border border-primary-300/35 bg-primary-200/15 px-4 py-1.5 text-sm font-semibold text-primary-50 transition-colors hover:bg-primary-200/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <svg
                         viewBox="0 0 24 24"
@@ -815,7 +757,7 @@ export function TvPanelClient({
               )}
 
               {pairingError !== null && (
-                <p role="alert" className="mt-4 text-center text-sm font-medium text-amber-200">
+                <p role="alert" className="mt-4 text-center text-sm font-medium text-warning-200">
                   {pairingError}
                 </p>
               )}
@@ -824,25 +766,25 @@ export function TvPanelClient({
             {/* 3 concise pairing steps */}
             <ol className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <li className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3.5">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#9ED8DF] text-xs font-extrabold text-[#16212E] tabular-nums">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-200 text-xs font-extrabold text-neutral-900 tabular-nums">
                   1
                 </span>
-                <span className="text-sm leading-snug text-[#E6F6F8]">
+                <span className="text-sm leading-snug text-primary-50">
                   Na recepção, clique em{" "}
                   <strong className="font-semibold text-white">Painel TV</strong>
                 </span>
               </li>
               <li className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3.5">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#9ED8DF] text-xs font-extrabold text-[#16212E] tabular-nums">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-200 text-xs font-extrabold text-neutral-900 tabular-nums">
                   2
                 </span>
-                <span className="text-sm leading-snug text-[#E6F6F8]">Digite o código acima</span>
+                <span className="text-sm leading-snug text-primary-50">Digite o código acima</span>
               </li>
               <li className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3.5">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#9ED8DF] text-xs font-extrabold text-[#16212E] tabular-nums">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-200 text-xs font-extrabold text-neutral-900 tabular-nums">
                   3
                 </span>
-                <span className="text-sm leading-snug text-[#E6F6F8]">
+                <span className="text-sm leading-snug text-primary-50">
                   A tela entrará ao vivo automaticamente
                 </span>
               </li>
@@ -851,7 +793,7 @@ export function TvPanelClient({
         </main>
 
         {/* Slim footer */}
-        <footer className="relative z-10 flex shrink-0 items-center justify-between px-8 py-4 text-xs text-[#9ED8DF]/65 sm:px-10">
+        <footer className="relative z-10 flex shrink-0 items-center justify-between px-8 py-4 text-xs text-primary-200/65 sm:px-10">
           <span>{brandName}</span>
           <span>Aguardando vínculo da recepção</span>
         </footer>
@@ -867,7 +809,7 @@ export function TvPanelClient({
       {/* Soft breathing coastal-aqua ambient glow */}
       <div
         aria-hidden="true"
-        className="animate-tv-ambient-breathe pointer-events-none absolute -top-44 left-1/3 h-[34rem] w-[54rem] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(158,216,223,0.18)_0%,rgba(158,216,223,0)_70%)] blur-3xl"
+        className="animate-tv-ambient-breathe pointer-events-none absolute -top-44 left-1/3 h-[34rem] w-[54rem] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(128,218,177,0.18)_0%,rgba(128,218,177,0)_70%)] blur-3xl"
       />
 
       {/* Minimal Top Header */}
@@ -881,14 +823,14 @@ export function TvPanelClient({
             }
             aria-hidden="true"
             className={`h-2.5 w-2.5 rounded-full ${
-              connectionState === "live" ? "bg-[#9ED8DF]" : "animate-pulse bg-amber-400"
+              connectionState === "live" ? "bg-primary-200" : "animate-pulse bg-warning-400"
             }`}
           />
           <div className="text-right leading-tight">
             <div className="text-3xl font-bold tracking-tight text-white tabular-nums">
               {clock.time}
             </div>
-            <div className="mt-0.5 text-sm font-medium capitalize text-[#C3E7EC]/80">
+            <div className="mt-0.5 text-sm font-medium capitalize text-primary-100/80">
               {clock.dateLabel}
             </div>
           </div>
@@ -902,25 +844,27 @@ export function TvPanelClient({
           aria-live="polite"
           aria-atomic="true"
           className={`relative flex min-h-0 flex-col justify-between overflow-hidden rounded-3xl border bg-white/[0.05] p-8 shadow-[0_24px_60px_rgba(8,14,22,0.45)] backdrop-blur-md transition-colors duration-500 lg:col-span-8 xl:p-12 ${
-            highlightCall ? "animate-tv-spotlight-pulse border-[#9ED8DF]/80" : "border-[#9ED8DF]/25"
+            highlightCall
+              ? "animate-tv-spotlight-pulse border-primary-300/80"
+              : "border-primary-300/25"
           }`}
         >
           {loadingCalls ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
               <span
                 aria-hidden="true"
-                className="h-12 w-12 animate-spin rounded-full border-4 border-white/15 border-t-[#9ED8DF]"
+                className="h-12 w-12 animate-spin rounded-full border-4 border-white/15 border-t-primary-300"
               />
-              <p className="text-xl font-medium text-[#C3E7EC]">Carregando painel...</p>
+              <p className="text-xl font-medium text-primary-100">Carregando painel...</p>
             </div>
           ) : currentCall === null ? (
             <div className="flex flex-1 flex-col items-center justify-center text-center">
-              <div className="mb-8 flex h-24 w-24 items-center justify-center rounded-full border border-[#9ED8DF]/30 bg-[#9ED8DF]/10 shadow-[0_12px_36px_rgba(8,14,22,0.35)]">
+              <div className="mb-8 flex h-24 w-24 items-center justify-center rounded-full border border-primary-300/30 bg-primary-200/10 shadow-[0_12px_36px_rgba(8,14,22,0.35)]">
                 <svg
                   viewBox="0 0 64 64"
                   fill="none"
                   xmlns="http://www.w3.org/2000/svg"
-                  className="h-12 w-12 text-[#9ED8DF]"
+                  className="h-12 w-12 text-primary-200"
                   aria-hidden="true"
                 >
                   <path
@@ -957,7 +901,7 @@ export function TvPanelClient({
                     r="6.2"
                     stroke="currentColor"
                     strokeWidth="3.2"
-                    fill="rgba(158, 216, 223, 0.2)"
+                    fill="rgba(128, 218, 177, 0.2)"
                   />
                   <circle cx="12.5" cy="33.2" r="2.4" fill="#FFFFFF" />
                 </svg>
@@ -965,7 +909,7 @@ export function TvPanelClient({
               <h1 className="text-[clamp(2.25rem,4.2vw,4rem)] font-extrabold leading-tight tracking-[-0.03em] text-white">
                 Bem-vindo à {brandName}
               </h1>
-              <p className="mt-4 max-w-2xl text-xl font-medium text-[#C3E7EC]/85 xl:text-2xl">
+              <p className="mt-4 max-w-2xl text-xl font-medium text-primary-100/85 xl:text-2xl">
                 Aguarde ser chamado no painel
               </p>
             </div>
@@ -976,12 +920,12 @@ export function TvPanelClient({
             >
               {/* Queue number pill & call timestamp */}
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <span className="inline-flex items-center gap-3 rounded-2xl border border-[#9ED8DF]/35 bg-[#9ED8DF]/15 px-5 py-2 text-xl font-extrabold tracking-[0.06em] text-[#E6F6F8] tabular-nums xl:text-2xl">
-                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[#9ED8DF]" />
+                <span className="inline-flex items-center gap-3 rounded-2xl border border-primary-300/35 bg-primary-200/15 px-5 py-2 text-xl font-extrabold tracking-[0.06em] text-primary-50 tabular-nums xl:text-2xl">
+                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-primary-200" />
                   <span>SENHA {currentCall.queueNumber}</span>
                 </span>
 
-                <span className="text-base font-medium text-[#C3E7EC]/85 tabular-nums xl:text-lg">
+                <span className="text-base font-medium text-primary-100/85 tabular-nums xl:text-lg">
                   Chamado às {formatCalledTimeBahia(currentCall.calledAt)}
                 </span>
               </div>
@@ -995,7 +939,7 @@ export function TvPanelClient({
 
               {/* High-contrast coastal-aqua destination pill */}
               <div>
-                <div className="inline-flex max-w-full items-center gap-4 rounded-2xl bg-[#9ED8DF] px-7 py-4 text-[#16212E] shadow-[0_12px_32px_rgba(8,14,22,0.35)] xl:px-9 xl:py-5">
+                <div className="inline-flex max-w-full items-center gap-4 rounded-2xl bg-primary-200 px-7 py-4 text-neutral-900 shadow-[0_12px_32px_rgba(8,14,22,0.35)] xl:px-9 xl:py-5">
                   <svg
                     viewBox="0 0 24 24"
                     fill="none"
@@ -1024,14 +968,14 @@ export function TvPanelClient({
             <h2 className="text-xl font-bold tracking-[-0.02em] text-white xl:text-2xl">
               Últimas Chamadas
             </h2>
-            <span className="rounded-full border border-[#9ED8DF]/25 bg-[#9ED8DF]/12 px-3 py-1 text-sm font-bold text-[#9ED8DF] tabular-nums">
+            <span className="rounded-full border border-primary-300/25 bg-primary-200/12 px-3 py-1 text-sm font-bold text-primary-200 tabular-nums">
               {recentCalls.length}
             </span>
           </div>
 
           {recentCalls.length === 0 ? (
             <div className="flex flex-1 items-center justify-center rounded-2xl border border-white/8 bg-white/[0.02] p-6 text-center">
-              <p className="text-base font-medium text-[#C3E7EC]/75">
+              <p className="text-base font-medium text-primary-100/75">
                 Nenhuma chamada anterior hoje.
               </p>
             </div>
@@ -1040,11 +984,11 @@ export function TvPanelClient({
               {recentCalls.map((item) => (
                 <li
                   key={`${item.id}-${item.calledAt}`}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#16212E]/65 px-4 py-3.5 xl:px-5 xl:py-4"
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-neutral-900/65 px-4 py-3.5 xl:px-5 xl:py-4"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2.5">
-                      <span className="inline-flex shrink-0 items-center rounded-lg bg-white/10 px-2.5 py-0.5 text-sm font-bold text-[#C3E7EC] tabular-nums">
+                      <span className="inline-flex shrink-0 items-center rounded-lg bg-white/10 px-2.5 py-0.5 text-sm font-bold text-primary-100 tabular-nums">
                         {item.queueNumber}
                       </span>
                       <span className="truncate text-lg font-bold text-white xl:text-xl">
@@ -1052,12 +996,12 @@ export function TvPanelClient({
                       </span>
                     </div>
                     <div className="mt-2 flex items-center gap-2">
-                      <span className="inline-flex max-w-full truncate rounded-lg border border-[#9ED8DF]/25 bg-[#9ED8DF]/12 px-2.5 py-0.5 text-sm font-semibold text-[#9ED8DF]">
+                      <span className="inline-flex max-w-full truncate rounded-lg border border-primary-300/25 bg-primary-200/12 px-2.5 py-0.5 text-sm font-semibold text-primary-200">
                         {item.roomName}
                       </span>
                     </div>
                   </div>
-                  <span className="shrink-0 text-base font-semibold text-[#C3E7EC]/80 tabular-nums">
+                  <span className="shrink-0 text-base font-semibold text-primary-100/80 tabular-nums">
                     {formatCalledTimeBahia(item.calledAt)}
                   </span>
                 </li>
@@ -1070,7 +1014,7 @@ export function TvPanelClient({
       {/* Auto-Hiding Floating Control Dock */}
       <nav
         aria-label="Controles do painel da TV"
-        className={`fixed bottom-12 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[#9ED8DF]/25 bg-[#0F1822]/90 p-1.5 shadow-[0_18px_48px_rgba(0,0,0,0.55)] backdrop-blur-xl transition-all duration-300 ${
+        className={`fixed bottom-12 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-primary-300/25 bg-neutral-950/90 p-1.5 shadow-[0_18px_48px_rgba(0,0,0,0.55)] backdrop-blur-xl transition-all duration-300 ${
           dockVisible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"
         }`}
       >
@@ -1078,12 +1022,12 @@ export function TvPanelClient({
           type="button"
           onClick={toggleFullscreen}
           aria-pressed={isFullscreen}
-          className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-[#E6F6F8] transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9ED8DF]"
+          className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-primary-50 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <svg
             viewBox="0 0 24 24"
             fill="none"
-            className="h-4 w-4 text-[#9ED8DF]"
+            className="h-4 w-4 text-primary-200"
             stroke="currentColor"
             strokeWidth={2}
             strokeLinecap="round"
@@ -1115,10 +1059,10 @@ export function TvPanelClient({
           type="button"
           onClick={handleToggleSound}
           aria-pressed={soundEnabled}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9ED8DF] ${
+          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
             soundEnabled
-              ? "bg-[#9ED8DF]/18 text-[#E6F6F8] hover:bg-[#9ED8DF]/26"
-              : "text-[#C3E7EC]/65 hover:bg-white/10"
+              ? "bg-primary-200/18 text-primary-50 hover:bg-primary-200/26"
+              : "text-primary-100/65 hover:bg-white/10"
           }`}
         >
           <svg
@@ -1151,10 +1095,10 @@ export function TvPanelClient({
           type="button"
           onClick={handleToggleVoice}
           aria-pressed={voiceEnabled}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9ED8DF] ${
+          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
             voiceEnabled
-              ? "bg-[#9ED8DF]/18 text-[#E6F6F8] hover:bg-[#9ED8DF]/26"
-              : "text-[#C3E7EC]/65 hover:bg-white/10"
+              ? "bg-primary-200/18 text-primary-50 hover:bg-primary-200/26"
+              : "text-primary-100/65 hover:bg-white/10"
           }`}
         >
           <svg
@@ -1180,10 +1124,10 @@ export function TvPanelClient({
             type="button"
             onClick={() => setPrivacyMode((prev) => !prev)}
             aria-pressed={privacyMode}
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9ED8DF] ${
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
               privacyMode
-                ? "bg-[#9ED8DF]/18 text-[#E6F6F8] hover:bg-[#9ED8DF]/26"
-                : "text-[#C3E7EC]/65 hover:bg-white/10"
+                ? "bg-primary-200/18 text-primary-50 hover:bg-primary-200/26"
+                : "text-primary-100/65 hover:bg-white/10"
             }`}
           >
             <svg
@@ -1204,11 +1148,11 @@ export function TvPanelClient({
       </nav>
 
       {/* Sleek Slim Footer */}
-      <footer className="relative z-10 flex shrink-0 items-center justify-between px-8 py-3 text-xs text-[#9ED8DF]/65">
+      <footer className="relative z-10 flex shrink-0 items-center justify-between px-8 py-3 text-xs text-primary-200/65">
         <span>{brandName}</span>
         <div className="flex items-center gap-4">
           {loadError !== null ? (
-            <span role="status" className="font-medium text-amber-200">
+            <span role="status" className="font-medium text-warning-200">
               {loadError}
             </span>
           ) : (

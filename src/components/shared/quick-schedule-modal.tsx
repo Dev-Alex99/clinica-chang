@@ -658,18 +658,18 @@ export function QuickScheduleModal({
           onClose();
         }
       }}
-      className="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl flex-col overflow-hidden overscroll-contain rounded-2xl border border-[#C3E7EC] bg-white p-0 text-[#263547] shadow-xl open:flex backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-slate-900/50 backdrop:backdrop-blur-[1px]"
+      className="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl flex-col overflow-hidden overscroll-contain rounded-2xl border border-neutral-200 bg-white p-0 text-neutral-900 shadow-xl open:flex backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-neutral-900/50 backdrop:backdrop-blur-[1px]"
     >
       {open ? (
         <>
           {/* Header */}
-          <div className="flex items-start justify-between gap-3 border-b border-[#C3E7EC] bg-[#E6F6F8]/70 px-5 py-3.5">
+          <div className="flex items-start justify-between gap-3 border-b border-neutral-200 bg-primary-50/70 px-5 py-3.5">
             <div className="min-w-0">
-              <h2 id={titleId} className="truncate text-base font-bold text-[#263547]">
+              <h2 id={titleId} className="truncate text-base font-bold text-neutral-900">
                 {modalTitle}
               </h2>
-              <p className="mt-0.5 truncate text-xs text-[#263547]/80">
-                Paciente: <strong className="font-semibold text-[#263547]">{patientName}</strong>
+              <p className="mt-0.5 truncate text-xs text-neutral-900/80">
+                Paciente: <strong className="font-semibold text-neutral-900">{patientName}</strong>
               </p>
             </div>
             <button
@@ -677,7 +677,7 @@ export function QuickScheduleModal({
               onClick={onClose}
               disabled={isSubmitting}
               aria-label="Fechar modal de agendamento"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#263547]/70 transition-colors hover:bg-[#E6F6F8] hover:text-[#263547] disabled:opacity-50"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-neutral-900/70 transition-colors hover:bg-primary-50 hover:text-neutral-900 disabled:opacity-50"
             >
               <svg
                 aria-hidden="true"
@@ -698,7 +698,7 @@ export function QuickScheduleModal({
           {/* Body */}
           <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
             {/* Top Controls: Quick Jump + Date Picker */}
-            <div className="space-y-3 rounded-xl border border-[#C3E7EC]/80 bg-[#F4FAFB] p-3">
+            <div className="space-y-3 rounded-xl border border-neutral-200/80 bg-neutral-50 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {QUICK_JUMP_PRESETS.map((preset) => {
@@ -711,8 +711,8 @@ export function QuickScheduleModal({
                         onClick={() => setSelectedDate(targetDate)}
                         className={`rounded-lg border px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors ${
                           isActive
-                            ? "border-[#263547] bg-[#263547] text-white"
-                            : "border-[#C3E7EC] bg-white text-[#263547] hover:bg-[#E6F6F8]"
+                            ? "border-primary-600 bg-primary-600 text-white"
+                            : "border-neutral-200 bg-white text-neutral-900 hover:bg-primary-50"
                         }`}
                       >
                         {preset.label}
@@ -726,7 +726,7 @@ export function QuickScheduleModal({
                     type="button"
                     aria-label="Dia anterior"
                     onClick={() => setSelectedDate((prev) => addDaysToIsoDate(prev, -1))}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#C3E7EC] bg-white text-xs font-bold text-[#263547] transition-colors hover:bg-[#E6F6F8]"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-200 bg-white text-xs font-bold text-neutral-900 transition-colors hover:bg-primary-50"
                   >
                     ◀
                   </button>
@@ -739,13 +739,13 @@ export function QuickScheduleModal({
                         setSelectedDate(event.target.value);
                       }
                     }}
-                    className="h-8 rounded-lg border border-[#C3E7EC] bg-white px-2 text-xs font-semibold tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                    className="h-8 rounded-lg border border-neutral-200 bg-white px-2 text-xs font-semibold tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
                   />
                   <button
                     type="button"
                     aria-label="Próximo dia"
                     onClick={() => setSelectedDate((prev) => addDaysToIsoDate(prev, 1))}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#C3E7EC] bg-white text-xs font-bold text-[#263547] transition-colors hover:bg-[#E6F6F8]"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-200 bg-white text-xs font-bold text-neutral-900 transition-colors hover:bg-primary-50"
                   >
                     ▶
                   </button>
@@ -757,7 +757,7 @@ export function QuickScheduleModal({
                 <div>
                   <label
                     htmlFor="quick-schedule-professional"
-                    className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                    className="mb-1 block text-[11px] font-semibold text-neutral-900"
                   >
                     Profissional
                   </label>
@@ -766,7 +766,7 @@ export function QuickScheduleModal({
                     disabled={isLoadingCatalog || catalogProfessionals.length === 0}
                     value={selectedProfessionalId}
                     onChange={(event) => setSelectedProfessionalId(event.target.value)}
-                    className="block h-9 w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 text-xs font-medium text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:opacity-60"
+                    className="block h-9 w-full rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-medium text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-60"
                   >
                     {catalogProfessionals.length === 0 ? (
                       <option value="">
@@ -785,7 +785,7 @@ export function QuickScheduleModal({
                 <div>
                   <label
                     htmlFor="quick-schedule-specialty"
-                    className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                    className="mb-1 block text-[11px] font-semibold text-neutral-900"
                   >
                     Especialidade
                   </label>
@@ -794,7 +794,7 @@ export function QuickScheduleModal({
                     disabled={isLoadingCatalog || availableSpecialties.length === 0}
                     value={selectedSpecialtyId}
                     onChange={(event) => setSelectedSpecialtyId(event.target.value)}
-                    className="block h-9 w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 text-xs font-medium text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:opacity-60"
+                    className="block h-9 w-full rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-medium text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-60"
                   >
                     {availableSpecialties.length === 0 ? (
                       <option value="">
@@ -816,7 +816,7 @@ export function QuickScheduleModal({
             {(catalogError !== null || slotsError !== null || submitError !== null) && (
               <div
                 role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
+                className="rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-2.5 text-xs font-medium text-danger-800"
               >
                 {submitError ?? slotsError ?? catalogError}
               </div>
@@ -826,15 +826,15 @@ export function QuickScheduleModal({
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-xs font-bold text-[#263547] tabular-nums">
+                  <h3 className="text-xs font-bold text-neutral-900 tabular-nums">
                     Horários em {formatDateWithWeekdayPtBr(selectedDate)}
                   </h3>
                   {dayGrid !== null && dayGrid.worksToday && (
                     <span
                       className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
                         dayGrid.freeSlots > 0
-                          ? "border-[#9ED8DF] bg-[#E6F6F8] text-[#1E7A84]"
-                          : "border-amber-200 bg-amber-50 text-amber-900"
+                          ? "border-primary-300 bg-primary-50 text-primary-700"
+                          : "border-warning-200 bg-warning-50 text-warning-900"
                       }`}
                     >
                       {dayGrid.freeSlots} {dayGrid.freeSlots === 1 ? "livre" : "livres"} de{" "}
@@ -842,14 +842,14 @@ export function QuickScheduleModal({
                     </span>
                   )}
                   {dayGrid !== null && !dayGrid.worksToday && dayBlockedReason !== null && (
-                    <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100/80 px-2 py-0.5 text-[11px] font-semibold text-amber-950">
+                    <span className="inline-flex items-center rounded-full border border-warning-300 bg-warning-100/80 px-2 py-0.5 text-[11px] font-semibold text-warning-950">
                       Bloqueado
                     </span>
                   )}
                 </div>
 
                 {isDayFull && (
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-warning-200 bg-warning-50 px-2.5 py-1 text-xs font-semibold text-warning-900">
                     <input
                       type="checkbox"
                       checked={isEncaixe}
@@ -857,7 +857,7 @@ export function QuickScheduleModal({
                         setIsEncaixe(event.target.checked);
                         setSelectedSlotStartIso(null);
                       }}
-                      className="h-3.5 w-3.5 rounded border-amber-400 text-[#1E7A84] focus:ring-[#1E7A84]"
+                      className="h-3.5 w-3.5 rounded border-warning-400 text-primary-700 focus:ring-primary-600"
                     />
                     <span>Liberar Encaixe</span>
                   </label>
@@ -872,7 +872,7 @@ export function QuickScheduleModal({
                   {Array.from({ length: 12 }).map((_, idx) => (
                     <div
                       key={idx}
-                      className="h-10 animate-pulse rounded-lg border border-[#C3E7EC]/60 bg-[#F4FAFB]"
+                      className="h-10 animate-pulse rounded-lg border border-neutral-200/60 bg-neutral-50"
                     />
                   ))}
                 </div>
@@ -880,19 +880,19 @@ export function QuickScheduleModal({
                 <div
                   className={`flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-4 py-8 text-center ${
                     dayBlockedReason !== null || isAllSlotsBlocked
-                      ? "border-amber-300 bg-amber-50/60"
-                      : "border-[#C3E7EC] bg-[#F4FAFB]/70"
+                      ? "border-warning-300 bg-warning-50/60"
+                      : "border-neutral-200 bg-neutral-50/70"
                   }`}
                 >
                   {dayBlockedReason !== null || isAllSlotsBlocked ? (
                     <>
-                      <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100/80 px-2.5 py-0.5 text-xs font-semibold text-amber-950">
+                      <span className="inline-flex items-center rounded-full border border-warning-300 bg-warning-100/80 px-2.5 py-0.5 text-xs font-semibold text-warning-950">
                         Bloqueado •{" "}
                         {dayBlockedReason ??
                           dayGrid.slots.find((slot) => slot.status === "BLOCKED")?.blockedReason ??
                           "Horários bloqueados"}
                       </span>
-                      <p className="text-xs text-amber-950/80">
+                      <p className="text-xs text-warning-950/80">
                         {dayGrid.professionalName} possui bloqueio de agenda em{" "}
                         <span className="font-semibold tabular-nums">
                           {formatDateWithWeekdayPtBr(selectedDate)}
@@ -902,12 +902,12 @@ export function QuickScheduleModal({
                     </>
                   ) : (
                     <>
-                      <p className="text-sm font-semibold text-[#263547]">
+                      <p className="text-sm font-semibold text-neutral-900">
                         {dayGrid.hasConfiguredSchedule
                           ? "Não atende neste dia"
                           : "Agenda não configurada"}
                       </p>
-                      <p className="text-xs text-[#263547]/70">
+                      <p className="text-xs text-neutral-900/70">
                         {dayGrid.professionalName} não possui grade configurada para{" "}
                         <span className="tabular-nums">
                           {formatDateWithWeekdayPtBr(selectedDate)}
@@ -922,18 +922,18 @@ export function QuickScheduleModal({
                     onClick={() => {
                       void handleFindNextAvailableDay();
                     }}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E7A84] px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#17626A] disabled:opacity-60"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary-600 px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-primary-700 disabled:opacity-60"
                   >
                     {isScanningNextDay ? "Buscando próximo dia..." : "Próximo dia disponível →"}
                   </button>
                   {scanMessage !== null && (
-                    <p className="text-xs font-medium text-amber-800">{scanMessage}</p>
+                    <p className="text-xs font-medium text-warning-800">{scanMessage}</p>
                   )}
                 </div>
               ) : isDayFull && !isEncaixe ? (
-                <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-amber-300 bg-amber-50/50 px-4 py-7 text-center">
-                  <p className="text-sm font-semibold text-[#263547]">Agenda lotada neste dia</p>
-                  <p className="text-xs text-[#263547]/75">
+                <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-warning-300 bg-warning-50/50 px-4 py-7 text-center">
+                  <p className="text-sm font-semibold text-neutral-900">Agenda lotada neste dia</p>
+                  <p className="text-xs text-neutral-900/75">
                     Todos os {dayGrid.totalSlots} horários de {dayGrid.professionalName} já estão
                     ocupados. Avance para o próximo dia livre ou ative{" "}
                     <strong>Liberar Encaixe</strong>.
@@ -945,20 +945,20 @@ export function QuickScheduleModal({
                       onClick={() => {
                         void handleFindNextAvailableDay();
                       }}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E7A84] px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#17626A] disabled:opacity-60"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary-600 px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-primary-700 disabled:opacity-60"
                     >
                       {isScanningNextDay ? "Buscando próximo dia..." : "Próximo dia disponível →"}
                     </button>
                     <button
                       type="button"
                       onClick={() => setIsEncaixe(true)}
-                      className="inline-flex h-9 items-center rounded-lg border border-amber-300 bg-white px-3.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-50"
+                      className="inline-flex h-9 items-center rounded-lg border border-warning-300 bg-white px-3.5 text-xs font-semibold text-warning-900 transition-colors hover:bg-warning-50"
                     >
                       Agendar como Encaixe
                     </button>
                   </div>
                   {scanMessage !== null && (
-                    <p className="text-xs font-medium text-amber-800">{scanMessage}</p>
+                    <p className="text-xs font-medium text-warning-800">{scanMessage}</p>
                   )}
                 </div>
               ) : visibleSlots.length > 0 ? (
@@ -971,19 +971,19 @@ export function QuickScheduleModal({
                         key={slot.startIso}
                         type="button"
                         onClick={() => setSelectedSlotStartIso(slot.startIso)}
-                        className={`flex flex-col items-center justify-center rounded-lg border px-2 py-2 text-xs font-semibold tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] ${
+                        className={`flex flex-col items-center justify-center rounded-lg border px-2 py-2 text-xs font-semibold tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 ${
                           isSelected
-                            ? "border-[#263547] bg-[#263547] text-white shadow-xs"
+                            ? "border-primary-600 bg-primary-600 text-white shadow-xs"
                             : isOccupiedSlot
-                              ? "border-amber-300 bg-amber-50/70 text-amber-900 hover:bg-amber-100"
-                              : "border-[#9ED8DF] bg-[#E6F6F8]/60 text-[#263547] hover:border-[#1E7A84] hover:bg-[#E6F6F8]"
+                              ? "border-warning-300 bg-warning-50/70 text-warning-900 hover:bg-warning-100"
+                              : "border-primary-300 bg-primary-50/60 text-neutral-900 hover:border-primary-600 hover:bg-primary-50"
                         }`}
                       >
                         <span>{slot.startLabel}</span>
                         {isOccupiedSlot && (
                           <span
                             className={`mt-0.5 text-[10px] font-medium ${
-                              isSelected ? "text-[#9ED8DF]" : "text-amber-700"
+                              isSelected ? "text-primary-50" : "text-warning-700"
                             }`}
                           >
                             Encaixe
@@ -995,7 +995,7 @@ export function QuickScheduleModal({
                 </div>
               ) : (
                 slotsError === null && (
-                  <p className="rounded-xl border border-dashed border-[#C3E7EC] bg-[#F4FAFB]/60 px-4 py-6 text-center text-xs text-[#263547]/70">
+                  <p className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50/60 px-4 py-6 text-center text-xs text-neutral-900/70">
                     Selecione um profissional e uma data para visualizar os horários disponíveis.
                   </p>
                 )
@@ -1004,12 +1004,12 @@ export function QuickScheduleModal({
           </div>
 
           {/* Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#C3E7EC] bg-[#F4FAFB] px-5 py-3">
-            <div className="min-w-0 text-xs text-[#263547]/80">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 bg-neutral-50 px-5 py-3">
+            <div className="min-w-0 text-xs text-neutral-900/80">
               {selectedSlot !== null ? (
                 <span className="font-medium tabular-nums">
                   Horário selecionado:{" "}
-                  <strong className="font-bold text-[#263547]">
+                  <strong className="font-bold text-neutral-900">
                     {formatShortDatePtBr(selectedDate)} às {selectedSlot.startLabel}
                   </strong>
                   {isEncaixe ? " (Encaixe)" : ""}
@@ -1024,7 +1024,7 @@ export function QuickScheduleModal({
                 type="button"
                 onClick={onClose}
                 disabled={isSubmitting}
-                className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] disabled:opacity-60"
+                className="inline-flex h-9 items-center rounded-lg border border-neutral-200 bg-white px-3.5 text-xs font-semibold text-neutral-900 transition-colors hover:bg-primary-50 disabled:opacity-60"
               >
                 Cancelar
               </button>
@@ -1039,7 +1039,7 @@ export function QuickScheduleModal({
                 onClick={() => {
                   void handleConfirmBooking();
                 }}
-                className="inline-flex h-9 items-center rounded-lg bg-[#1E7A84] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#17626A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#263547] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-9 items-center rounded-lg bg-primary-600 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isSubmitting
                   ? "Agendando..."

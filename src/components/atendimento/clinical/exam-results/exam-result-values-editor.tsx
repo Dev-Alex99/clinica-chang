@@ -97,11 +97,13 @@ export function ExamResultValuesEditor({
 
   if (entry === null) {
     return errorMessage === null ? (
-      <p className="py-2 text-center text-[11px] text-slate-500">Carregando valores do exame...</p>
+      <p className="py-2 text-center text-[11px] text-neutral-500">
+        Carregando valores do exame...
+      </p>
     ) : (
       <p
         role="alert"
-        className="mt-2 rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-900"
+        className="mt-2 rounded-lg border border-danger-300 bg-danger-50 px-2.5 py-1.5 text-xs font-medium text-danger-900"
       >
         {errorMessage}
       </p>

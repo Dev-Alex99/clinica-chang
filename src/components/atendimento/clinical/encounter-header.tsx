@@ -72,32 +72,32 @@ export function EncounterHeader({
   useEffect(() => subscribePatientSafetyChanged(() => void reload()), [reload]);
 
   return (
-    <header className="sticky top-14 z-20 rounded-2xl border border-[#C3E7EC] bg-white/95 shadow-sm backdrop-blur-xs">
+    <header className="sticky top-14 z-20 rounded-2xl border border-neutral-200 bg-white/95 shadow-sm backdrop-blur-xs">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
           <Link
             href="/atendimento"
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#C3E7EC] bg-[#F4FAFB] px-2.5 py-1 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50 hover:text-neutral-900"
           >
             ← Fila
           </Link>
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-base font-bold tracking-tight text-[#263547] sm:text-lg">
+              <h1 className="truncate text-base font-bold tracking-tight text-neutral-900 sm:text-lg">
                 {displayName}
               </h1>
               <EncounterStatusBadge status={encounterStatus} />
               {isSigned && (
-                <span className="inline-flex items-center rounded-full border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-900">
+                <span className="inline-flex items-center rounded-full border border-success-300 bg-success-100 px-2 py-0.5 text-[11px] font-bold text-success-900">
                   Assinado
                 </span>
               )}
             </div>
 
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-[#263547]/80">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-neutral-900/80">
               {patient.socialName !== null && (
-                <span className="text-slate-500">Civil: {patient.fullName}</span>
+                <span className="text-neutral-500">Civil: {patient.fullName}</span>
               )}
               <span className="tabular-nums">
                 {summary !== null ? `${summary.patient.ageLabel} · ` : ""}
@@ -107,25 +107,25 @@ export function EncounterHeader({
                 {formatBirthDatePtBr(patient.birthDate)}
               </span>
               {formattedCpf !== null && <span className="tabular-nums">CPF {formattedCpf}</span>}
-              <span className="rounded bg-[#E6F6F8] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#263547]">
+              <span className="rounded bg-primary-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-neutral-900">
                 Senha {encounter.queueNumber}
               </span>
-              <span className="inline-flex items-center rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2 py-0.5 text-[11px] font-semibold text-[#1E7A84]">
+              <span className="inline-flex items-center rounded-full border border-primary-300 bg-primary-50 px-2 py-0.5 text-[11px] font-semibold text-primary-700">
                 {encounter.specialty.namePt}
               </span>
-              <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#263547]">
+              <span className="inline-flex items-center rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[11px] font-semibold text-neutral-900">
                 {encounter.roomNamePt}
               </span>
               {visit !== null && (
-                <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#263547]">
+                <span className="inline-flex items-center rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[11px] font-semibold text-neutral-900">
                   {QUEUE_VISIT_TYPE_LABELS[visit.appointmentType]}
                 </span>
               )}
               {visit !== null && visit.receptionNote !== null && (
-                <span className="italic text-[#263547]/80">{visit.receptionNote}</span>
+                <span className="italic text-neutral-900/80">{visit.receptionNote}</span>
               )}
               {visit !== null && visit.triage !== null && (
-                <span className="inline-flex flex-wrap items-center gap-1.5 text-[#263547]">
+                <span className="inline-flex flex-wrap items-center gap-1.5 text-neutral-900">
                   <span className="font-semibold">{`Motivo (triagem): ${visit.triage.chiefComplaint}`}</span>
                   <VitalFlagChips flags={visit.triage.flags} />
                 </span>
@@ -143,7 +143,7 @@ export function EncounterHeader({
             onClick={() => {
               setIsSummaryOpen((open) => !open);
             }}
-            className="inline-flex min-h-11 items-center rounded-lg border border-[#C3E7EC] bg-white px-3 text-xs font-semibold text-[#1E7A84] hover:bg-[#E6F6F8] lg:hidden"
+            className="inline-flex min-h-11 items-center rounded-lg border border-neutral-200 bg-white px-3 text-xs font-semibold text-primary-700 hover:bg-primary-50 lg:hidden"
           >
             Ver resumo
           </button>

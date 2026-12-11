@@ -831,12 +831,12 @@ export function DocumentsPanel({
       {/* Issue Document Form */}
       <section>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-[#263547]">Emitir Documento (PDF)</h3>
+          <h3 className="text-sm font-bold text-neutral-900">Emitir Documento (PDF)</h3>
           {specialtyPayload.specialty === "ULTRASSONOGRAFIA" && (
             <button
               type="button"
               onClick={handlePrefillFromUltrasound}
-              className="rounded-lg border border-[#9ED8DF] bg-[#E6F6F8] px-2.5 py-1 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#9ED8DF]/40"
+              className="rounded-lg border border-primary-300 bg-primary-50 px-2.5 py-1 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-200/40"
             >
               Importar Laudo USG
             </button>
@@ -846,7 +846,7 @@ export function DocumentsPanel({
         {errorMessage !== null && (
           <div
             role="alert"
-            className="mb-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
+            className="mb-3 rounded-lg border border-danger-300 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-800"
           >
             {errorMessage}
           </div>
@@ -855,7 +855,7 @@ export function DocumentsPanel({
         {successMessage !== null && (
           <div
             role="status"
-            className="mb-3 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900"
+            className="mb-3 rounded-lg border border-success-300 bg-success-50 px-3 py-2 text-xs font-medium text-success-900"
           >
             {successMessage}
           </div>
@@ -871,7 +871,7 @@ export function DocumentsPanel({
             <div>
               <label
                 htmlFor="doc-type"
-                className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                className="mb-1 block text-[11px] font-semibold text-neutral-900"
               >
                 Tipo de Documento
               </label>
@@ -881,7 +881,7 @@ export function DocumentsPanel({
                 onChange={(event) => {
                   handleSelectType(event.target.value as MedicalDocumentType);
                 }}
-                className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
               >
                 {MEDICAL_DOC_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -894,7 +894,7 @@ export function DocumentsPanel({
             <div>
               <label
                 htmlFor="doc-title"
-                className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                className="mb-1 block text-[11px] font-semibold text-neutral-900"
               >
                 Título no Cabeçalho
               </label>
@@ -906,7 +906,7 @@ export function DocumentsPanel({
                   setTitle(event.target.value);
                 }}
                 placeholder="Título do documento"
-                className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                className="w-full rounded-lg border border-neutral-200 px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
               />
             </div>
           </div>
@@ -946,8 +946,8 @@ export function DocumentsPanel({
 
           {/* EXAM_REQUEST: Structured exam list builder */}
           {documentType === "EXAM_REQUEST" && (
-            <div className="space-y-2 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3">
-              <span className="block text-[11px] font-bold uppercase tracking-wide text-[#1E7A84]">
+            <div className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+              <span className="block text-[11px] font-bold uppercase tracking-wide text-primary-700">
                 Exames Solicitados ({examsList.length})
               </span>
 
@@ -956,7 +956,7 @@ export function DocumentsPanel({
                   {examsList.map((exam, index) => (
                     <li
                       key={`${exam}-${index}`}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
                     >
                       <span className="truncate font-medium">
                         {index + 1}. {exam}
@@ -966,7 +966,7 @@ export function DocumentsPanel({
                         onClick={() => {
                           handleRemoveExam(index);
                         }}
-                        className="shrink-0 text-[11px] font-semibold text-red-700 hover:underline"
+                        className="shrink-0 text-[11px] font-semibold text-danger-700 hover:underline"
                       >
                         Remover
                       </button>
@@ -988,10 +988,10 @@ export function DocumentsPanel({
                     className="px-2.5! py-1.5! pr-8! text-xs!"
                     renderOption={(item) => (
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-xs font-medium text-[#263547]">
+                        <span className="truncate text-xs font-medium text-neutral-900">
                           {item.name}
                         </span>
-                        <span className="shrink-0 rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#1E7A84]">
+                        <span className="shrink-0 rounded-full border border-primary-300 bg-primary-50 px-1.5 py-0.5 text-[10px] font-semibold text-primary-700">
                           {item.category}
                         </span>
                       </div>
@@ -1001,7 +1001,7 @@ export function DocumentsPanel({
                 <button
                   type="button"
                   onClick={handleAddExam}
-                  className="shrink-0 rounded-lg bg-[#1E7A84] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#17626A]"
+                  className="shrink-0 rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-700"
                 >
                   + Exame
                 </button>
@@ -1011,11 +1011,11 @@ export function DocumentsPanel({
 
           {/* MEDICAL_CERTIFICATE: CFM Res. 2.381/2024 subtype, dates, companion, CID-10 auth */}
           {documentType === "MEDICAL_CERTIFICATE" && (
-            <div className="space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3">
+            <div className="space-y-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
               <div>
                 <label
                   htmlFor="cert-kind"
-                  className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
                 >
                   Tipo de Atestado / Declaração (CFM Res. 2.381/2024)
                 </label>
@@ -1025,7 +1025,7 @@ export function DocumentsPanel({
                   onChange={(event) => {
                     handleSelectCertificateKind(event.target.value as MedicalCertificateKindValue);
                   }}
-                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
                 >
                   {CERTIFICATE_KIND_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -1040,7 +1040,7 @@ export function DocumentsPanel({
                   <div>
                     <label
                       htmlFor="cert-start-date"
-                      className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                      className="mb-1 block text-[11px] font-semibold text-neutral-900"
                     >
                       Data de Início
                     </label>
@@ -1051,13 +1051,13 @@ export function DocumentsPanel({
                       onChange={(event) => {
                         setStartDate(event.target.value);
                       }}
-                      className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
+                      className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="cert-days-off"
-                      className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                      className="mb-1 block text-[11px] font-semibold text-neutral-900"
                     >
                       Dias de Afastamento
                     </label>
@@ -1070,7 +1070,7 @@ export function DocumentsPanel({
                       onChange={(event) => {
                         setDaysOff(event.target.value);
                       }}
-                      className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547]"
+                      className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs tabular-nums text-neutral-900"
                     />
                   </div>
                 </div>
@@ -1081,7 +1081,7 @@ export function DocumentsPanel({
                   <div>
                     <label
                       htmlFor="cert-attendance-date"
-                      className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                      className="mb-1 block text-[11px] font-semibold text-neutral-900"
                     >
                       Data Atendimento
                     </label>
@@ -1092,13 +1092,13 @@ export function DocumentsPanel({
                       onChange={(event) => {
                         setAttendanceDate(event.target.value);
                       }}
-                      className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2 py-1.5 text-xs text-[#263547]"
+                      className="w-full rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-xs text-neutral-900"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="cert-start-time"
-                      className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                      className="mb-1 block text-[11px] font-semibold text-neutral-900"
                     >
                       Horário Início
                     </label>
@@ -1109,13 +1109,13 @@ export function DocumentsPanel({
                       onChange={(event) => {
                         setStartTime(event.target.value);
                       }}
-                      className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2 py-1.5 text-xs tabular-nums text-[#263547]"
+                      className="w-full rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-xs tabular-nums text-neutral-900"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="cert-end-time"
-                      className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                      className="mb-1 block text-[11px] font-semibold text-neutral-900"
                     >
                       Horário Fim
                     </label>
@@ -1126,7 +1126,7 @@ export function DocumentsPanel({
                       onChange={(event) => {
                         setEndTime(event.target.value);
                       }}
-                      className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2 py-1.5 text-xs tabular-nums text-[#263547]"
+                      className="w-full rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-xs tabular-nums text-neutral-900"
                     />
                   </div>
                 </div>
@@ -1137,7 +1137,7 @@ export function DocumentsPanel({
                   <div>
                     <label
                       htmlFor="cert-companion-name"
-                      className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                      className="mb-1 block text-[11px] font-semibold text-neutral-900"
                     >
                       Nome do Acompanhante
                     </label>
@@ -1149,13 +1149,13 @@ export function DocumentsPanel({
                         setCompanionName(event.target.value);
                       }}
                       placeholder="Nome completo"
-                      className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
+                      className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="cert-companion-cpf"
-                      className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                      className="mb-1 block text-[11px] font-semibold text-neutral-900"
                     >
                       CPF do Acompanhante
                     </label>
@@ -1167,7 +1167,7 @@ export function DocumentsPanel({
                         setCompanionCpf(event.target.value);
                       }}
                       placeholder="000.000.000-00"
-                      className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 font-mono text-xs text-[#263547]"
+                      className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 font-mono text-xs text-neutral-900"
                     />
                   </div>
                 </div>
@@ -1176,7 +1176,7 @@ export function DocumentsPanel({
               <div>
                 <label
                   htmlFor="cert-purpose"
-                  className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
                 >
                   Finalidade
                 </label>
@@ -1188,20 +1188,20 @@ export function DocumentsPanel({
                     setPurpose(event.target.value);
                   }}
                   placeholder="Ex.: Afastamento laboral / escolar / comparecimento"
-                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
+                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
                 />
               </div>
 
               {certificateKind !== "COMPARECIMENTO" && (
                 <>
-                  <label className="flex items-start gap-2 text-xs font-semibold text-[#263547]">
+                  <label className="flex items-start gap-2 text-xs font-semibold text-neutral-900">
                     <input
                       type="checkbox"
                       checked={includeCid10}
                       onChange={(event) => {
                         setIncludeCid10(event.target.checked);
                       }}
-                      className="mt-0.5 h-4 w-4 shrink-0 accent-[#1E7A84]"
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-primary-600"
                     />
                     <span>
                       Incluir CID-10 com autorização expressa do paciente (Res. CFM nº 2.381/2024)
@@ -1212,7 +1212,7 @@ export function DocumentsPanel({
                     <div>
                       <label
                         htmlFor="cert-cid10"
-                        className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                        className="mb-1 block text-[11px] font-semibold text-neutral-900"
                       >
                         Código CID-10 *
                       </label>
@@ -1225,7 +1225,7 @@ export function DocumentsPanel({
                           setCid10Code(event.target.value.toUpperCase());
                         }}
                         placeholder="Ex.: J06.9"
-                        className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 font-mono text-xs uppercase text-[#263547]"
+                        className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 font-mono text-xs uppercase text-neutral-900"
                       />
                     </div>
                   )}
@@ -1236,11 +1236,11 @@ export function DocumentsPanel({
 
           {/* REFERRAL: Target specialty + destination */}
           {documentType === "REFERRAL" && (
-            <div className="grid gap-2 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3">
+            <div className="grid gap-2 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
               <div>
                 <label
                   htmlFor="ref-specialty"
-                  className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
                 >
                   Especialidade de Destino
                 </label>
@@ -1252,13 +1252,13 @@ export function DocumentsPanel({
                     setTargetSpecialty(event.target.value);
                   }}
                   placeholder="Ex.: Cardiologia"
-                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
+                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
                 />
               </div>
               <div>
                 <label
                   htmlFor="ref-destination"
-                  className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
                 >
                   Local / Profissional de Destino
                 </label>
@@ -1270,7 +1270,7 @@ export function DocumentsPanel({
                     setDestination(event.target.value);
                   }}
                   placeholder="Ex.: Ambulatório de Especialidades / Dr(a)..."
-                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
+                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
                 />
               </div>
             </div>
@@ -1278,11 +1278,11 @@ export function DocumentsPanel({
 
           {/* ULTRASOUND_REPORT: Structured report fields */}
           {documentType === "ULTRASOUND_REPORT" && (
-            <div className="space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3">
+            <div className="space-y-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
               <div>
                 <label
                   htmlFor="usg-exam-title"
-                  className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
                 >
                   Exame Realizado
                 </label>
@@ -1294,7 +1294,7 @@ export function DocumentsPanel({
                     setExamTitle(event.target.value);
                   }}
                   placeholder="Ex.: Ultrassonografia de Abdome Total"
-                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
+                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
                 />
               </div>
 
@@ -1302,7 +1302,7 @@ export function DocumentsPanel({
                 <div>
                   <label
                     htmlFor="usg-exam-date"
-                    className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                    className="mb-1 block text-[11px] font-semibold text-neutral-900"
                   >
                     Data do Exame
                   </label>
@@ -1313,13 +1313,13 @@ export function DocumentsPanel({
                     onChange={(event) => {
                       setExamDate(event.target.value);
                     }}
-                    className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
+                    className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="usg-equipment"
-                    className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                    className="mb-1 block text-[11px] font-semibold text-neutral-900"
                   >
                     Equipamento
                   </label>
@@ -1331,7 +1331,7 @@ export function DocumentsPanel({
                       setEquipment(event.target.value);
                     }}
                     placeholder="Ex.: GE Logiq / Transdutor convexo"
-                    className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
+                    className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
                   />
                 </div>
               </div>
@@ -1339,7 +1339,7 @@ export function DocumentsPanel({
               <div>
                 <label
                   htmlFor="usg-indication"
-                  className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
                 >
                   Indicação Clínica
                 </label>
@@ -1351,14 +1351,14 @@ export function DocumentsPanel({
                     setClinicalIndication(event.target.value);
                   }}
                   placeholder="Ex.: Dor em hipocôndrio direito"
-                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
+                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="usg-technique"
-                  className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
                 >
                   Técnica / Equipamento
                 </label>
@@ -1370,12 +1370,12 @@ export function DocumentsPanel({
                     setTechnique(event.target.value);
                   }}
                   placeholder="Ex.: Transdutor convexo 3,5 MHz"
-                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
+                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
                 />
               </div>
 
               <div>
-                <span className="mb-1 block text-[11px] font-semibold text-[#263547]">
+                <span className="mb-1 block text-[11px] font-semibold text-neutral-900">
                   Achados Estruturados ({usgFindings.length})
                 </span>
                 {usgFindings.length > 0 && (
@@ -1383,7 +1383,7 @@ export function DocumentsPanel({
                     {usgFindings.map((finding, index) => (
                       <li
                         key={`usg-finding-${index}`}
-                        className="flex items-start justify-between gap-2 rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-[11px] text-[#263547]"
+                        className="flex items-start justify-between gap-2 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[11px] text-neutral-900"
                       >
                         <span className="leading-snug">{finding}</span>
                         <button
@@ -1391,7 +1391,7 @@ export function DocumentsPanel({
                           onClick={() => {
                             handleRemoveUsgFinding(index);
                           }}
-                          className="shrink-0 font-semibold text-red-700 hover:underline"
+                          className="shrink-0 font-semibold text-danger-700 hover:underline"
                         >
                           Remover
                         </button>
@@ -1414,12 +1414,12 @@ export function DocumentsPanel({
                       }
                     }}
                     placeholder="Ex.: Fígado: dimensões e ecotextura normais"
-                    className="min-w-0 flex-1 rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
+                    className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
                   />
                   <button
                     type="button"
                     onClick={handleAddUsgFinding}
-                    className="shrink-0 rounded-lg bg-[#1E7A84] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#17626A]"
+                    className="shrink-0 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-primary-700"
                   >
                     + Achado
                   </button>
@@ -1429,7 +1429,7 @@ export function DocumentsPanel({
               <div>
                 <label
                   htmlFor="usg-impression"
-                  className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
                 >
                   Impressão Diagnóstica / Conclusão
                 </label>
@@ -1441,14 +1441,14 @@ export function DocumentsPanel({
                     setImpression(event.target.value);
                   }}
                   placeholder="Conclusão diagnóstica do exame..."
-                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
+                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="usg-observations"
-                  className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
                 >
                   Recomendações / Observações
                 </label>
@@ -1460,7 +1460,7 @@ export function DocumentsPanel({
                     setUsgObservations(event.target.value);
                   }}
                   placeholder="Correlação clínica, seguimento..."
-                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
+                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
                 />
               </div>
             </div>
@@ -1469,7 +1469,7 @@ export function DocumentsPanel({
           <div>
             <label
               htmlFor="doc-body"
-              className="mb-1 block text-[11px] font-semibold text-[#263547]"
+              className="mb-1 block text-[11px] font-semibold text-neutral-900"
             >
               {currentOption?.bodyLabel ?? "Conteúdo do Documento"}
             </label>
@@ -1482,18 +1482,18 @@ export function DocumentsPanel({
                 setBody(event.target.value);
               }}
               placeholder={currentOption?.bodyPlaceholder ?? "Digite o conteúdo do documento..."}
-              className="w-full rounded-xl border border-[#C3E7EC] px-3 py-2 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+              className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
             />
           </div>
 
-          <label className="flex items-center gap-2 rounded-lg border border-[#C3E7EC] bg-[#E6F6F8]/60 px-3 py-2 text-xs font-semibold text-[#263547]">
+          <label className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-primary-50/60 px-3 py-2 text-xs font-semibold text-neutral-900">
             <input
               type="checkbox"
               checked={releasedForReception}
               onChange={(event) => {
                 setReleasedForReception(event.target.checked);
               }}
-              className="h-4 w-4 accent-[#1E7A84]"
+              className="h-4 w-4 accent-primary-600"
             />
             <span>Liberar para impressão na recepção</span>
           </label>
@@ -1501,7 +1501,7 @@ export function DocumentsPanel({
           <button
             type="submit"
             disabled={isSubmitting || isSubmitBlockedByUnverified}
-            className="w-full rounded-xl bg-[#263547] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] disabled:cursor-not-allowed disabled:opacity-55"
+            className="w-full rounded-xl bg-primary-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-55"
           >
             {isSubmitting
               ? "Emitindo PDF..."
@@ -1513,15 +1513,15 @@ export function DocumentsPanel({
       </section>
 
       {/* Issued Documents List */}
-      <section className="border-t border-[#E6F6F8] pt-4">
-        <h4 className="mb-2.5 text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
+      <section className="border-t border-neutral-100 pt-4">
+        <h4 className="mb-2.5 text-xs font-bold uppercase tracking-wide text-primary-700">
           Emitidos neste Atendimento ({documents.length})
         </h4>
 
         {isLoading ? (
-          <p className="text-xs text-[#263547]/65">Carregando documentos...</p>
+          <p className="text-xs text-neutral-900/65">Carregando documentos...</p>
         ) : documents.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#C3E7EC] bg-[#F4FAFB] p-4 text-center text-xs text-[#263547]/70">
+          <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 p-4 text-center text-xs text-neutral-900/70">
             Nenhum documento emitido até o momento.
           </div>
         ) : (
@@ -1544,8 +1544,8 @@ export function DocumentsPanel({
                   key={doc.id}
                   className={
                     isRevoked
-                      ? "rounded-xl border border-slate-200 bg-slate-50/80 p-2.5"
-                      : "rounded-xl border border-[#C3E7EC] bg-[#F4FAFB]/70 p-2.5"
+                      ? "rounded-xl border border-neutral-200 bg-neutral-50/80 p-2.5"
+                      : "rounded-xl border border-neutral-200 bg-neutral-50/70 p-2.5"
                   }
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -1554,8 +1554,8 @@ export function DocumentsPanel({
                         <span
                           className={
                             isRevoked
-                              ? "inline-flex rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600"
-                              : "inline-flex rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#1E7A84]"
+                              ? "inline-flex rounded-full border border-neutral-300 bg-neutral-100 px-2 py-0.5 text-[10px] font-semibold text-neutral-600"
+                              : "inline-flex rounded-full border border-primary-300 bg-primary-50 px-2 py-0.5 text-[10px] font-semibold text-primary-700"
                           }
                         >
                           {DOC_TYPE_LABELS[doc.documentType]}
@@ -1563,25 +1563,25 @@ export function DocumentsPanel({
                         {isRevoked && (
                           <span
                             title={doc.revocationReason ?? "Documento anulado"}
-                            className="inline-flex rounded-full border border-slate-300 bg-slate-200/80 px-2 py-0.5 text-[10px] font-semibold text-slate-700"
+                            className="inline-flex rounded-full border border-neutral-300 bg-neutral-200/80 px-2 py-0.5 text-[10px] font-semibold text-neutral-700"
                           >
                             Anulado
                           </span>
                         )}
-                        <span className="text-[10px] tabular-nums text-slate-600">
+                        <span className="text-[10px] tabular-nums text-neutral-600">
                           {formatDateTimeBahia(doc.issuedAt)}
                         </span>
                       </div>
                       <p
                         className={
                           isRevoked
-                            ? "mt-1 truncate text-xs font-semibold text-slate-600 line-through"
-                            : "mt-1 truncate text-xs font-bold text-[#263547]"
+                            ? "mt-1 truncate text-xs font-semibold text-neutral-600 line-through"
+                            : "mt-1 truncate text-xs font-bold text-neutral-900"
                         }
                       >
                         {docTitle}
                       </p>
-                      <p className="mt-0.5 font-mono text-[10px] text-slate-600">
+                      <p className="mt-0.5 font-mono text-[10px] text-neutral-600">
                         {doc.verificationCode} •{" "}
                         {doc.releasedForReception ? "Recepção" : "Consultório"}
                       </p>
@@ -1591,7 +1591,7 @@ export function DocumentsPanel({
                         doc.revocationReason.trim().length > 0 && (
                           <p
                             title={doc.revocationReason}
-                            className="mt-1 text-[11px] leading-snug text-slate-600"
+                            className="mt-1 text-[11px] leading-snug text-neutral-600"
                           >
                             Motivo da anulação: {doc.revocationReason}
                           </p>
@@ -1604,7 +1604,7 @@ export function DocumentsPanel({
                           href={`/api/v1/documents/${doc.id}/pdf`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="rounded-lg bg-[#1E7A84] px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A]"
+                          className="rounded-lg bg-primary-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition-colors hover:bg-primary-700"
                         >
                           Abrir PDF
                         </a>
@@ -1614,7 +1614,7 @@ export function DocumentsPanel({
                           onClick={() => {
                             void handleShareDocument(doc);
                           }}
-                          className="rounded-lg border border-[#9ED8DF] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] hover:text-[#263547] disabled:opacity-60"
+                          className="rounded-lg border border-primary-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-50 hover:text-neutral-900 disabled:opacity-60"
                         >
                           {sharingDocId === doc.id ? "Gerando..." : "Compartilhar"}
                         </button>
@@ -1630,7 +1630,7 @@ export function DocumentsPanel({
                               setErrorMessage(null);
                             }
                           }}
-                          className="rounded-md px-2 py-0.5 text-[10px] font-semibold text-red-700/85 transition-colors hover:bg-red-50 hover:text-red-800"
+                          className="rounded-md px-2 py-0.5 text-[10px] font-semibold text-danger-700/85 transition-colors hover:bg-danger-50 hover:text-danger-800"
                         >
                           {isRevokeOpen ? "Cancelar" : "Anular"}
                         </button>
@@ -1639,10 +1639,10 @@ export function DocumentsPanel({
                   </div>
 
                   {!isRevoked && isRevokeOpen && (
-                    <div className="mt-2 space-y-1.5 rounded-lg border border-red-200 bg-red-50/60 p-2">
+                    <div className="mt-2 space-y-1.5 rounded-lg border border-danger-200 bg-danger-50/60 p-2">
                       <label
                         htmlFor={`revoke-reason-${doc.id}`}
-                        className="block text-[11px] font-semibold text-red-900"
+                        className="block text-[11px] font-semibold text-danger-900"
                       >
                         Motivo da anulação
                       </label>
@@ -1663,7 +1663,7 @@ export function DocumentsPanel({
                           }
                         }}
                         placeholder="Informe o motivo (mín. 3 caracteres)"
-                        className="w-full rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-200"
+                        className="w-full rounded-lg border border-danger-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-danger-500 focus:outline-none focus:ring-2 focus:ring-danger-200"
                       />
                       <div className="flex items-center justify-end gap-1.5">
                         <button
@@ -1673,7 +1673,7 @@ export function DocumentsPanel({
                             setRevokingDocId(null);
                             setRevokeReason("");
                           }}
-                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
+                          className="rounded-md border border-neutral-300 bg-white px-2 py-1 text-[11px] font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 disabled:opacity-60"
                         >
                           Cancelar
                         </button>
@@ -1683,7 +1683,7 @@ export function DocumentsPanel({
                           onClick={() => {
                             void handleRevokeDocument(doc);
                           }}
-                          className="rounded-md bg-red-700 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-red-800 disabled:opacity-50"
+                          className="rounded-md bg-danger-700 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-danger-800 disabled:opacity-50"
                         >
                           {isRevokingDoc ? "Anulando..." : "Confirmar Anulação"}
                         </button>
@@ -1692,8 +1692,8 @@ export function DocumentsPanel({
                   )}
 
                   {!isRevoked && shareState !== undefined && whatsappHref !== null && (
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-[#9ED8DF] bg-white px-2.5 py-1.5">
-                      <span className="text-[10px] font-semibold text-[#263547]">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-primary-300 bg-white px-2.5 py-1.5">
+                      <span className="text-[10px] font-semibold text-neutral-900">
                         Link protegido por CPF pronto
                       </span>
                       <div className="flex items-center gap-1.5">
@@ -1702,7 +1702,7 @@ export function DocumentsPanel({
                           onClick={() => {
                             void copyShareUrl(doc.id, shareState.url);
                           }}
-                          className="rounded-md border border-[#C3E7EC] bg-[#F4FAFB] px-2 py-0.5 text-[10px] font-semibold text-[#263547] hover:bg-[#E6F6F8]"
+                          className="rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[10px] font-semibold text-neutral-900 hover:bg-primary-50"
                         >
                           {shareState.copied ? "Copiado!" : "Copiar link"}
                         </button>
@@ -1710,7 +1710,7 @@ export function DocumentsPanel({
                           href={whatsappHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="rounded-md bg-emerald-700 px-2 py-0.5 text-[10px] font-semibold text-white transition-colors hover:bg-emerald-800"
+                          className="rounded-md bg-success-700 px-2 py-0.5 text-[10px] font-semibold text-white transition-colors hover:bg-success-800"
                         >
                           WhatsApp
                         </a>

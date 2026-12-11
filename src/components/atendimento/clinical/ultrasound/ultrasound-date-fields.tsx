@@ -18,7 +18,7 @@ function DateFieldInput({ field, value, referenceDate, disabled, onChange }: Dat
   const inputId = useId();
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={inputId} className="text-xs font-semibold text-[#263547]">
+      <label htmlFor={inputId} className="text-xs font-semibold text-neutral-900">
         {field.labelPt}
       </label>
       <input
@@ -40,7 +40,7 @@ function DateFieldInput({ field, value, referenceDate, disabled, onChange }: Dat
             onChange(referenceDate);
           }}
           aria-label={`${field.labelPt}: usar a data da consulta (${datePtBr(referenceDate)})`}
-          className="self-start rounded-md border border-[#9ED8DF] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#1E7A84] hover:bg-[#E6F6F8]"
+          className="self-start rounded-md border border-primary-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-primary-700 hover:bg-primary-50"
         >
           {`Usar a data da consulta (${datePtBr(referenceDate)})`}
         </button>

@@ -58,25 +58,25 @@ function AgendaRow({ item }: { readonly item: AgendaItem }) {
   return (
     <li className="flex flex-wrap items-start justify-between gap-2 px-3 py-2">
       <div className="min-w-0 space-y-0.5">
-        <p className="text-xs font-semibold text-[#263547]">
-          <span className="mr-1.5 font-mono tabular-nums text-slate-600">
+        <p className="text-xs font-semibold text-neutral-900">
+          <span className="mr-1.5 font-mono tabular-nums text-neutral-600">
             {formatTime(item.scheduledStart)}
           </span>
           {item.patientDisplayName}
         </p>
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-600">
+          <span className="rounded-full bg-neutral-100 px-2 py-0.5 font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200">
             {QUEUE_VISIT_TYPE_LABELS[item.appointmentType]}
           </span>
           <span>{item.specialtyName}</span>
           {item.hasTriage && (
-            <span className="rounded-full bg-[#E6F6F8] px-2 py-0.5 font-semibold text-[#1E7A84] ring-1 ring-inset ring-[#C3E7EC]">
+            <span className="rounded-full bg-primary-50 px-2 py-0.5 font-semibold text-primary-700 ring-1 ring-inset ring-neutral-200">
               Triagem feita
             </span>
           )}
         </div>
         {item.receptionNote !== null && (
-          <p className="truncate text-[11px] italic text-slate-600" title={item.receptionNote}>
+          <p className="truncate text-[11px] italic text-neutral-600" title={item.receptionNote}>
             {item.receptionNote}
           </p>
         )}
@@ -193,13 +193,13 @@ export function ProfessionalAgenda({ refreshToken }: ProfessionalAgendaProps) {
   return (
     <section aria-labelledby="professional-agenda-heading" className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-        <h2 id="professional-agenda-heading" className="text-sm font-bold text-[#263547]">
+        <h2 id="professional-agenda-heading" className="text-sm font-bold text-neutral-900">
           Minha Agenda
         </h2>
         <div
           role="tablist"
           aria-label="Período da agenda"
-          className="flex gap-1 rounded-lg bg-slate-100 p-0.5"
+          className="flex gap-1 rounded-lg bg-neutral-100 p-0.5"
         >
           {AGENDA_RANGES.map((option) => (
             <button
@@ -214,12 +214,12 @@ export function ProfessionalAgenda({ refreshToken }: ProfessionalAgendaProps) {
               tabIndex={range === option ? 0 : -1}
               onClick={() => selectRange(option)}
               onKeyDown={onTabKeyDown}
-              className="inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold text-slate-600 transition aria-selected:bg-white aria-selected:text-[#263547] aria-selected:shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+              className="inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold text-neutral-600 transition aria-selected:bg-white aria-selected:text-neutral-900 aria-selected:shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
             >
               {/* A dot, not only colour, marks the selected period (WCAG 1.4.1). */}
               <span
                 aria-hidden="true"
-                className={`h-1.5 w-1.5 rounded-full ${range === option ? "bg-[#1E7A84]" : "bg-transparent"}`}
+                className={`h-1.5 w-1.5 rounded-full ${range === option ? "bg-primary-600" : "bg-transparent"}`}
               />
               {RANGE_LABELS[option]}
             </button>
@@ -235,14 +235,14 @@ export function ProfessionalAgenda({ refreshToken }: ProfessionalAgendaProps) {
         {error !== null ? (
           <p
             role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"
+            className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2 text-xs text-danger-800"
           >
             {error}
           </p>
         ) : agenda === null ? (
-          <div className="h-24 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+          <div className="h-24 animate-pulse rounded-2xl border border-neutral-200 bg-white" />
         ) : agenda.items.length === 0 ? (
-          <p className="rounded-2xl border border-[#C3E7EC]/80 bg-white p-5 text-center text-xs text-slate-500">
+          <p className="rounded-2xl border border-neutral-200/80 bg-white p-5 text-center text-xs text-neutral-500">
             {range === "TODAY"
               ? "Nenhuma consulta agendada para hoje."
               : "Nenhuma consulta agendada nesta semana."}
@@ -252,16 +252,16 @@ export function ProfessionalAgenda({ refreshToken }: ProfessionalAgendaProps) {
             {groupByDay(agenda.items).map(([day, dayItems]) => (
               <div
                 key={day}
-                className="overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xs"
+                className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-xs"
               >
                 {range === "WEEK" && (
-                  <h3 className="border-b border-slate-100 bg-[#F4FAFB] px-3 py-1.5 text-[11px] font-semibold capitalize text-slate-600">
+                  <h3 className="border-b border-neutral-100 bg-neutral-50 px-3 py-1.5 text-[11px] font-semibold capitalize text-neutral-600">
                     {formatDayHeading(day)}
                   </h3>
                 )}
                 <ul
                   aria-label={`Consultas de ${formatDayHeading(day)}`}
-                  className="divide-y divide-slate-100"
+                  className="divide-y divide-neutral-100"
                 >
                   {dayItems.map((item) => (
                     <AgendaRow key={item.appointmentId} item={item} />

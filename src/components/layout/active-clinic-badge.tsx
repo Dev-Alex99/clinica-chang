@@ -12,13 +12,13 @@ export interface ActiveClinicBadgeProps {
 export function ActiveClinicBadge({ clinic }: ActiveClinicBadgeProps) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="font-semibold text-[#263547]" title="Clínica ativa">
+      <span className="font-semibold text-neutral-900" title="Clínica ativa">
         {clinic.displayName}
       </span>
       {/* A full page load: the next clinic starts with no state from this one. */}
       <a
         href="/selecionar-clinica"
-        className="rounded-lg px-2 py-1 text-xs font-semibold text-[#1E7A84] underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+        className="rounded-lg px-2 py-1 text-xs font-semibold text-primary-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
       >
         {clinic.canSwitchClinic ? "Trocar clínica / Convites" : "Convites"}
       </a>

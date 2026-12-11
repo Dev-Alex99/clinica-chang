@@ -14,14 +14,14 @@ interface SignedRecordBannerProps {
 /** States who signed the prontuário and that it can no longer be edited. */
 export function SignedRecordBanner({ record }: SignedRecordBannerProps) {
   return (
-    <div className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-emerald-950">
+    <div className="rounded-2xl border border-success-300 bg-success-50 px-4 py-3 text-success-950">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex rounded-full bg-emerald-700 px-2 py-0.5 text-[11px] font-bold text-white">
+        <span className="inline-flex rounded-full bg-success-700 px-2 py-0.5 text-[11px] font-bold text-white">
           Assinado
         </span>
         <span className="text-sm font-bold">Prontuário Assinado</span>
       </div>
-      <p className="mt-1 text-xs text-emerald-900">
+      <p className="mt-1 text-xs text-success-900">
         Assinado por <strong>{record.professional.fullName}</strong> (
         {record.professional.councilType} {record.professional.councilNumber}/
         {record.professional.councilUf}) em{" "}
@@ -85,26 +85,33 @@ export function AddendumSection({ record, onFeedback, onAdded }: AddendumSection
   }
 
   return (
-    <section className="rounded-2xl border border-[#C3E7EC] bg-white p-4 shadow-2xs">
-      <h3 className="text-sm font-bold text-[#263547]">
+    <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xs">
+      <h3 className="text-sm font-bold text-neutral-900">
         Adendos ao Prontuário ({record.addendums.length})
       </h3>
-      <p className="mt-0.5 text-xs text-[#263547]/70">
+      <p className="mt-0.5 text-xs text-neutral-900/70">
         Adendos são anexados de forma permanente com data, hora e identificação do profissional.
       </p>
 
       {record.addendums.length > 0 && (
         <ul className="mt-3 space-y-2.5">
           {record.addendums.map((addendum) => (
-            <li key={addendum.id} className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+            <li
+              key={addendum.id}
+              className="rounded-xl border border-warning-200 bg-warning-50/70 p-3"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-amber-950">Motivo: {addendum.reason}</span>
-                <span className="text-[11px] tabular-nums text-amber-900/75">
+                <span className="text-xs font-bold text-warning-950">
+                  Motivo: {addendum.reason}
+                </span>
+                <span className="text-[11px] tabular-nums text-warning-900/75">
                   {formatDateTimeBahia(addendum.createdAt).replace(", ", " às ")}
                 </span>
               </div>
-              <p className="mt-1 whitespace-pre-wrap text-sm text-[#263547]">{addendum.content}</p>
-              <p className="mt-1.5 text-[11px] text-amber-900/80">
+              <p className="mt-1 whitespace-pre-wrap text-sm text-neutral-900">
+                {addendum.content}
+              </p>
+              <p className="mt-1.5 text-[11px] text-warning-900/80">
                 Registrado por {addendum.author.fullName} ({addendum.author.councilType}{" "}
                 {addendum.author.councilNumber}/{addendum.author.councilUf}) em{" "}
                 {formatDateTimeBahia(addendum.createdAt)}
@@ -118,16 +125,16 @@ export function AddendumSection({ record, onFeedback, onAdded }: AddendumSection
         onSubmit={(event) => {
           void handleSubmit(event);
         }}
-        className="mt-3 space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3.5"
+        className="mt-3 space-y-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-3.5"
       >
-        <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
+        <h4 className="text-xs font-bold uppercase tracking-wide text-primary-700">
           Adicionar Adendo
         </h4>
 
         <div>
           <label
             htmlFor="addendum-reason"
-            className="mb-1 block text-xs font-semibold text-[#263547]"
+            className="mb-1 block text-xs font-semibold text-neutral-900"
           >
             Motivo do Adendo *
           </label>
@@ -142,14 +149,14 @@ export function AddendumSection({ record, onFeedback, onAdded }: AddendumSection
               setReason(event.target.value);
             }}
             placeholder="Ex.: Resultado de exame laboratorial posterior, ajuste de conduta"
-            className="w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-1.5 text-sm text-[#263547]"
+            className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-900"
           />
         </div>
 
         <div>
           <label
             htmlFor="addendum-content"
-            className="mb-1 block text-xs font-semibold text-[#263547]"
+            className="mb-1 block text-xs font-semibold text-neutral-900"
           >
             Conteúdo do Adendo *
           </label>
@@ -163,7 +170,7 @@ export function AddendumSection({ record, onFeedback, onAdded }: AddendumSection
               setContent(event.target.value);
             }}
             placeholder="Descreva a informação complementar a ser anexada ao prontuário..."
-            className="w-full rounded-xl border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547]"
+            className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900"
           />
         </div>
 
@@ -171,7 +178,7 @@ export function AddendumSection({ record, onFeedback, onAdded }: AddendumSection
           <button
             type="submit"
             disabled={isSubmitting}
-            className="rounded-xl bg-[#263547] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1B2735] disabled:opacity-60 lg:min-h-11"
+            className="rounded-xl bg-primary-600 px-4 py-2 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60 lg:min-h-11"
           >
             {isSubmitting ? "Registrando Adendo..." : "Registrar Adendo"}
           </button>

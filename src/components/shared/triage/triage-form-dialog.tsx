@@ -14,7 +14,7 @@ const CHIEF_COMPLAINT_MAX_LENGTH = 500;
 type VitalTexts = Partial<Record<VitalsField, string>>;
 
 const INPUT_CLASS =
-  "w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]";
+  "w-full rounded-lg border border-neutral-200 px-2.5 py-1.5 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent";
 
 function formatValue(value: number): string {
   return String(value).replace(".", ",");
@@ -159,7 +159,7 @@ export function TriageFormDialog({
       labelledBy={`${idPrefix}-title`}
       onClose={onClose}
       busy={isSaving}
-      className="max-w-xl rounded-2xl border-[#C3E7EC] p-4"
+      className="max-w-xl rounded-2xl border-neutral-200 p-4"
     >
       <form
         ref={formRef}
@@ -172,10 +172,10 @@ export function TriageFormDialog({
         noValidate
       >
         <div>
-          <h2 id={`${idPrefix}-title`} className="text-sm font-bold text-[#263547]">
+          <h2 id={`${idPrefix}-title`} className="text-sm font-bold text-neutral-900">
             Triagem — {patientDisplayName}
           </h2>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-neutral-500">
             Ctrl+Enter salva. Os valores alterados ficam registrados como correção.
           </p>
         </div>
@@ -183,7 +183,7 @@ export function TriageFormDialog({
         <div>
           <label
             htmlFor={`${idPrefix}-complaint`}
-            className="mb-1 block text-[11px] font-semibold text-[#263547]"
+            className="mb-1 block text-[11px] font-semibold text-neutral-900"
           >
             {CHIEF_COMPLAINT_LABEL}
           </label>
@@ -207,7 +207,7 @@ export function TriageFormDialog({
               <div key={code}>
                 <label
                   htmlFor={inputId}
-                  className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
                 >
                   {definition.labelPt}
                 </label>
@@ -231,26 +231,26 @@ export function TriageFormDialog({
         {error !== null && (
           <p
             role="alert"
-            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+            className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-900"
           >
             {error}
           </p>
         )}
 
-        <div className="flex justify-end gap-2 border-t border-slate-100 pt-2.5">
+        <div className="flex justify-end gap-2 border-t border-neutral-100 pt-2.5">
           <button
             type="button"
             data-dialog-dismiss
             onClick={onClose}
             disabled={isSaving}
-            className="inline-flex min-h-8 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-[#263547] hover:bg-slate-50 disabled:opacity-60"
+            className="inline-flex min-h-8 items-center rounded-lg border border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-900 hover:bg-neutral-50 disabled:opacity-60"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={isSaving}
-            className="inline-flex min-h-8 items-center rounded-lg bg-[#1E7A84] px-3.5 text-xs font-semibold text-white hover:bg-[#176169] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF] disabled:opacity-60"
+            className="inline-flex min-h-8 items-center rounded-lg bg-primary-600 px-3.5 text-xs font-semibold text-white hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
           >
             {isSaving ? "Salvando..." : "Salvar triagem"}
           </button>

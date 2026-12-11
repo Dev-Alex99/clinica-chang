@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 import type { PaymentMethod, PaymentStatus } from "@/db/schema/enums";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { formatBrl, formatBrlInput, parseBrlToCents } from "./money-format";
 
 export interface FinanceiroClientProps {
   readonly isAdmin: boolean;
@@ -125,50 +126,6 @@ function getTodayBahiaDate(): string {
   const month = parts.find((part) => part.type === "month")?.value ?? "01";
   const day = parts.find((part) => part.type === "day")?.value ?? "01";
   return `${year}-${month}-${day}`;
-}
-
-function formatBrl(amountCents: number): string {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(amountCents / 100);
-}
-
-function formatBrlInput(amountCents: number): string {
-  return (amountCents / 100).toFixed(2).replace(".", ",");
-}
-
-function parseBrlToCents(raw: string): number | null {
-  const cleaned = raw.replace(/R\$/gi, "").replace(/\s+/g, "").trim();
-  if (cleaned.length === 0) {
-    return null;
-  }
-
-  let normalized = cleaned;
-  if (cleaned.includes(",")) {
-    normalized = cleaned.replace(/\./g, "").replace(",", ".");
-  } else {
-    const dotParts = cleaned.split(".");
-    if (dotParts.length > 2) {
-      normalized = cleaned.replace(/\./g, "");
-    }
-  }
-
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) {
-    return null;
-  }
-
-  const parsed = Number(normalized);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return null;
-  }
-
-  const cents = Math.round(parsed * 100);
-  if (cents <= 0 || cents > 100_000_000) {
-    return null;
-  }
-
-  return cents;
 }
 
 function formatTimeBahia(isoDate: string): string {
@@ -639,10 +596,10 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
   return (
     <div className="space-y-4">
       {/* Compact Top Bar */}
-      <section className="rounded-xl border border-[#C3E7EC] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(38,53,71,0.04)]">
+      <section className="rounded-xl border border-neutral-200 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(20,26,24,0.04)]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-lg font-bold tracking-tight text-[#263547]">Caixa Particular</h1>
+            <h1 className="text-lg font-bold tracking-tight text-neutral-900">Caixa Particular</h1>
 
             <div className="flex items-center gap-1.5">
               <label htmlFor="caixa-date-picker" className="sr-only">
@@ -658,7 +615,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                     setSelectedDate(nextDate);
                   }
                 }}
-                className="min-h-9 rounded-lg border border-[#C3E7EC] bg-[#F4FAFB] px-2.5 py-1.5 text-sm font-medium tabular-nums text-[#263547] transition-colors hover:border-[#9ED8DF] focus:border-[#1E7A84] focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
+                className="min-h-9 rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-sm font-medium tabular-nums text-neutral-900 transition-colors hover:border-primary-300 focus:border-primary-600 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/30"
               />
               <button
                 type="button"
@@ -666,7 +623,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                   setSelectedDate(todayBahia);
                 }}
                 disabled={isTodaySelected}
-                className="inline-flex min-h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1E7A84] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:cursor-default disabled:border-[#E6F6F8] disabled:bg-[#F4FAFB] disabled:text-[#263547]/45"
+                className="inline-flex min-h-9 items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-primary-700 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-default disabled:border-neutral-100 disabled:bg-neutral-50 disabled:text-neutral-900/45"
               >
                 Hoje
               </button>
@@ -677,11 +634,11 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
             <a
               href={csvExportHref}
               download
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-white px-3 py-1.5 text-sm font-semibold text-[#263547] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-sm font-semibold text-neutral-900 transition-colors hover:border-primary-300 hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
             >
               <svg
                 aria-hidden="true"
-                className="h-4 w-4 text-[#1E7A84]"
+                className="h-4 w-4 text-primary-700"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -701,7 +658,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
               onClick={() => {
                 openCreatePaymentModal();
               }}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#263547] px-3.5 py-1.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary-600 px-3.5 py-1.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1"
             >
               <svg
                 aria-hidden="true"
@@ -728,8 +685,8 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
           role={banner.tone === "error" ? "alert" : "status"}
           className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm ${
             banner.tone === "success"
-              ? "border-[#9ED8DF] bg-[#E6F6F8] text-[#263547]"
-              : "border-rose-200 bg-rose-50 text-rose-900"
+              ? "border-primary-300 bg-primary-50 text-neutral-900"
+              : "border-danger-200 bg-danger-50 text-danger-900"
           }`}
         >
           <div className="flex flex-wrap items-center gap-3">
@@ -739,7 +696,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                 href={`/api/v1/finance/payments/${encodeURIComponent(banner.receiptPaymentId)}/receipt`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-md border border-[#1E7A84]/30 bg-white px-2.5 py-1 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#263547] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+                className="inline-flex items-center gap-1 rounded-md border border-primary-600/30 bg-white px-2.5 py-1 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-600 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
               >
                 <span>Abrir Recibo PDF</span>
               </a>
@@ -751,7 +708,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
               setBanner(null);
             }}
             aria-label="Fechar aviso"
-            className="rounded-md p-1 text-[#263547]/70 transition-colors hover:bg-white/70 hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+            className="rounded-md p-1 text-neutral-900/70 transition-colors hover:bg-white/70 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
           >
             <svg
               aria-hidden="true"
@@ -773,53 +730,53 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
       {/* Compact Daily Summary Strip */}
       <section
         aria-label="Resumo financeiro do dia"
-        className="grid grid-cols-2 overflow-hidden rounded-xl border border-[#C3E7EC] bg-white shadow-[0_1px_2px_rgba(38,53,71,0.04)] sm:grid-cols-3 lg:grid-cols-5"
+        className="grid grid-cols-2 overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-[0_1px_2px_rgba(20,26,24,0.04)] sm:grid-cols-3 lg:grid-cols-5"
       >
-        <div className="border-b border-r border-[#E6F6F8] bg-[#E6F6F8]/65 px-4 py-3 sm:border-b-0">
-          <p className="text-xs font-semibold text-[#1E7A84]">Total Recebido (R$)</p>
-          <p className="mt-1 text-xl font-bold tabular-nums tracking-tight text-[#263547]">
+        <div className="border-b border-r border-neutral-100 bg-primary-50/65 px-4 py-3 sm:border-b-0">
+          <p className="text-xs font-semibold text-primary-700">Total Recebido (R$)</p>
+          <p className="mt-1 text-xl font-bold tabular-nums tracking-tight text-neutral-900">
             {formatBrl(summary.totalPaidCents)}
           </p>
           {summary.byMethod.TRANSFER > 0 && (
-            <p className="mt-0.5 text-xs tabular-nums text-[#263547]/70">
+            <p className="mt-0.5 text-xs tabular-nums text-neutral-900/70">
               Transferência: {formatBrl(summary.byMethod.TRANSFER)}
             </p>
           )}
         </div>
 
-        <div className="border-b border-[#E6F6F8] px-4 py-3 sm:border-b-0 sm:border-r">
-          <p className="text-xs font-semibold text-[#263547]/70">Pix</p>
-          <p className="mt-1 text-lg font-bold tabular-nums text-[#263547]">
+        <div className="border-b border-neutral-100 px-4 py-3 sm:border-b-0 sm:border-r">
+          <p className="text-xs font-semibold text-neutral-900/70">Pix</p>
+          <p className="mt-1 text-lg font-bold tabular-nums text-neutral-900">
             {formatBrl(summary.byMethod.PIX)}
           </p>
         </div>
 
-        <div className="border-b border-r border-[#E6F6F8] px-4 py-3 sm:border-b-0">
-          <p className="text-xs font-semibold text-[#263547]/70">Cartão (Créd/Déb)</p>
-          <p className="mt-1 text-lg font-bold tabular-nums text-[#263547]">
+        <div className="border-b border-r border-neutral-100 px-4 py-3 sm:border-b-0">
+          <p className="text-xs font-semibold text-neutral-900/70">Cartão (Créd/Déb)</p>
+          <p className="mt-1 text-lg font-bold tabular-nums text-neutral-900">
             {formatBrl(cardTotalCents)}
           </p>
           {cardTotalCents > 0 && (
-            <p className="mt-0.5 text-[11px] tabular-nums text-[#263547]/65">
+            <p className="mt-0.5 text-[11px] tabular-nums text-neutral-900/65">
               Créd {formatBrl(summary.byMethod.CREDIT_CARD)} · Déb{" "}
               {formatBrl(summary.byMethod.DEBIT_CARD)}
             </p>
           )}
         </div>
 
-        <div className="border-b border-[#E6F6F8] px-4 py-3 sm:border-b-0 lg:border-r">
-          <p className="text-xs font-semibold text-[#263547]/70">Dinheiro</p>
-          <p className="mt-1 text-lg font-bold tabular-nums text-[#263547]">
+        <div className="border-b border-neutral-100 px-4 py-3 sm:border-b-0 lg:border-r">
+          <p className="text-xs font-semibold text-neutral-900/70">Dinheiro</p>
+          <p className="mt-1 text-lg font-bold tabular-nums text-neutral-900">
             {formatBrl(summary.byMethod.CASH)}
           </p>
         </div>
 
         <div className="col-span-2 px-4 py-3 sm:col-span-1">
-          <p className="text-xs font-semibold text-[#263547]/70">Atendimentos Pagos</p>
+          <p className="text-xs font-semibold text-neutral-900/70">Atendimentos Pagos</p>
           <div className="mt-1 flex items-baseline gap-2">
-            <p className="text-lg font-bold tabular-nums text-[#263547]">{summary.countPaid}</p>
+            <p className="text-lg font-bold tabular-nums text-neutral-900">{summary.countPaid}</p>
             {summary.countCancelled > 0 && (
-              <span className="text-xs font-medium tabular-nums text-rose-700">
+              <span className="text-xs font-medium tabular-nums text-danger-700">
                 ({summary.countCancelled}{" "}
                 {summary.countCancelled === 1 ? "estornado" : "estornados"})
               </span>
@@ -831,23 +788,23 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
       {/* Main Operate Grid: Daily Payments Table + Price Table */}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
         {/* Pagamentos do Dia */}
-        <section className="overflow-hidden rounded-xl border border-[#C3E7EC] bg-white shadow-[0_1px_2px_rgba(38,53,71,0.04)] lg:col-span-8">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6F6F8] px-4 py-3">
-            <h2 className="text-sm font-bold text-[#263547]">Pagamentos do Dia</h2>
-            <span className="text-xs font-medium tabular-nums text-[#263547]/65">
+        <section className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-[0_1px_2px_rgba(20,26,24,0.04)] lg:col-span-8">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 px-4 py-3">
+            <h2 className="text-sm font-bold text-neutral-900">Pagamentos do Dia</h2>
+            <span className="text-xs font-medium tabular-nums text-neutral-900/65">
               {payments.length} {payments.length === 1 ? "lançamento" : "lançamentos"}
             </span>
           </div>
 
           {paymentsError !== null ? (
             <div className="flex flex-col items-start gap-3 px-4 py-6">
-              <p className="text-sm font-medium text-rose-800">{paymentsError}</p>
+              <p className="text-sm font-medium text-danger-800">{paymentsError}</p>
               <button
                 type="button"
                 onClick={() => {
                   void loadPayments(selectedDate);
                 }}
-                className="inline-flex min-h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8]"
+                className="inline-flex min-h-9 items-center rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-900 transition-colors hover:bg-primary-50"
               >
                 Tentar novamente
               </button>
@@ -855,15 +812,15 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
           ) : isLoadingPayments ? (
             <div className="space-y-2.5 px-4 py-5">
               {[0, 1, 2, 3].map((rowIndex) => (
-                <div key={rowIndex} className="h-10 animate-pulse rounded-lg bg-[#E6F6F8]/70" />
+                <div key={rowIndex} className="h-10 animate-pulse rounded-lg bg-primary-50/70" />
               ))}
             </div>
           ) : payments.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-              <p className="text-sm font-semibold text-[#263547]">
+              <p className="text-sm font-semibold text-neutral-900">
                 Nenhum pagamento registrado nesta data
               </p>
-              <p className="mt-1 max-w-sm text-xs text-[#263547]/70">
+              <p className="mt-1 max-w-sm text-xs text-neutral-900/70">
                 Lance um recebimento particular para emitir o recibo em PDF e atualizar o fechamento
                 do caixa.
               </p>
@@ -872,16 +829,16 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                 onClick={() => {
                   openCreatePaymentModal();
                 }}
-                className="mt-4 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#263547] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+                className="mt-4 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
               >
                 <span>+ Registrar Pagamento</span>
               </button>
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-[#E6F6F8] text-left text-sm">
+              <table className="min-w-full divide-y divide-neutral-100 text-left text-sm">
                 <thead>
-                  <tr className="bg-[#F4FAFB] text-xs font-semibold text-[#263547]/75">
+                  <tr className="bg-neutral-50 text-xs font-semibold text-neutral-900/75">
                     <th scope="col" className="whitespace-nowrap px-3.5 py-2.5">
                       Recibo
                     </th>
@@ -908,57 +865,57 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E6F6F8]">
+                <tbody className="divide-y divide-neutral-100">
                   {payments.map((payment) => {
                     const isCancelled = payment.status === "CANCELLED";
                     return (
                       <tr
                         key={payment.id}
                         className={`transition-colors ${
-                          isCancelled ? "bg-rose-50/35" : "hover:bg-[#F4FAFB]/80"
+                          isCancelled ? "bg-danger-50/35" : "hover:bg-neutral-50/80"
                         }`}
                       >
-                        <td className="whitespace-nowrap px-3.5 py-2.5 font-mono text-xs font-semibold tabular-nums text-[#263547]">
+                        <td className="whitespace-nowrap px-3.5 py-2.5 font-mono text-xs font-semibold tabular-nums text-neutral-900">
                           {payment.receiptNumber}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-xs font-medium tabular-nums text-[#263547]/80">
+                        <td className="whitespace-nowrap px-3 py-2.5 text-xs font-medium tabular-nums text-neutral-900/80">
                           {formatTimeBahia(payment.paidAt)}
                         </td>
                         <td className="px-3 py-2.5">
-                          <div className="font-semibold text-[#263547]">
+                          <div className="font-semibold text-neutral-900">
                             {payment.patientDisplayName}
                           </div>
                           {payment.notes !== null && payment.notes.length > 0 && (
-                            <p className="mt-0.5 max-w-[220px] truncate text-xs text-[#263547]/65">
+                            <p className="mt-0.5 max-w-[220px] truncate text-xs text-neutral-900/65">
                               {payment.notes}
                             </p>
                           )}
                         </td>
                         <td className="px-3 py-2.5">
-                          <div className="text-sm text-[#263547]">{payment.serviceName}</div>
+                          <div className="text-sm text-neutral-900">{payment.serviceName}</div>
                           {isCancelled && payment.cancellationReason !== null && (
-                            <p className="mt-0.5 max-w-[240px] text-xs text-rose-700">
+                            <p className="mt-0.5 max-w-[240px] text-xs text-danger-700">
                               Motivo: {payment.cancellationReason}
                             </p>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-xs font-medium text-[#263547]/85">
+                        <td className="whitespace-nowrap px-3 py-2.5 text-xs font-medium text-neutral-900/85">
                           {PAYMENT_METHOD_LABELS[payment.paymentMethod]}
                         </td>
                         <td
                           className={`whitespace-nowrap px-3 py-2.5 text-right text-sm font-bold tabular-nums ${
-                            isCancelled ? "text-[#263547]/45 line-through" : "text-[#263547]"
+                            isCancelled ? "text-neutral-900/45 line-through" : "text-neutral-900"
                           }`}
                         >
                           {formatBrl(payment.amountCents)}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5">
                           {isCancelled ? (
-                            <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-800">
+                            <span className="inline-flex items-center rounded-full border border-danger-200 bg-danger-50 px-2 py-0.5 text-xs font-semibold text-danger-800">
                               Estornado
                             </span>
                           ) : (
-                            <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800">
+                            <span className="inline-flex items-center rounded-full border border-success-200 bg-success-50 px-2 py-0.5 text-xs font-semibold text-success-800">
                               Pago
                             </span>
                           )}
@@ -969,7 +926,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                               href={`/api/v1/finance/payments/${encodeURIComponent(payment.id)}/receipt`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[#C3E7EC] bg-[#E6F6F8]/60 px-2.5 py-1 text-xs font-semibold text-[#1E7A84] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+                              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-neutral-200 bg-primary-50/60 px-2.5 py-1 text-xs font-semibold text-primary-700 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
                             >
                               <span>Recibo PDF</span>
                             </a>
@@ -979,7 +936,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                                 onClick={() => {
                                   openCancelModal(payment);
                                 }}
-                                className="inline-flex min-h-8 items-center rounded-md border border-rose-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                                className="inline-flex min-h-8 items-center rounded-md border border-danger-200 bg-white px-2.5 py-1 text-xs font-semibold text-danger-700 transition-colors hover:bg-danger-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-danger-500"
                               >
                                 Estornar
                               </button>
@@ -996,20 +953,20 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
         </section>
 
         {/* Tabela de Preços Side Column */}
-        <aside className="overflow-hidden rounded-xl border border-[#C3E7EC] bg-white shadow-[0_1px_2px_rgba(38,53,71,0.04)] lg:col-span-4">
-          <div className="flex items-center justify-between gap-2 border-b border-[#E6F6F8] px-4 py-3">
+        <aside className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-[0_1px_2px_rgba(20,26,24,0.04)] lg:col-span-4">
+          <div className="flex items-center justify-between gap-2 border-b border-neutral-100 px-4 py-3">
             <button
               type="button"
               onClick={() => {
                 setIsPricesOpen((prev) => !prev);
               }}
               aria-expanded={isPricesOpen}
-              className="inline-flex items-center gap-2 text-left text-sm font-bold text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+              className="inline-flex items-center gap-2 text-left text-sm font-bold text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
             >
               <span>Tabela de Preços</span>
               <svg
                 aria-hidden="true"
-                className={`h-4 w-4 text-[#1E7A84] transition-transform ${
+                className={`h-4 w-4 text-primary-700 transition-transform ${
                   isPricesOpen ? "rotate-180" : ""
                 }`}
                 viewBox="0 0 24 24"
@@ -1029,7 +986,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                 onClick={() => {
                   openNewPriceModal();
                 }}
-                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#C3E7EC] bg-[#E6F6F8]/70 px-2.5 py-1 text-xs font-semibold text-[#1E7A84] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-neutral-200 bg-primary-50/70 px-2.5 py-1 text-xs font-semibold text-primary-700 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
               >
                 <span>+ Novo Serviço</span>
               </button>
@@ -1040,13 +997,13 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
             <div>
               {pricesError !== null ? (
                 <div className="space-y-2 px-4 py-4">
-                  <p className="text-xs font-medium text-rose-800">{pricesError}</p>
+                  <p className="text-xs font-medium text-danger-800">{pricesError}</p>
                   <button
                     type="button"
                     onClick={() => {
                       void loadPrices();
                     }}
-                    className="inline-flex min-h-8 items-center rounded-md border border-[#C3E7EC] px-2.5 py-1 text-xs font-semibold text-[#263547] hover:bg-[#E6F6F8]"
+                    className="inline-flex min-h-8 items-center rounded-md border border-neutral-200 px-2.5 py-1 text-xs font-semibold text-neutral-900 hover:bg-primary-50"
                   >
                     Recarregar
                   </button>
@@ -1054,47 +1011,47 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
               ) : isLoadingPrices ? (
                 <div className="space-y-2 px-4 py-4">
                   {[0, 1, 2].map((index) => (
-                    <div key={index} className="h-9 animate-pulse rounded-lg bg-[#E6F6F8]/70" />
+                    <div key={index} className="h-9 animate-pulse rounded-lg bg-primary-50/70" />
                   ))}
                 </div>
               ) : visiblePrices.length === 0 ? (
                 <div className="px-4 py-6 text-center">
-                  <p className="text-xs font-medium text-[#263547]/75">
+                  <p className="text-xs font-medium text-neutral-900/75">
                     Nenhum serviço cadastrado na tabela de preços.
                   </p>
-                  <p className="mt-1 text-xs text-[#263547]/60">
+                  <p className="mt-1 text-xs text-neutral-900/60">
                     Você ainda pode lançar pagamentos informando serviço e valor manualmente.
                   </p>
                 </div>
               ) : (
-                <ul className="divide-y divide-[#E6F6F8]">
+                <ul className="divide-y divide-neutral-100">
                   {visiblePrices.map((price) => (
                     <li
                       key={price.id}
                       className={`flex items-center justify-between gap-2 px-4 py-2.5 transition-colors ${
-                        price.isActive ? "hover:bg-[#F4FAFB]" : "bg-slate-50/70 opacity-70"
+                        price.isActive ? "hover:bg-neutral-50" : "bg-neutral-50/70 opacity-70"
                       }`}
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <span className="truncate text-sm font-semibold text-[#263547]">
+                          <span className="truncate text-sm font-semibold text-neutral-900">
                             {price.name}
                           </span>
                           {!price.isActive && (
-                            <span className="inline-flex shrink-0 rounded-full border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                            <span className="inline-flex shrink-0 rounded-full border border-neutral-300 bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-600">
                               Inativo
                             </span>
                           )}
                         </div>
                         {price.specialtyName !== null && (
-                          <p className="truncate text-xs text-[#263547]/65">
+                          <p className="truncate text-xs text-neutral-900/65">
                             {price.specialtyName}
                           </p>
                         )}
                       </div>
 
                       <div className="flex shrink-0 items-center gap-2">
-                        <span className="text-sm font-bold tabular-nums text-[#263547]">
+                        <span className="text-sm font-bold tabular-nums text-neutral-900">
                           {formatBrl(price.amountCents)}
                         </span>
                         {price.isActive && (
@@ -1104,7 +1061,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                               openCreatePaymentModal(price);
                             }}
                             title={`Registrar pagamento de ${price.name}`}
-                            className="inline-flex min-h-7 items-center rounded-md border border-[#C3E7EC] bg-white px-2 py-1 text-xs font-semibold text-[#1E7A84] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+                            className="inline-flex min-h-7 items-center rounded-md border border-neutral-200 bg-white px-2 py-1 text-xs font-semibold text-primary-700 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
                           >
                             Cobrar
                           </button>
@@ -1115,7 +1072,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                             onClick={() => {
                               openEditPriceModal(price);
                             }}
-                            className="inline-flex min-h-7 items-center rounded-md border border-[#C3E7EC] bg-white px-2 py-1 text-xs font-semibold text-[#263547]/80 transition-colors hover:bg-[#E6F6F8] hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+                            className="inline-flex min-h-7 items-center rounded-md border border-neutral-200 bg-white px-2 py-1 text-xs font-semibold text-neutral-900/80 transition-colors hover:bg-primary-50 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
                           >
                             Editar
                           </button>
@@ -1137,10 +1094,10 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
           onClose={() => setIsCreateModalOpen(false)}
           busy={isSubmittingPayment}
           dismissOnBackdrop
-          className="max-w-xl rounded-xl border-[#C3E7EC]"
+          className="max-w-xl rounded-xl border-neutral-200"
         >
-          <div className="flex items-center justify-between border-b border-[#E6F6F8] px-5 py-3.5">
-            <h2 id="registrar-pagamento-title" className="text-base font-bold text-[#263547]">
+          <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-3.5">
+            <h2 id="registrar-pagamento-title" className="text-base font-bold text-neutral-900">
               Registrar Pagamento
             </h2>
             <button
@@ -1151,7 +1108,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                 setIsCreateModalOpen(false);
               }}
               aria-label="Fechar janela"
-              className="rounded-lg p-1.5 text-[#263547]/70 transition-colors hover:bg-[#E6F6F8] hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+              className="rounded-lg p-1.5 text-neutral-900/70 transition-colors hover:bg-primary-50 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
             >
               <svg
                 aria-hidden="true"
@@ -1179,18 +1136,18 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
             <div>
               <label
                 htmlFor="pagamento-paciente-busca"
-                className="block text-xs font-semibold text-[#263547]"
+                className="block text-xs font-semibold text-neutral-900"
               >
                 Paciente
               </label>
 
               {selectedPatient !== null ? (
-                <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-[#9ED8DF] bg-[#E6F6F8]/70 px-3 py-2">
+                <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-primary-300 bg-primary-50/70 px-3 py-2">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[#263547]">
+                    <p className="truncate text-sm font-semibold text-neutral-900">
                       {resolvePatientName(selectedPatient)}
                     </p>
-                    <p className="text-xs tabular-nums text-[#263547]/75">
+                    <p className="text-xs tabular-nums text-neutral-900/75">
                       {formatCpf(selectedPatient.cpf) ?? "Sem CPF"} · {selectedPatient.phone}
                     </p>
                   </div>
@@ -1204,7 +1161,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                         patientInputRef.current?.focus();
                       }, 30);
                     }}
-                    className="shrink-0 rounded-md border border-[#C3E7EC] bg-white px-2.5 py-1 text-xs font-semibold text-[#1E7A84] hover:bg-[#E6F6F8]"
+                    className="shrink-0 rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-xs font-semibold text-primary-700 hover:bg-primary-50"
                   >
                     Trocar
                   </button>
@@ -1221,28 +1178,28 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                     }}
                     placeholder="Buscar por nome ou CPF (mín. 2 letras)..."
                     autoComplete="off"
-                    className="w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547] placeholder:text-[#263547]/45 focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
+                    className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-900/45 focus:border-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/30"
                   />
 
                   {isSearchingPatients && (
-                    <p className="text-xs text-[#263547]/65">Buscando pacientes...</p>
+                    <p className="text-xs text-neutral-900/65">Buscando pacientes...</p>
                   )}
 
                   {patientSearchError !== null && (
-                    <p className="text-xs font-medium text-rose-700">{patientSearchError}</p>
+                    <p className="text-xs font-medium text-danger-700">{patientSearchError}</p>
                   )}
 
                   {!isSearchingPatients &&
                     patientQuery.trim().length >= 2 &&
                     patientResults.length === 0 &&
                     patientSearchError === null && (
-                      <p className="text-xs text-[#263547]/65">
+                      <p className="text-xs text-neutral-900/65">
                         Nenhum paciente encontrado para &ldquo;{patientQuery.trim()}&rdquo;.
                       </p>
                     )}
 
                   {patientResults.length > 0 && (
-                    <ul className="max-h-44 divide-y divide-[#E6F6F8] overflow-y-auto rounded-lg border border-[#C3E7EC] bg-white">
+                    <ul className="max-h-44 divide-y divide-neutral-100 overflow-y-auto rounded-lg border border-neutral-200 bg-white">
                       {patientResults.map((patient) => (
                         <li key={patient.id}>
                           <button
@@ -1252,12 +1209,12 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                               setPatientResults([]);
                               setCreateError(null);
                             }}
-                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-[#E6F6F8]/75 focus:bg-[#E6F6F8] focus:outline-none"
+                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-primary-50/75 focus:bg-primary-50 focus:outline-none"
                           >
-                            <span className="truncate font-semibold text-[#263547]">
+                            <span className="truncate font-semibold text-neutral-900">
                               {resolvePatientName(patient)}
                             </span>
-                            <span className="shrink-0 text-xs tabular-nums text-[#263547]/70">
+                            <span className="shrink-0 text-xs tabular-nums text-neutral-900/70">
                               {formatCpf(patient.cpf) ?? patient.phone}
                             </span>
                           </button>
@@ -1272,7 +1229,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
             {/* Quick Service Picker from Tabela de Preços */}
             {activePrices.length > 0 && (
               <div>
-                <span className="block text-xs font-semibold text-[#263547]">
+                <span className="block text-xs font-semibold text-neutral-900">
                   Seleção rápida (Tabela de Preços)
                 </span>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -1287,16 +1244,16 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                         onClick={() => {
                           handleSelectQuickPrice(price);
                         }}
-                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] ${
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 ${
                           isPicked
-                            ? "border-[#263547] bg-[#263547] text-white"
-                            : "border-[#C3E7EC] bg-[#F4FAFB] text-[#263547] hover:border-[#9ED8DF] hover:bg-[#E6F6F8]"
+                            ? "border-primary-600 bg-primary-600 text-white"
+                            : "border-neutral-200 bg-neutral-50 text-neutral-900 hover:border-primary-300 hover:bg-primary-50"
                         }`}
                       >
                         <span>{price.name}</span>
                         <span
                           className={`tabular-nums ${
-                            isPicked ? "text-[#9ED8DF]" : "text-[#1E7A84]"
+                            isPicked ? "text-primary-50" : "text-primary-700"
                           }`}
                         >
                           {formatBrl(price.amountCents)}
@@ -1313,7 +1270,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
               <div className="sm:col-span-2">
                 <label
                   htmlFor="pagamento-servico"
-                  className="block text-xs font-semibold text-[#263547]"
+                  className="block text-xs font-semibold text-neutral-900"
                 >
                   Serviço / Procedimento
                 </label>
@@ -1326,19 +1283,19 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                     setServiceName(event.target.value);
                   }}
                   placeholder="Ex.: Consulta Clínica Geral"
-                  className="mt-1.5 w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547] placeholder:text-[#263547]/45 focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
+                  className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-900/45 focus:border-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/30"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="pagamento-valor"
-                  className="block text-xs font-semibold text-[#263547]"
+                  className="block text-xs font-semibold text-neutral-900"
                 >
                   Valor (R$)
                 </label>
                 <div className="relative mt-1.5">
-                  <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-[#263547]/60">
+                  <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-neutral-900/60">
                     R$
                   </span>
                   <input
@@ -1351,7 +1308,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                       setAmountInput(event.target.value);
                     }}
                     placeholder="150,00"
-                    className="w-full rounded-lg border border-[#C3E7EC] bg-white py-2 pl-9 pr-3 text-right text-sm font-semibold tabular-nums text-[#263547] placeholder:text-[#263547]/45 focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
+                    className="w-full rounded-lg border border-neutral-200 bg-white py-2 pl-9 pr-3 text-right text-sm font-semibold tabular-nums text-neutral-900 placeholder:text-neutral-900/45 focus:border-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/30"
                   />
                 </div>
               </div>
@@ -1359,7 +1316,9 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
 
             {/* Payment Method Pills */}
             <div>
-              <span className="block text-xs font-semibold text-[#263547]">Forma de Pagamento</span>
+              <span className="block text-xs font-semibold text-neutral-900">
+                Forma de Pagamento
+              </span>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {PAYMENT_METHOD_OPTIONS.map((option) => {
                   const isSelected = paymentMethod === option.value;
@@ -1371,10 +1330,10 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                         setPaymentMethod(option.value);
                       }}
                       aria-pressed={isSelected}
-                      className={`inline-flex min-h-9 items-center rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] ${
+                      className={`inline-flex min-h-9 items-center rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 ${
                         isSelected
-                          ? "border-[#263547] bg-[#263547] text-white"
-                          : "border-[#C3E7EC] bg-white text-[#263547] hover:border-[#9ED8DF] hover:bg-[#E6F6F8]"
+                          ? "border-primary-600 bg-primary-600 text-white"
+                          : "border-neutral-200 bg-white text-neutral-900 hover:border-primary-300 hover:bg-primary-50"
                       }`}
                     >
                       {option.label}
@@ -1388,7 +1347,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
             <div>
               <label
                 htmlFor="pagamento-observacoes"
-                className="block text-xs font-semibold text-[#263547]"
+                className="block text-xs font-semibold text-neutral-900"
               >
                 Observações (opcional)
               </label>
@@ -1400,17 +1359,17 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                   setNotes(event.target.value);
                 }}
                 placeholder="Ex.: Retorno com desconto, comprovante conferido..."
-                className="mt-1.5 w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547] placeholder:text-[#263547]/45 focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
+                className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-900/45 focus:border-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/30"
               />
             </div>
 
             {createError !== null && (
-              <p role="alert" className="text-xs font-semibold text-rose-700">
+              <p role="alert" className="text-xs font-semibold text-danger-700">
                 {createError}
               </p>
             )}
 
-            <div className="flex items-center justify-end gap-2 border-t border-[#E6F6F8] pt-3.5">
+            <div className="flex items-center justify-end gap-2 border-t border-neutral-100 pt-3.5">
               <button
                 data-dialog-dismiss
                 type="button"
@@ -1418,14 +1377,14 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                 onClick={() => {
                   setIsCreateModalOpen(false);
                 }}
-                className="inline-flex min-h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8] disabled:opacity-60"
+                className="inline-flex min-h-9 items-center rounded-lg border border-neutral-200 bg-white px-3.5 py-1.5 text-sm font-semibold text-neutral-900 hover:bg-primary-50 disabled:opacity-60"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={isSubmittingPayment}
-                className="inline-flex min-h-9 items-center rounded-lg bg-[#263547] px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-9 items-center rounded-lg bg-primary-600 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSubmittingPayment ? "Registrando..." : "Confirmar Pagamento"}
               </button>
@@ -1441,10 +1400,10 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
           onClose={() => setCancellingPayment(null)}
           busy={isSubmittingCancel}
           dismissOnBackdrop
-          className="max-w-md rounded-xl border-[#C3E7EC]"
+          className="max-w-md rounded-xl border-neutral-200"
         >
-          <div className="flex items-center justify-between border-b border-[#E6F6F8] px-5 py-3.5">
-            <h2 id="cancelar-pagamento-title" className="text-base font-bold text-[#263547]">
+          <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-3.5">
+            <h2 id="cancelar-pagamento-title" className="text-base font-bold text-neutral-900">
               Estornar / Cancelar Pagamento
             </h2>
             <button
@@ -1455,7 +1414,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                 setCancellingPayment(null);
               }}
               aria-label="Fechar janela"
-              className="rounded-lg p-1.5 text-[#263547]/70 transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
+              className="rounded-lg p-1.5 text-neutral-900/70 transition-colors hover:bg-primary-50 hover:text-neutral-900"
             >
               <svg
                 aria-hidden="true"
@@ -1479,12 +1438,12 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
             }}
             className="space-y-4 px-5 py-4"
           >
-            <div className="rounded-lg border border-rose-200 bg-rose-50/70 px-3.5 py-2.5 text-xs text-[#263547]">
+            <div className="rounded-lg border border-danger-200 bg-danger-50/70 px-3.5 py-2.5 text-xs text-neutral-900">
               <div className="flex items-center justify-between font-semibold">
                 <span className="font-mono tabular-nums">{cancellingPayment.receiptNumber}</span>
                 <span className="tabular-nums">{formatBrl(cancellingPayment.amountCents)}</span>
               </div>
-              <p className="mt-1 text-[#263547]/80">
+              <p className="mt-1 text-neutral-900/80">
                 {cancellingPayment.patientDisplayName} — {cancellingPayment.serviceName}
               </p>
             </div>
@@ -1492,7 +1451,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
             <div>
               <label
                 htmlFor="cancelar-motivo"
-                className="block text-xs font-semibold text-[#263547]"
+                className="block text-xs font-semibold text-neutral-900"
               >
                 Motivo do estorno / cancelamento
               </label>
@@ -1505,17 +1464,17 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                   setCancelReason(event.target.value);
                 }}
                 placeholder="Informe o motivo do estorno (ex.: lançamento em duplicidade, desistência do paciente)..."
-                className="mt-1.5 w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547] placeholder:text-[#263547]/45 focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
+                className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-900/45 focus:border-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/30"
               />
             </div>
 
             {cancelError !== null && (
-              <p role="alert" className="text-xs font-semibold text-rose-700">
+              <p role="alert" className="text-xs font-semibold text-danger-700">
                 {cancelError}
               </p>
             )}
 
-            <div className="flex items-center justify-end gap-2 border-t border-[#E6F6F8] pt-3.5">
+            <div className="flex items-center justify-end gap-2 border-t border-neutral-100 pt-3.5">
               <button
                 data-dialog-dismiss
                 type="button"
@@ -1523,14 +1482,14 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                 onClick={() => {
                   setCancellingPayment(null);
                 }}
-                className="inline-flex min-h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8] disabled:opacity-60"
+                className="inline-flex min-h-9 items-center rounded-lg border border-neutral-200 bg-white px-3.5 py-1.5 text-sm font-semibold text-neutral-900 hover:bg-primary-50 disabled:opacity-60"
               >
                 Voltar
               </button>
               <button
                 type="submit"
                 disabled={isSubmittingCancel}
-                className="inline-flex min-h-9 items-center rounded-lg bg-rose-700 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-rose-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-9 items-center rounded-lg bg-danger-700 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-danger-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-danger-500 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSubmittingCancel ? "Estornando..." : "Confirmar Estorno"}
               </button>
@@ -1546,10 +1505,10 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
           onClose={() => setIsPriceModalOpen(false)}
           busy={isSubmittingPrice}
           dismissOnBackdrop
-          className="max-w-md rounded-xl border-[#C3E7EC]"
+          className="max-w-md rounded-xl border-neutral-200"
         >
-          <div className="flex items-center justify-between border-b border-[#E6F6F8] px-5 py-3.5">
-            <h2 id="tabela-preco-modal-title" className="text-base font-bold text-[#263547]">
+          <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-3.5">
+            <h2 id="tabela-preco-modal-title" className="text-base font-bold text-neutral-900">
               {editingPriceId !== null ? "Editar Serviço" : "Novo Serviço"}
             </h2>
             <button
@@ -1560,7 +1519,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                 setIsPriceModalOpen(false);
               }}
               aria-label="Fechar janela"
-              className="rounded-lg p-1.5 text-[#263547]/70 transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
+              className="rounded-lg p-1.5 text-neutral-900/70 transition-colors hover:bg-primary-50 hover:text-neutral-900"
             >
               <svg
                 aria-hidden="true"
@@ -1585,7 +1544,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
             className="space-y-4 px-5 py-4"
           >
             <div>
-              <label htmlFor="preco-nome" className="block text-xs font-semibold text-[#263547]">
+              <label htmlFor="preco-nome" className="block text-xs font-semibold text-neutral-900">
                 Nome do Serviço
               </label>
               <input
@@ -1597,16 +1556,16 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                   setPriceNameInput(event.target.value);
                 }}
                 placeholder="Ex.: Ultrassonografia Obstétrica"
-                className="mt-1.5 w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547] placeholder:text-[#263547]/45 focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
+                className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-900/45 focus:border-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/30"
               />
             </div>
 
             <div>
-              <label htmlFor="preco-valor" className="block text-xs font-semibold text-[#263547]">
+              <label htmlFor="preco-valor" className="block text-xs font-semibold text-neutral-900">
                 Valor Padrão (R$)
               </label>
               <div className="relative mt-1.5">
-                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-[#263547]/60">
+                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-neutral-900/60">
                   R$
                 </span>
                 <input
@@ -1619,32 +1578,32 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                     setPriceAmountInput(event.target.value);
                   }}
                   placeholder="180,00"
-                  className="w-full rounded-lg border border-[#C3E7EC] bg-white py-2 pl-9 pr-3 text-right text-sm font-semibold tabular-nums text-[#263547] placeholder:text-[#263547]/45 focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
+                  className="w-full rounded-lg border border-neutral-200 bg-white py-2 pl-9 pr-3 text-right text-sm font-semibold tabular-nums text-neutral-900 placeholder:text-neutral-900/45 focus:border-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/30"
                 />
               </div>
             </div>
 
             {editingPriceId !== null && (
-              <label className="flex items-center gap-2 text-sm font-medium text-[#263547]">
+              <label className="flex items-center gap-2 text-sm font-medium text-neutral-900">
                 <input
                   type="checkbox"
                   checked={priceIsActive}
                   onChange={(event) => {
                     setPriceIsActive(event.target.checked);
                   }}
-                  className="h-4 w-4 rounded border-[#C3E7EC] text-[#1E7A84] focus:ring-[#1E7A84]"
+                  className="h-4 w-4 rounded border-neutral-200 text-primary-700 focus:ring-primary-600"
                 />
                 <span>Serviço ativo para seleção rápida no caixa</span>
               </label>
             )}
 
             {priceFormError !== null && (
-              <p role="alert" className="text-xs font-semibold text-rose-700">
+              <p role="alert" className="text-xs font-semibold text-danger-700">
                 {priceFormError}
               </p>
             )}
 
-            <div className="flex items-center justify-end gap-2 border-t border-[#E6F6F8] pt-3.5">
+            <div className="flex items-center justify-end gap-2 border-t border-neutral-100 pt-3.5">
               <button
                 data-dialog-dismiss
                 type="button"
@@ -1652,14 +1611,14 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                 onClick={() => {
                   setIsPriceModalOpen(false);
                 }}
-                className="inline-flex min-h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8] disabled:opacity-60"
+                className="inline-flex min-h-9 items-center rounded-lg border border-neutral-200 bg-white px-3.5 py-1.5 text-sm font-semibold text-neutral-900 hover:bg-primary-50 disabled:opacity-60"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={isSubmittingPrice}
-                className="inline-flex min-h-9 items-center rounded-lg bg-[#263547] px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-9 items-center rounded-lg bg-primary-600 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSubmittingPrice ? "Salvando..." : "Salvar Serviço"}
               </button>

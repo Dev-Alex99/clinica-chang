@@ -23,7 +23,7 @@ interface SessionExpiredDialogProps {
 }
 
 const INPUT_CLASS =
-  "mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25";
+  "mt-1 block min-h-10 w-full rounded-lg border border-neutral-300 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/25";
 
 export function SessionExpiredDialog(props: SessionExpiredDialogProps) {
   const isExpired = useSyncExternalStore(
@@ -79,12 +79,12 @@ function ReLoginForm({ userId, onLeave }: SessionExpiredDialogProps) {
       labelledBy={titleId}
       busy
       onClose={() => {}}
-      className="max-w-sm rounded-2xl border-[#C3E7EC] p-6"
+      className="max-w-sm rounded-2xl border-neutral-200 p-6"
     >
-      <h2 id={titleId} className="text-lg font-bold text-[#263547]">
+      <h2 id={titleId} className="text-lg font-bold text-neutral-900">
         Sua sessão expirou
       </h2>
-      <p className="mt-1 text-sm text-[#263547]/85">
+      <p className="mt-1 text-sm text-neutral-900/85">
         Entre novamente para continuar. O que foi digitado nesta tela está preservado; depois,
         repita a última ação.
       </p>
@@ -98,12 +98,12 @@ function ReLoginForm({ userId, onLeave }: SessionExpiredDialogProps) {
         {errorMessage !== null && (
           <p
             role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800"
+            className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-sm font-medium text-danger-800"
           >
             {errorMessage}
           </p>
         )}
-        <label className="block text-sm font-semibold text-[#263547]">
+        <label className="block text-sm font-semibold text-neutral-900">
           Usuário ou E-mail
           <input
             data-autofocus
@@ -119,7 +119,7 @@ function ReLoginForm({ userId, onLeave }: SessionExpiredDialogProps) {
             className={INPUT_CLASS}
           />
         </label>
-        <label className="block text-sm font-semibold text-[#263547]">
+        <label className="block text-sm font-semibold text-neutral-900">
           Senha
           <input
             type="password"
@@ -144,14 +144,14 @@ function ReLoginForm({ userId, onLeave }: SessionExpiredDialogProps) {
           <button
             type="button"
             onClick={onLeave}
-            className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#263547] hover:bg-slate-50"
+            className="min-h-10 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-900 hover:bg-neutral-50"
           >
             Sair da Conta
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="min-h-10 rounded-lg bg-[#263547] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1B2735] disabled:opacity-60"
+            className="min-h-10 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
           >
             {isSubmitting ? "Entrando..." : "Entrar"}
           </button>

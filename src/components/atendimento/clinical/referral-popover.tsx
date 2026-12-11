@@ -22,7 +22,7 @@ export function ScheduleReturnButton({ onClick }: ScheduleReturnButtonProps) {
     <button
       type="button"
       onClick={onClick}
-      className={`${HEADER_ACTION_CLASS} border border-[#1E7A84] bg-[#E6F6F8] text-[#1E7A84] hover:bg-[#D5EFF3] hover:text-[#263547]`}
+      className={`${HEADER_ACTION_CLASS} border border-primary-600 bg-primary-50 text-primary-700 hover:bg-primary-100 hover:text-neutral-900`}
     >
       <svg
         aria-hidden="true"
@@ -238,7 +238,7 @@ export function ReferralPopover({
           setReferralError(null);
           setShowReferralPopover((prev) => !prev);
         }}
-        className={`${HEADER_ACTION_CLASS} border border-[#9ED8DF] bg-[#F4FAFB] text-[#1E7A84] hover:bg-[#E6F6F8] hover:text-[#263547]`}
+        className={`${HEADER_ACTION_CLASS} border border-primary-300 bg-neutral-50 text-primary-700 hover:bg-primary-50 hover:text-neutral-900`}
       >
         <svg
           aria-hidden="true"
@@ -260,14 +260,14 @@ export function ReferralPopover({
         <div
           role="dialog"
           aria-label="Encaminhamento interno ou sugestão de retorno"
-          className="absolute right-0 top-full z-40 mt-2 w-80 rounded-2xl border border-[#C3E7EC] bg-white p-3.5 shadow-lg sm:w-96"
+          className="absolute right-0 top-full z-40 mt-2 w-80 rounded-2xl border border-neutral-200 bg-white p-3.5 shadow-lg sm:w-96"
         >
           <div className="mb-2.5 flex items-center justify-between gap-2">
-            <h3 className="text-xs font-bold text-[#263547]">Notificar Recepção</h3>
+            <h3 className="text-xs font-bold text-neutral-900">Notificar Recepção</h3>
             <button
               type="button"
               onClick={close}
-              className="rounded px-1.5 py-0.5 text-xs font-semibold text-[#263547]/65 hover:bg-[#F4FAFB] hover:text-[#263547]"
+              className="rounded px-1.5 py-0.5 text-xs font-semibold text-neutral-900/65 hover:bg-neutral-50 hover:text-neutral-900"
             >
               Fechar
             </button>
@@ -276,7 +276,7 @@ export function ReferralPopover({
           <div
             role="tablist"
             aria-label="Tipo de solicitação"
-            className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-1"
+            className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-neutral-200 bg-neutral-50 p-1"
           >
             <button
               type="button"
@@ -288,8 +288,8 @@ export function ReferralPopover({
               }}
               className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors ${
                 referralMode === "INTERNAL_REFERRAL"
-                  ? "bg-[#263547] text-white shadow-2xs"
-                  : "text-[#263547] hover:bg-[#E6F6F8]"
+                  ? "bg-primary-600 text-white shadow-2xs"
+                  : "text-neutral-900 hover:bg-primary-50"
               }`}
             >
               Encaminhar Hoje
@@ -304,8 +304,8 @@ export function ReferralPopover({
               }}
               className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors ${
                 referralMode === "RETURN_SUGGESTION"
-                  ? "bg-[#263547] text-white shadow-2xs"
-                  : "text-[#263547] hover:bg-[#E6F6F8]"
+                  ? "bg-primary-600 text-white shadow-2xs"
+                  : "text-neutral-900 hover:bg-primary-50"
               }`}
             >
               Sugerir Retorno
@@ -315,7 +315,7 @@ export function ReferralPopover({
           {referralError !== null && (
             <div
               role="alert"
-              className="mb-2.5 rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-[11px] font-medium text-red-800"
+              className="mb-2.5 rounded-lg border border-danger-300 bg-danger-50 px-2.5 py-1.5 text-[11px] font-medium text-danger-800"
             >
               {referralError}
             </div>
@@ -331,7 +331,7 @@ export function ReferralPopover({
               <div>
                 <label
                   htmlFor="referral-target-specialty"
-                  className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
                 >
                   Especialidade de destino *
                 </label>
@@ -343,7 +343,7 @@ export function ReferralPopover({
                   onChange={(event) => {
                     setReferralTargetSpecialtyId(event.target.value);
                   }}
-                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
                 >
                   <option value="">
                     {isLoadingCatalog
@@ -360,7 +360,7 @@ export function ReferralPopover({
             ) : (
               <div className="space-y-2">
                 <div>
-                  <span className="mb-1 block text-[11px] font-semibold text-[#263547]">
+                  <span className="mb-1 block text-[11px] font-semibold text-neutral-900">
                     Prazo sugerido de retorno *
                   </span>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -375,8 +375,8 @@ export function ReferralPopover({
                           }}
                           className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors ${
                             isSelected
-                              ? "border-[#1E7A84] bg-[#E6F6F8] text-[#1E7A84]"
-                              : "border-[#C3E7EC] bg-white text-[#263547] hover:bg-[#F4FAFB]"
+                              ? "border-primary-600 bg-primary-50 text-primary-700"
+                              : "border-neutral-200 bg-white text-neutral-900 hover:bg-neutral-50"
                           }`}
                         >
                           {days} dias
@@ -394,9 +394,9 @@ export function ReferralPopover({
                         onChange={(event) => {
                           setReturnDaysInput(event.target.value);
                         }}
-                        className="w-16 rounded-lg border border-[#C3E7EC] bg-white px-2 py-1 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                        className="w-16 rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
                       />
-                      <span className="text-[11px] text-[#263547]/75">dias</span>
+                      <span className="text-[11px] text-neutral-900/75">dias</span>
                     </div>
                   </div>
                 </div>
@@ -405,7 +405,7 @@ export function ReferralPopover({
                   <div>
                     <label
                       htmlFor="return-target-specialty"
-                      className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                      className="mb-1 block text-[11px] font-semibold text-neutral-900"
                     >
                       Especialidade do retorno
                     </label>
@@ -415,7 +415,7 @@ export function ReferralPopover({
                       onChange={(event) => {
                         setReferralTargetSpecialtyId(event.target.value);
                       }}
-                      className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                      className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
                     >
                       {catalogSpecialties.map((spec) => (
                         <option key={spec.id} value={spec.id}>
@@ -431,7 +431,7 @@ export function ReferralPopover({
             <div>
               <label
                 htmlFor="referral-notes"
-                className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                className="mb-1 block text-[11px] font-semibold text-neutral-900"
               >
                 Observação para a recepção
               </label>
@@ -448,7 +448,7 @@ export function ReferralPopover({
                     ? "Ex.: Realizar USG de abdome hoje após consulta..."
                     : "Ex.: Retornar com resultados dos exames laboratoriais..."
                 }
-                className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
               />
             </div>
 
@@ -467,14 +467,14 @@ export function ReferralPopover({
                         : specialtyId,
                     );
                   }}
-                  className="w-full rounded-xl bg-[#1E7A84] px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A]"
+                  className="w-full rounded-xl bg-primary-600 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-700"
                 >
                   Ver Disponibilidade e Agendar
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingReferral}
-                  className="w-full rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] disabled:opacity-60"
+                  className="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs font-semibold text-neutral-900 transition-colors hover:bg-primary-50 disabled:opacity-60"
                 >
                   {isSubmittingReferral ? "Avisando recepção..." : "Avisar Recepção"}
                 </button>
@@ -483,7 +483,7 @@ export function ReferralPopover({
               <button
                 type="submit"
                 disabled={isSubmittingReferral}
-                className="w-full rounded-xl bg-[#1E7A84] px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A] disabled:opacity-60"
+                className="w-full rounded-xl bg-primary-600 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-700 disabled:opacity-60"
               >
                 {isSubmittingReferral
                   ? "Enviando à recepção..."

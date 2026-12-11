@@ -25,7 +25,7 @@ export interface ConsentSignerRoleFieldProps {
 export function ConsentSignerRoleField({ value, onChange, disabled }: ConsentSignerRoleFieldProps) {
   return (
     <fieldset>
-      <legend className="block text-sm font-semibold text-[#263547]">Quem está assinando?</legend>
+      <legend className="block text-sm font-semibold text-neutral-900">Quem está assinando?</legend>
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
         {CONSENT_SIGNER_ROLES.map((role) => {
           const option = SIGNER_ROLE_OPTIONS[role];
@@ -34,7 +34,7 @@ export function ConsentSignerRoleField({ value, onChange, disabled }: ConsentSig
             <label
               key={role}
               htmlFor={inputId}
-              className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-xl border border-[#C3E7EC] bg-white p-3.5 transition-colors hover:bg-[#E6F6F8]/60 has-[:checked]:border-[#1E7A84] has-[:checked]:bg-[#E6F6F8]/60"
+              className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-xl border border-neutral-200 bg-white p-3.5 transition-colors hover:bg-primary-50/60 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50/60"
             >
               <input
                 id={inputId}
@@ -48,16 +48,16 @@ export function ConsentSignerRoleField({ value, onChange, disabled }: ConsentSig
                 disabled={disabled}
                 aria-labelledby={`${inputId}-label`}
                 aria-describedby={`${inputId}-hint`}
-                className="mt-0.5 h-5 w-5 shrink-0 accent-[#1E7A84]"
+                className="mt-0.5 h-5 w-5 shrink-0 accent-primary-600"
               />
               <span>
                 <span
                   id={`${inputId}-label`}
-                  className="block text-sm font-semibold text-[#263547]"
+                  className="block text-sm font-semibold text-neutral-900"
                 >
                   {option.label}
                 </span>
-                <span id={`${inputId}-hint`} className="block text-xs text-[#476072]">
+                <span id={`${inputId}-hint`} className="block text-xs text-neutral-600">
                   {option.hint}
                 </span>
               </span>

@@ -49,20 +49,20 @@ export function LegacyAllergyPlanFields({
   return (
     <>
       {/* Immunotherapy */}
-      <div className="rounded-xl border border-[#C3E7EC] bg-[#F4FAFB]/60 p-3.5">
+      <div className="rounded-xl border border-neutral-200 bg-neutral-50/60 p-3.5">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
+          <h4 className="text-xs font-bold uppercase tracking-wide text-primary-700">
             Protocolo de Imunoterapia
           </h4>
           {!disabled && (
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#263547]">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-900">
               <input
                 type="checkbox"
                 checked={hasImmunotherapy}
                 onChange={(event) => {
                   handleToggleImmunotherapy(event.target.checked);
                 }}
-                className="h-4 w-4 accent-[#1E7A84]"
+                className="h-4 w-4 accent-primary-600"
               />
               <span>Incluir protocolo neste atendimento</span>
             </label>
@@ -72,7 +72,7 @@ export function LegacyAllergyPlanFields({
         {hasImmunotherapy && fields.immunotherapyProtocol ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="lg:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-[#263547]">
+              <label className="mb-1 block text-xs font-semibold text-neutral-900">
                 Vacina / Extrato *
               </label>
               <input
@@ -89,12 +89,12 @@ export function LegacyAllergyPlanFields({
                   });
                 }}
                 placeholder="Ex.: Extrato de ácaros 1:100"
-                className="w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-xs text-[#263547] disabled:bg-slate-50"
+                className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 disabled:bg-neutral-50"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#263547]">Dose *</label>
+              <label className="mb-1 block text-xs font-semibold text-neutral-900">Dose *</label>
               <input
                 type="text"
                 disabled={disabled}
@@ -109,12 +109,12 @@ export function LegacyAllergyPlanFields({
                   });
                 }}
                 placeholder="Ex.: 0,3 mL SC"
-                className="w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-xs text-[#263547] disabled:bg-slate-50"
+                className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 disabled:bg-neutral-50"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#263547]">Lote</label>
+              <label className="mb-1 block text-xs font-semibold text-neutral-900">Lote</label>
               <input
                 type="text"
                 disabled={disabled}
@@ -130,12 +130,12 @@ export function LegacyAllergyPlanFields({
                   });
                 }}
                 placeholder="Lote"
-                className="w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-xs text-[#263547] disabled:bg-slate-50"
+                className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 disabled:bg-neutral-50"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#263547]">
+              <label className="mb-1 block text-xs font-semibold text-neutral-900">
                 Observação (min)
               </label>
               <input
@@ -154,12 +154,12 @@ export function LegacyAllergyPlanFields({
                   });
                 }}
                 placeholder="30"
-                className="w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-xs text-[#263547] disabled:bg-slate-50"
+                className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 disabled:bg-neutral-50"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-[#263547]">
+              <label className="mb-1 block text-xs font-semibold text-neutral-900">
                 Próxima Dose (AAAA-MM-DD)
               </label>
               <input
@@ -176,12 +176,12 @@ export function LegacyAllergyPlanFields({
                     },
                   });
                 }}
-                className="w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-xs text-[#263547] disabled:bg-slate-50"
+                className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 disabled:bg-neutral-50"
               />
             </div>
           </div>
         ) : (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-neutral-500">
             Nenhum protocolo de imunoterapia registrado neste atendimento.
           </p>
         )}
@@ -189,7 +189,7 @@ export function LegacyAllergyPlanFields({
 
       {/* Anaphylaxis Action Plan */}
       <div>
-        <label className="mb-1 block text-xs font-semibold text-[#263547]">
+        <label className="mb-1 block text-xs font-semibold text-neutral-900">
           Plano de Ação de Anafilaxia
         </label>
         <textarea
@@ -203,7 +203,7 @@ export function LegacyAllergyPlanFields({
             });
           }}
           placeholder="Orientações de emergência, uso de adrenalina autoinjetável, sinais de alarme e procura imediata de pronto-socorro..."
-          className="w-full rounded-xl border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] disabled:bg-slate-50"
+          className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 disabled:bg-neutral-50"
         />
       </div>
     </>

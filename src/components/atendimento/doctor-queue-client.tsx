@@ -396,30 +396,30 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
   return (
     <div className="flex w-full flex-col gap-4">
       {/* Merged Command Strip */}
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C3E7EC] bg-white px-4 py-3 shadow-xs">
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-200 bg-white px-4 py-3 shadow-xs">
         {/* Left: Title + Date/Room + CRP Badge */}
         <div className="min-w-0 space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold tracking-tight text-[#263547] sm:text-xl">
+            <h2 className="text-lg font-semibold tracking-tight text-neutral-900 sm:text-xl">
               Minha Fila Hoje
             </h2>
             {isPsychologist && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-800 ring-1 ring-inset ring-indigo-200">
+              <span className="inline-flex items-center gap-1 rounded-full bg-accent-50 px-2.5 py-0.5 text-[11px] font-semibold text-accent-800 ring-1 ring-inset ring-accent-200">
                 <LockIcon className="h-3 w-3" />
                 Sigilo Psicológico (CRP)
               </span>
             )}
           </div>
-          <p className="text-xs text-slate-500 capitalize">
+          <p className="text-xs text-neutral-500 capitalize">
             {formatBahiaTodayLabel(nowMs)}
             {activeRoomLabel !== null ? (
-              <span className="normal-case text-slate-600">
+              <span className="normal-case text-neutral-600">
                 {" "}
-                • <strong className="font-medium text-slate-800">{activeRoomLabel}</strong>
+                • <strong className="font-medium text-neutral-800">{activeRoomLabel}</strong>
               </span>
             ) : null}
             {lastSyncedAt !== null ? (
-              <span className="hidden normal-case text-slate-500 sm:inline">
+              <span className="hidden normal-case text-neutral-500 sm:inline">
                 {" "}
                 • Atualizado às {formatBahiaTime(lastSyncedAt)}
               </span>
@@ -445,12 +445,12 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
                 void handleTransition(nextPatient, "CALLED");
               }
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#263547] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1B2735] focus:outline-none focus:ring-2 focus:ring-[#1E7A84] focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span>Chamar Próximo</span>
             {/* Dimmed on a disabled button, the hint would fail the contrast check: shown only when it works. */}
             {canCallNext && (
-              <kbd className="hidden rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#9ED8DF] sm:inline">
+              <kbd className="hidden rounded bg-primary-800 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white sm:inline">
                 Alt+C
               </kbd>
             )}
@@ -460,7 +460,7 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
             type="button"
             onClick={() => void fetchQueue({ silent: false, detectNewArrivals: false })}
             disabled={isRefreshing}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#C3E7EC] bg-white px-3 py-2 text-xs font-semibold text-[#263547] transition hover:bg-[#E6F6F8] focus:outline-none focus:ring-2 focus:ring-[#1E7A84] focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-neutral-900 transition hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <RefreshIcon isSpinning={isRefreshing} />
             Atualizar
@@ -474,7 +474,7 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
       {actor.professionalId === null && (
         <div
           role="alert"
-          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900"
+          className="rounded-xl border border-warning-200 bg-warning-50 px-4 py-2.5 text-xs text-warning-900"
         >
           Seu usuário ainda não está vinculado a um cadastro de profissional ativo. Solicite à
           administração a associação do seu registro profissional para receber pacientes na fila.
@@ -499,8 +499,8 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
       {/* Loading Skeleton */}
       {isLoading ? (
         <div className="grid gap-4 lg:grid-cols-12">
-          <div className="h-44 animate-pulse rounded-2xl border border-slate-200 bg-white lg:col-span-5" />
-          <div className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-white lg:col-span-7" />
+          <div className="h-44 animate-pulse rounded-2xl border border-neutral-200 bg-white lg:col-span-5" />
+          <div className="h-64 animate-pulse rounded-2xl border border-neutral-200 bg-white lg:col-span-7" />
         </div>
       ) : (
         /* 2-Column Desktop Split */
@@ -510,11 +510,11 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
             {/* Section 1: Atendimento Atual (IN_PROGRESS / CALLED) */}
             <section aria-labelledby="current-encounter-heading" className="space-y-2.5">
               <div className="flex items-center justify-between px-0.5">
-                <h2 id="current-encounter-heading" className="text-sm font-bold text-[#263547]">
+                <h2 id="current-encounter-heading" className="text-sm font-bold text-neutral-900">
                   Atendimento Atual
                 </h2>
                 {activeEncounters.length > 0 && (
-                  <span className="text-xs font-medium text-slate-500">
+                  <span className="text-xs font-medium text-neutral-500">
                     {activeEncounters.length}{" "}
                     {activeEncounters.length === 1 ? "paciente ativo" : "pacientes ativos"}
                   </span>
@@ -522,12 +522,12 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
               </div>
 
               {activeEncounters.length === 0 ? (
-                <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-[#C3E7EC] bg-[#F8FCFD] p-5">
+                <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-neutral-200 bg-neutral-50 p-5">
                   <div className="space-y-1">
-                    <p className="text-sm font-semibold text-[#263547]">
+                    <p className="text-sm font-semibold text-neutral-900">
                       Nenhum paciente chamado ou em atendimento.
                     </p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-neutral-500">
                       {waitingEncounters.length > 0
                         ? 'Clique em "Chamar" na fila ao lado ou pressione Alt + C.'
                         : "Assim que a recepção encaminhar um paciente, ele aparecerá aqui."}
@@ -545,7 +545,7 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
                             void handleTransition(nextPatient, "CALLED");
                           }
                         }}
-                        className="inline-flex items-center gap-2 rounded-xl bg-[#263547] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1B2735] focus:outline-none focus:ring-2 focus:ring-[#1E7A84] focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         Chamar Próximo ({waitingEncounters[0].queueNumber})
                       </button>

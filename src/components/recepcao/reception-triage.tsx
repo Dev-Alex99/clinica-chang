@@ -87,7 +87,7 @@ export function TriageRowButton({
       onClick={onOpen}
       aria-keyshortcuts="Alt+T"
       title="Triagem (Alt+T)"
-      className="inline-flex h-8 items-center justify-center rounded-lg border border-[#1E7A84] bg-white px-2.5 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:opacity-60"
+      className="inline-flex h-8 items-center justify-center rounded-lg border border-primary-600 bg-white px-2.5 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:opacity-60"
     >
       {recorded ? "Triagem ✓" : "Triagem"}
     </button>

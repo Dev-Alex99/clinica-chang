@@ -10,7 +10,7 @@ import { apiFetch } from "@/lib/client/api-fetch";
 
 function TabLoading() {
   return (
-    <p role="status" className="py-8 text-center text-sm text-slate-600">
+    <p role="status" className="py-8 text-center text-sm text-neutral-600">
       Carregando...
     </p>
   );
@@ -87,8 +87,8 @@ export function RecepcaoWorkspace({
 
   return (
     <div>
-      <header className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-[#C3E7EC] pb-2.5">
-        <h1 className="text-xl font-bold tracking-tight text-[#263547]">Recepção</h1>
+      <header className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-2.5">
+        <h1 className="text-xl font-bold tracking-tight text-neutral-900">Recepção</h1>
 
         <div
           role="tablist"
@@ -104,10 +104,10 @@ export function RecepcaoWorkspace({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex h-9 items-center rounded-lg px-3.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 ${
+                className={`inline-flex h-9 items-center rounded-lg px-3.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1 ${
                   isActive
-                    ? "bg-[#263547] text-white shadow-xs"
-                    : "border border-[#C3E7EC] bg-white text-[#263547]/80 hover:bg-[#E6F6F8] hover:text-[#263547]"
+                    ? "bg-primary-600 text-white shadow-xs"
+                    : "border border-neutral-200 bg-white text-neutral-900/80 hover:bg-primary-50 hover:text-neutral-900"
                 }`}
               >
                 {tab.label}

@@ -180,7 +180,7 @@ const FIELDS: readonly FieldSpec[] = [
 ];
 
 const INPUT_CLASS =
-  "mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60";
+  "mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60";
 
 function toFormValues(settings: ClinicSettingsDto): FormValues {
   const values = { ...EMPTY_FORM };
@@ -302,17 +302,17 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
   return (
     <section
       aria-labelledby={`${idPrefix}-title`}
-      className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs"
+      className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={`${idPrefix}-title`} className="text-sm font-bold text-[#263547]">
+        <h2 id={`${idPrefix}-title`} className="text-sm font-bold text-neutral-900">
           Dados da Clínica (PDFs)
         </h2>
         <button
           type="button"
           aria-expanded={isExpanded}
           onClick={() => setIsExpanded((previous) => !previous)}
-          className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#263547] transition-colors hover:bg-slate-50"
+          className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-neutral-900 transition-colors hover:bg-neutral-50"
         >
           {isExpanded ? "Recolher" : "Expandir"}
         </button>
@@ -328,11 +328,11 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
       )}
 
       {isExpanded && (
-        <div className="mt-3 border-t border-slate-100 pt-3">
+        <div className="mt-3 border-t border-neutral-100 pt-3">
           {loadError !== null && (
             <div
               role="alert"
-              className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+              className="mb-3 rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-900"
             >
               {loadError}
             </div>
@@ -343,8 +343,8 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
               <div
                 className={`mb-3 rounded-lg border px-3 py-2 text-xs font-medium ${
                   feedback.kind === "success"
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                    : "border-rose-200 bg-rose-50 text-rose-900"
+                    ? "border-success-200 bg-success-50 text-success-900"
+                    : "border-danger-200 bg-danger-50 text-danger-900"
                 }`}
               >
                 {feedback.message}
@@ -354,9 +354,9 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
 
           {isLoading ? (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <div className="h-9 animate-pulse rounded-lg bg-slate-100" />
-              <div className="h-9 animate-pulse rounded-lg bg-slate-100" />
-              <div className="h-9 animate-pulse rounded-lg bg-slate-100 sm:col-span-2" />
+              <div className="h-9 animate-pulse rounded-lg bg-neutral-100" />
+              <div className="h-9 animate-pulse rounded-lg bg-neutral-100" />
+              <div className="h-9 animate-pulse rounded-lg bg-neutral-100 sm:col-span-2" />
             </div>
           ) : (
             <form
@@ -376,11 +376,11 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
                     >
                       <label
                         htmlFor={inputId}
-                        className="block text-[11px] font-semibold text-[#263547]"
+                        className="block text-[11px] font-semibold text-neutral-900"
                       >
                         {field.label}
                         {field.required === true && (
-                          <span aria-hidden="true" className="text-rose-600">
+                          <span aria-hidden="true" className="text-danger-600">
                             {" *"}
                           </span>
                         )}
@@ -403,7 +403,7 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
                         className={INPUT_CLASS}
                       />
                       {field.hint !== undefined && (
-                        <p id={`${inputId}-hint`} className="mt-1 text-[11px] text-slate-500">
+                        <p id={`${inputId}-hint`} className="mt-1 text-[11px] text-neutral-500">
                           {field.hint}
                         </p>
                       )}
@@ -412,28 +412,28 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
                 })}
               </div>
 
-              <div className="rounded-lg border border-slate-200 px-3 py-2">
-                <label className="flex items-start gap-2 text-xs font-semibold text-[#263547]">
+              <div className="rounded-lg border border-neutral-200 px-3 py-2">
+                <label className="flex items-start gap-2 text-xs font-semibold text-neutral-900">
                   <input
                     type="checkbox"
                     checked={receptionPreTriageEnabled}
                     onChange={(event) => setReceptionPreTriageEnabled(event.target.checked)}
                     aria-describedby={`${idPrefix}-pre-triage-hint`}
-                    className="mt-0.5 h-4 w-4 accent-[#1E7A84]"
+                    className="mt-0.5 h-4 w-4 accent-primary-600"
                   />
                   A recepção registra a triagem (motivo e sinais vitais)
                 </label>
                 <p
                   id={`${idPrefix}-pre-triage-hint`}
-                  className="mt-1 pl-6 text-[11px] text-slate-500"
+                  className="mt-1 pl-6 text-[11px] text-neutral-500"
                 >
                   O médico sempre pode registrar a triagem. Não se aplica a atendimentos de
                   Psicologia.
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-                <p className="text-[11px] text-slate-500">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-2.5">
+                <p className="text-[11px] text-neutral-500">
                   {settings !== null
                     ? `Última atualização: ${formatDateTimeBahia(settings.updatedAt)}`
                     : "Estas informações aparecem no cabeçalho dos documentos PDF emitidos."}
@@ -441,7 +441,7 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="inline-flex min-h-8 items-center rounded-lg bg-[#1E7A84] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#176169] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF] focus-visible:ring-offset-1 disabled:opacity-60"
+                  className="inline-flex min-h-8 items-center rounded-lg bg-primary-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 disabled:opacity-60"
                 >
                   {isSaving ? "Salvando..." : "Salvar dados da clínica"}
                 </button>

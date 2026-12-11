@@ -123,10 +123,10 @@ export function PsychologySessionTemplates({
   const selected = options?.find((item) => item.id === selectedId);
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
+    <div className="rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5">
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-48 flex-1">
-          <label htmlFor={selectId} className="block text-xs font-semibold text-[#263547]">
+          <label htmlFor={selectId} className="block text-xs font-semibold text-neutral-900">
             Modelo de sessão
           </label>
           <select
@@ -134,7 +134,7 @@ export function PsychologySessionTemplates({
             value={selectedId}
             disabled={disabled || options === null || options.length === 0}
             onChange={(event) => setSelectedId(event.target.value)}
-            className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50"
+            className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60 disabled:bg-neutral-50"
           >
             <option value="">
               {options !== null && options.length === 0
@@ -154,22 +154,22 @@ export function PsychologySessionTemplates({
           type="button"
           disabled={disabled || selected === undefined || selected.fields === null}
           onClick={handleApply}
-          className="inline-flex min-h-9 items-center rounded-lg bg-[#1E7A84] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#176169] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex min-h-9 items-center rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
           Aplicar modelo
         </button>
       </div>
-      <p className="mt-1.5 text-[11px] text-slate-600">
+      <p className="mt-1.5 text-[11px] text-neutral-600">
         Modelos não devem conter dados de pacientes.{" "}
         <Link
           href="/atendimento/modelos"
-          className="font-semibold text-[#1E7A84] underline-offset-2 hover:underline"
+          className="font-semibold text-primary-700 underline-offset-2 hover:underline"
         >
           Gerenciar meus modelos
         </Link>
       </p>
       {loadError !== null && (
-        <p role="status" className="mt-1 text-[11px] text-rose-800">
+        <p role="status" className="mt-1 text-[11px] text-danger-800">
           {loadError}
         </p>
       )}

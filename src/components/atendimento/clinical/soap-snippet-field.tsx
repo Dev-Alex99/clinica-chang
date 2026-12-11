@@ -128,7 +128,7 @@ export function SoapSnippetField({
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
         <label
           htmlFor={inputId}
-          className="block text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
+          className="block text-xs font-bold uppercase tracking-wide text-primary-700"
         >
           {label}
         </label>
@@ -156,7 +156,7 @@ export function SoapSnippetField({
                 );
                 setSelectionToSave(selected.length === 0 ? null : selected);
               }}
-              className="rounded-md border border-[#C3E7EC] px-1.5 py-0.5 text-[11px] font-semibold text-[#1E7A84] hover:bg-[#E6F6F8]"
+              className="rounded-md border border-neutral-200 px-1.5 py-0.5 text-[11px] font-semibold text-primary-700 hover:bg-primary-50"
             >
               Salvar seleção
             </button>
@@ -176,7 +176,7 @@ export function SoapSnippetField({
         }}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
-        className="w-full rounded-xl border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
+        className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent disabled:bg-neutral-50"
       />
 
       {pickerRange !== null && (
@@ -216,9 +216,9 @@ export function SoapSnippetField({
               <span className="block text-xs">
                 <span className="font-semibold">{snippet.name}</span>
                 {snippet.trigger !== null && (
-                  <code className="ml-1.5 text-[#1E7A84]">.{snippet.trigger}</code>
+                  <code className="ml-1.5 text-primary-700">.{snippet.trigger}</code>
                 )}
-                <span className="block truncate text-[#263547]/70">{snippet.text}</span>
+                <span className="block truncate text-neutral-900/70">{snippet.text}</span>
               </span>
             )}
           />
@@ -226,7 +226,7 @@ export function SoapSnippetField({
       )}
 
       {saveHint !== null && (
-        <p role="status" className="mt-1 text-[11px] text-[#263547]/75">
+        <p role="status" className="mt-1 text-[11px] text-neutral-900/75">
           {saveHint}
         </p>
       )}

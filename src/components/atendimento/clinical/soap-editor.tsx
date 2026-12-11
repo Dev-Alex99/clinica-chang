@@ -80,21 +80,21 @@ export const SoapEditor = memo(function SoapEditor({
   return (
     <section
       aria-labelledby="soap-editor-title"
-      className="rounded-2xl border border-[#C3E7EC] bg-white p-4 shadow-2xs"
+      className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xs"
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#E6F6F8] pb-2.5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-2.5">
         <div>
-          <h2 id="soap-editor-title" className="text-sm font-bold text-[#263547]">
+          <h2 id="soap-editor-title" className="text-sm font-bold text-neutral-900">
             Evolução Clínica (SOAP)
           </h2>
-          <p className="text-xs text-[#263547]/70">
+          <p className="text-xs text-neutral-900/70">
             {isSigned
               ? "Visualização somente leitura do prontuário assinado."
               : "Salve como rascunho durante a consulta e assine ao concluir."}
           </p>
         </div>
         {!isSigned && snippets.length > 0 && (
-          <span className="text-[11px] text-[#263547]/70">
+          <span className="text-[11px] text-neutral-900/70">
             <span>
               {snippets.length === 1
                 ? "1 trecho SOAP disponível"
@@ -104,7 +104,7 @@ export const SoapEditor = memo(function SoapEditor({
           </span>
         )}
         {draftUpdatedAt !== null && (
-          <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-amber-800">
+          <span className="rounded-full border border-warning-300 bg-warning-50 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-warning-800">
             Rascunho • {formatDateTimeBahia(draftUpdatedAt)}
           </span>
         )}
@@ -179,7 +179,7 @@ function SoapCodes({ store, disabled, onPromote, patientSex }: SoapCodesProps) {
   );
 
   return (
-    <div className="mt-4 border-t border-[#E6F6F8] pt-3">
+    <div className="mt-4 border-t border-neutral-100 pt-3">
       <CodeAutocomplete
         codes={codes}
         disabled={disabled}

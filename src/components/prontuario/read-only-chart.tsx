@@ -76,8 +76,8 @@ async function fetchList<T>(
 
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
   return (
-    <section aria-label={title} className="rounded-2xl border border-[#C3E7EC] bg-white p-4">
-      <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-[#1E7A84]">{title}</h2>
+    <section aria-label={title} className="rounded-2xl border border-neutral-200 bg-white p-4">
+      <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-primary-700">{title}</h2>
       {children}
     </section>
   );
@@ -91,13 +91,13 @@ function ItemList({
   readonly empty: string;
 }) {
   if (items === null) {
-    return <p className="text-sm text-red-800">Não foi possível carregar.</p>;
+    return <p className="text-sm text-danger-800">Não foi possível carregar.</p>;
   }
   if (items.length === 0) {
-    return <p className="text-sm text-[#263547]/70">{empty}</p>;
+    return <p className="text-sm text-neutral-900/70">{empty}</p>;
   }
   return (
-    <ul className="space-y-1 text-sm text-[#263547]">
+    <ul className="space-y-1 text-sm text-neutral-900">
       {items.map((item, index) => (
         <li key={`${index}-${item}`}>{item}</li>
       ))}
@@ -161,8 +161,8 @@ function EvolutionSection({
   const [opened, setOpened] = useState(false);
   const panelId = useId();
   return (
-    <section aria-label="Evolução" className="rounded-2xl border border-[#C3E7EC] bg-white p-4">
-      <h2 className="text-sm font-bold uppercase tracking-wide text-[#1E7A84]">
+    <section aria-label="Evolução" className="rounded-2xl border border-neutral-200 bg-white p-4">
+      <h2 className="text-sm font-bold uppercase tracking-wide text-primary-700">
         <button
           type="button"
           aria-expanded={expanded}
@@ -272,7 +272,7 @@ export function ReadOnlyChart({
     return (
       <p
         role={state.kind === "loading" ? "status" : "alert"}
-        className="py-8 text-center text-sm text-[#263547]/80"
+        className="py-8 text-center text-sm text-neutral-900/80"
       >
         {message}
       </p>
@@ -282,12 +282,12 @@ export function ReadOnlyChart({
   const { patient, medical } = state.summary;
   return (
     <div className="space-y-3">
-      <header className="rounded-2xl border border-[#C3E7EC] bg-white px-4 py-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-[#1E7A84]">
+      <header className="rounded-2xl border border-neutral-200 bg-white px-4 py-3">
+        <p className="text-xs font-semibold uppercase tracking-wide text-primary-700">
           Prontuário — somente leitura
         </p>
-        <h1 className="text-xl font-bold text-[#263547]">{patient.displayName}</h1>
-        <p className="text-sm text-[#263547]/80">{patient.ageLabel}</p>
+        <h1 className="text-xl font-bold text-neutral-900">{patient.displayName}</h1>
+        <p className="text-sm text-neutral-900/80">{patient.ageLabel}</p>
       </header>
       {variant === "MEDICAL" && medical !== null && (
         <div className="grid gap-3 md:grid-cols-2">

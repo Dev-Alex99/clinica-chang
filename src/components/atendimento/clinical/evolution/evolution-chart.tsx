@@ -21,8 +21,8 @@ interface Margin {
 
 const MARGIN: Margin = { top: 10, right: 10, bottom: 22, left: 40 };
 const SPARK_MARGIN: Margin = { top: 2, right: 2, bottom: 2, left: 2 };
-const LINE_COLORS = ["#1E7A84", "#263547"] as const;
-const BAND_FILL = "#C3E7EC";
+const LINE_COLORS = ["#028058", "#141a18"] as const;
+const BAND_FILL = "#b3e9ce";
 
 /** One marker shape per origin, so the origin reads without color too. */
 function Marker({
@@ -141,7 +141,7 @@ export function EvolutionChart({ entry, start }: EvolutionChartProps) {
   const all = lines.flat();
   if (all.length === 0) {
     return (
-      <p className="px-1 py-6 text-center text-xs text-[#263547]/70">Nenhum valor no período.</p>
+      <p className="px-1 py-6 text-center text-xs text-neutral-900/70">Nenhum valor no período.</p>
     );
   }
   const range = entry.lines[0]?.series.referenceRange ?? null;
@@ -178,7 +178,7 @@ export function EvolutionChart({ entry, start }: EvolutionChartProps) {
           y1={HEIGHT - MARGIN.bottom}
           x2={WIDTH - MARGIN.right}
           y2={HEIGHT - MARGIN.bottom}
-          stroke="#263547"
+          stroke="#141a18"
           strokeOpacity={0.3}
         />
         <text
@@ -186,7 +186,7 @@ export function EvolutionChart({ entry, start }: EvolutionChartProps) {
           y={scale.y(scale.maxValue) + 8}
           textAnchor="end"
           fontSize={9}
-          fill="#263547"
+          fill="#141a18"
         >
           {formatObservationValue(scale.maxValue, entry.decimals)}
         </text>
@@ -195,18 +195,18 @@ export function EvolutionChart({ entry, start }: EvolutionChartProps) {
           y={scale.y(scale.minValue)}
           textAnchor="end"
           fontSize={9}
-          fill="#263547"
+          fill="#141a18"
         >
           {formatObservationValue(scale.minValue, entry.decimals)}
         </text>
-        <text x={MARGIN.left} y={HEIGHT - 6} fontSize={9} fill="#263547">
+        <text x={MARGIN.left} y={HEIGHT - 6} fontSize={9} fill="#141a18">
           {formatObservationDate(Math.min(...times))}
         </text>
-        <text x={WIDTH - MARGIN.right} y={HEIGHT - 6} textAnchor="end" fontSize={9} fill="#263547">
+        <text x={WIDTH - MARGIN.right} y={HEIGHT - 6} textAnchor="end" fontSize={9} fill="#141a18">
           {formatObservationDate(Math.max(...times))}
         </text>
         {lines.map((points, index) => {
-          const color = LINE_COLORS[index % LINE_COLORS.length] ?? "#263547";
+          const color = LINE_COLORS[index % LINE_COLORS.length] ?? "#141a18";
           return (
             <g key={entry.lines[index]?.series.code ?? index}>
               <path
@@ -232,7 +232,7 @@ export function EvolutionChart({ entry, start }: EvolutionChartProps) {
       <figcaption>
         <ul
           aria-label="Legenda do gráfico"
-          className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[#263547]"
+          className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-neutral-900"
         >
           {entry.lines.length > 1 &&
             entry.lines.map((line, index) => (
@@ -254,14 +254,14 @@ export function EvolutionChart({ entry, start }: EvolutionChartProps) {
           {sources.map((source) => (
             <li key={source} className="flex items-center gap-1">
               <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3">
-                <Marker source={source} x={6} y={6} color="#263547" />
+                <Marker source={source} x={6} y={6} color="#141a18" />
               </svg>
               {SOURCE_LABELS[source]}
             </li>
           ))}
           {rangeText !== null && (
             <li className="flex items-center gap-1">
-              <span aria-hidden="true" className="inline-block h-2 w-4 rounded-xs bg-[#C3E7EC]" />
+              <span aria-hidden="true" className="inline-block h-2 w-4 rounded-xs bg-primary-100" />
               {`Faixa de referência: ${rangeText}`}
             </li>
           )}

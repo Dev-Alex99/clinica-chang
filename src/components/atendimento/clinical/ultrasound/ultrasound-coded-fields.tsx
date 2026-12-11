@@ -18,7 +18,7 @@ function CodedFieldSelect({ field, value, disabled, onChange }: CodedFieldSelect
   const selectId = useId();
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={selectId} className="text-xs font-semibold text-[#263547]">
+      <label htmlFor={selectId} className="text-xs font-semibold text-neutral-900">
         {field.labelPt}
       </label>
       <select

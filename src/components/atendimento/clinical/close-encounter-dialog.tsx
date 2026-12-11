@@ -102,19 +102,19 @@ export function CloseEncounterDialog({
       labelledBy="close-encounter-title"
       busy={isClosing}
       onClose={onCancel}
-      className="max-w-lg rounded-2xl border-[#C3E7EC] p-6"
+      className="max-w-lg rounded-2xl border-neutral-200 p-6"
     >
       <form onSubmit={handleSubmit} aria-labelledby="close-encounter-title" className="space-y-4">
         <div>
-          <h2 id="close-encounter-title" className="text-lg font-bold text-[#263547]">
+          <h2 id="close-encounter-title" className="text-lg font-bold text-neutral-900">
             {confirmLabel}
           </h2>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-xs text-neutral-600">
             O prontuário assinado torna-se definitivo; correções futuras entram como adendo.
           </p>
         </div>
 
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm text-[#263547]">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm text-neutral-900">
           <dt className="font-semibold">CID principal</dt>
           <dd>{context.primaryCid ?? "Não informado"}</dd>
           <dt className="font-semibold">Documentos emitidos</dt>
@@ -130,18 +130,18 @@ export function CloseEncounterDialog({
         <CopiedSectionsWarning sections={context.uneditedCopiedSections} />
         <ImmunotherapyCloseNotice immunotherapy={context.immunotherapy} />
 
-        <fieldset className="space-y-2 rounded-xl border border-[#C3E7EC] p-3">
-          <legend className="px-1 text-xs font-semibold text-[#263547]">Retorno</legend>
-          <label className="flex items-center gap-2 text-sm text-[#263547]">
+        <fieldset className="space-y-2 rounded-xl border border-neutral-200 p-3">
+          <legend className="px-1 text-xs font-semibold text-neutral-900">Retorno</legend>
+          <label className="flex items-center gap-2 text-sm text-neutral-900">
             <input
               type="checkbox"
               checked={sendFollowUp}
               onChange={(event) => setSendFollowUp(event.target.checked)}
-              className="size-4 accent-[#1E7A84]"
+              className="size-4 accent-primary-600"
             />
             Enviar sugestão à recepção
           </label>
-          <label className="flex items-center gap-2 text-sm text-[#263547]">
+          <label className="flex items-center gap-2 text-sm text-neutral-900">
             Retorno em
             <input
               type="number"
@@ -155,26 +155,26 @@ export function CloseEncounterDialog({
                 setDays(event.target.value);
                 setSendFollowUp(event.target.value.trim().length > 0);
               }}
-              className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-sm tabular-nums"
+              className="w-20 rounded-lg border border-neutral-300 px-2 py-1 text-sm tabular-nums"
             />
             dias
           </label>
         </fieldset>
 
         {canPromote && (
-          <label className="flex items-center gap-2 text-sm text-[#263547]">
+          <label className="flex items-center gap-2 text-sm text-neutral-900">
             <input
               type="checkbox"
               checked={promoteCid}
               onChange={(event) => setPromoteCid(event.target.checked)}
-              className="size-4 accent-[#1E7A84]"
+              className="size-4 accent-primary-600"
             />
             Adicionar CID {context.primaryCid} aos problemas ativos
           </label>
         )}
 
         {error !== null && (
-          <p role="alert" className="text-xs font-medium text-red-800">
+          <p role="alert" className="text-xs font-medium text-danger-800">
             {error}
           </p>
         )}
@@ -184,7 +184,7 @@ export function CloseEncounterDialog({
             type="button"
             disabled={isClosing}
             onClick={onCancel}
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#263547] hover:bg-slate-50 disabled:opacity-60 lg:min-h-11"
+            className="rounded-xl border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-900 hover:bg-neutral-50 disabled:opacity-60 lg:min-h-11"
           >
             Revisar Rascunho
           </button>
@@ -192,7 +192,7 @@ export function CloseEncounterDialog({
             type="submit"
             data-autofocus
             disabled={isClosing}
-            className="rounded-xl bg-[#1E7A84] px-4 py-2 text-sm font-semibold text-white hover:bg-[#17626A] disabled:opacity-60 lg:min-h-11"
+            className="rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60 lg:min-h-11"
           >
             {isClosing ? "Finalizando..." : confirmLabel}
           </button>

@@ -20,6 +20,7 @@ import {
   ShieldCheckIcon,
 } from "./consent-sign-icons";
 import { ConsentSignerRoleField } from "./consent-signer-role-field";
+import { formatCpfInput } from "./input-masks";
 
 interface PublicConsentData {
   readonly id: string;
@@ -71,7 +72,7 @@ interface Point {
   readonly y: number;
 }
 
-const INK_COLOR = "#263547";
+const INK_COLOR = "#141a18";
 const CANVAS_BG = "#FFFFFF";
 const STROKE_WIDTH = 2.4;
 
@@ -141,16 +142,6 @@ function parseSignedConsentData(payload: unknown): SignedConsentData | null {
     signedAt: d.signedAt,
     contentHash: d.contentHash,
   };
-}
-
-function formatCpfInput(raw: string): string {
-  const digits = raw.replace(/\D/g, "").slice(0, 11);
-  if (digits.length <= 3) return digits;
-  if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
-  if (digits.length <= 9) {
-    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
-  }
-  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
 }
 
 function formatDateTimePtBr(isoString: string): string {
@@ -571,7 +562,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
 
   if (pageState.kind === "loading") {
     return (
-      <main className="min-h-screen bg-[#F4FAFB] px-4 py-8 sm:px-6 sm:py-12">
+      <main className="min-h-screen bg-neutral-50 px-4 py-8 sm:px-6 sm:py-12">
         <div className="mx-auto max-w-2xl">
           <div className="mb-6 flex items-center justify-center sm:justify-start">
             <ClinicaChangLogo variant="full" aquaAccent name={brandName} />
@@ -579,18 +570,18 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
           <div
             role="status"
             aria-live="polite"
-            className="rounded-2xl border border-[#C3E7EC] bg-white p-6 shadow-[0_12px_36px_-14px_rgba(38,53,71,0.12)] sm:p-8"
+            className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-[0_12px_36px_-14px_rgba(20,26,24,0.12)] sm:p-8"
           >
-            <div className="flex items-center gap-3 text-[#1E7A84]">
-              <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#9ED8DF] border-t-[#1E7A84]" />
-              <span className="text-sm font-medium text-[#263547]">
+            <div className="flex items-center gap-3 text-primary-700">
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary-300 border-t-primary-600" />
+              <span className="text-sm font-medium text-neutral-900">
                 Carregando termo de consentimento...
               </span>
             </div>
             <div className="mt-6 space-y-3">
-              <div className="h-6 w-3/4 animate-pulse rounded-md bg-[#E6F6F8]" />
-              <div className="h-4 w-1/2 animate-pulse rounded-md bg-[#E6F6F8]/80" />
-              <div className="mt-5 h-44 w-full animate-pulse rounded-xl bg-[#F4FAFB]" />
+              <div className="h-6 w-3/4 animate-pulse rounded-md bg-primary-50" />
+              <div className="h-4 w-1/2 animate-pulse rounded-md bg-primary-50/80" />
+              <div className="mt-5 h-44 w-full animate-pulse rounded-xl bg-neutral-50" />
             </div>
           </div>
         </div>
@@ -620,16 +611,16 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
           : "Verifique se o endereço foi copiado por completo ou solicite um novo link de assinatura à equipe da clínica.";
 
     return (
-      <main className="min-h-screen bg-[#F4FAFB] px-4 py-8 sm:px-6 sm:py-12">
+      <main className="min-h-screen bg-neutral-50 px-4 py-8 sm:px-6 sm:py-12">
         <div className="mx-auto max-w-2xl">
           <header className="mb-6 flex items-center justify-center sm:justify-start">
             <ClinicaChangLogo variant="full" aquaAccent name={brandName} />
           </header>
 
-          <section className="rounded-2xl border border-[#C3E7EC] bg-white p-6 shadow-[0_12px_36px_-14px_rgba(38,53,71,0.12)] sm:p-8">
+          <section className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-[0_12px_36px_-14px_rgba(20,26,24,0.12)] sm:p-8">
             <div
               className={`inline-flex h-12 w-12 items-center justify-center rounded-full ${
-                isAlreadySigned ? "bg-[#E6F6F8] text-[#1E7A84]" : "bg-[#FDF2F2] text-[#9F1239]"
+                isAlreadySigned ? "bg-primary-50 text-primary-700" : "bg-danger-50 text-danger-800"
               }`}
             >
               {isAlreadySigned ? (
@@ -641,20 +632,22 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
               )}
             </div>
 
-            <h1 className="mt-4 text-balance text-xl font-bold tracking-[-0.02em] text-[#263547] sm:text-2xl">
+            <h1 className="mt-4 text-balance text-xl font-bold tracking-[-0.02em] text-neutral-900 sm:text-2xl">
               {heading}
             </h1>
 
-            <p className="mt-2.5 text-[15px] leading-relaxed text-[#355362]">{pageState.message}</p>
+            <p className="mt-2.5 text-[15px] leading-relaxed text-neutral-700">
+              {pageState.message}
+            </p>
 
-            <p className="mt-3 text-sm leading-relaxed text-[#476072]">{recoveryText}</p>
+            <p className="mt-3 text-sm leading-relaxed text-neutral-600">{recoveryText}</p>
 
             {pageState.status === 0 && (
               <div className="mt-6">
                 <button
                   type="button"
                   onClick={() => window.location.reload()}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#263547] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1B2735] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E7A84]"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
                 >
                   Tentar novamente
                 </button>
@@ -671,7 +664,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
     const verificationCode = result.contentHash.slice(0, 16).toUpperCase();
 
     return (
-      <main className="min-h-screen bg-[#F4FAFB] px-4 py-8 sm:px-6 sm:py-12">
+      <main className="min-h-screen bg-neutral-50 px-4 py-8 sm:px-6 sm:py-12">
         <div className="mx-auto max-w-2xl">
           <header className="mb-6 flex items-center justify-center sm:justify-start">
             <ClinicaChangLogo variant="full" aquaAccent name={data.clinicName} />
@@ -679,53 +672,53 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
 
           <section
             aria-live="polite"
-            className="rounded-2xl border border-[#C3E7EC] bg-white p-6 shadow-[0_14px_40px_-14px_rgba(38,53,71,0.14)] sm:p-8"
+            className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-[0_14px_40px_-14px_rgba(20,26,24,0.14)] sm:p-8"
           >
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#E6F6F8] text-[#1E7A84]">
+            <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-primary-50 text-primary-700">
               <CheckCircleIcon className="h-7 w-7" />
             </div>
 
-            <h1 className="mt-4 text-balance text-2xl font-bold tracking-[-0.025em] text-[#263547]">
+            <h1 className="mt-4 text-balance text-2xl font-bold tracking-[-0.025em] text-neutral-900">
               Termo assinado com sucesso!
             </h1>
 
-            <p className="mt-2.5 text-[15px] leading-relaxed text-[#355362]">
+            <p className="mt-2.5 text-[15px] leading-relaxed text-neutral-700">
               O documento já foi anexado ao seu prontuário na {data.clinicName}.
             </p>
 
-            <dl className="mt-6 divide-y divide-[#E6F6F8] rounded-xl border border-[#C3E7EC] bg-[#F8FCFD] px-4 py-1 text-sm sm:px-5">
+            <dl className="mt-6 divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-1 text-sm sm:px-5">
               <div className="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                <dt className="font-medium text-[#476072]">Documento</dt>
-                <dd className="font-semibold text-[#263547] sm:text-right">{data.title}</dd>
+                <dt className="font-medium text-neutral-600">Documento</dt>
+                <dd className="font-semibold text-neutral-900 sm:text-right">{data.title}</dd>
               </div>
               <div className="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                <dt className="font-medium text-[#476072]">Paciente</dt>
-                <dd className="font-semibold text-[#263547] sm:text-right">
+                <dt className="font-medium text-neutral-600">Paciente</dt>
+                <dd className="font-semibold text-neutral-900 sm:text-right">
                   {data.patientDisplayName}
                 </dd>
               </div>
               <div className="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                <dt className="font-medium text-[#476072]">Assinado por</dt>
-                <dd className="font-semibold text-[#263547] sm:text-right">
+                <dt className="font-medium text-neutral-600">Assinado por</dt>
+                <dd className="font-semibold text-neutral-900 sm:text-right">
                   {confirmedSignerName}
                 </dd>
               </div>
               <div className="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                <dt className="font-medium text-[#476072]">Data e horário</dt>
-                <dd className="font-semibold tabular-nums text-[#263547] sm:text-right">
+                <dt className="font-medium text-neutral-600">Data e horário</dt>
+                <dd className="font-semibold tabular-nums text-neutral-900 sm:text-right">
                   {formatFullTimestampPtBr(result.signedAt)}
                 </dd>
               </div>
               <div className="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                <dt className="font-medium text-[#476072]">Código de integridade</dt>
-                <dd className="font-mono text-xs font-semibold tracking-wider text-[#1E7A84] sm:text-right">
+                <dt className="font-medium text-neutral-600">Código de integridade</dt>
+                <dd className="font-mono text-xs font-semibold tracking-wider text-primary-700 sm:text-right">
                   {verificationCode}
                 </dd>
               </div>
             </dl>
 
-            <p className="mt-5 flex items-center gap-2 text-xs text-[#476072]">
-              <ShieldCheckIcon className="h-4 w-4 shrink-0 text-[#1E7A84]" />
+            <p className="mt-5 flex items-center gap-2 text-xs text-neutral-600">
+              <ShieldCheckIcon className="h-4 w-4 shrink-0 text-primary-700" />
               <span>
                 Você já pode fechar esta janela ou devolver o dispositivo à equipe da clínica.
               </span>
@@ -741,41 +734,41 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
     !isSubmitting && signerName.trim().length >= 2 && signerRole !== null && hasDrawn && accepted;
 
   return (
-    <main className="min-h-screen bg-[#F4FAFB] px-4 py-6 sm:px-6 sm:py-10">
+    <main className="min-h-screen bg-neutral-50 px-4 py-6 sm:px-6 sm:py-10">
       <div className="mx-auto max-w-2xl">
         <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <ClinicaChangLogo variant="full" aquaAccent name={data.clinicName} />
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C3E7EC] bg-[#E6F6F8] px-3 py-1 text-xs font-medium tabular-nums text-[#1E7A84]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-primary-50 px-3 py-1 text-xs font-medium tabular-nums text-primary-700">
             <ClockIcon className="h-3.5 w-3.5 shrink-0" />
             <span>Válido até {formatDateTimePtBr(data.expiresAt)}</span>
           </span>
         </header>
 
-        <article className="overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-[0_14px_40px_-14px_rgba(38,53,71,0.12)]">
+        <article className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-[0_14px_40px_-14px_rgba(20,26,24,0.12)]">
           <div className="px-5 pt-6 pb-5 sm:px-8 sm:pt-7">
-            <h1 className="text-balance text-xl font-bold leading-snug tracking-[-0.02em] text-[#263547] sm:text-2xl">
+            <h1 className="text-balance text-xl font-bold leading-snug tracking-[-0.02em] text-neutral-900 sm:text-2xl">
               {data.title}
             </h1>
           </div>
 
-          <dl className="grid grid-cols-1 gap-4 border-y border-[#C3E7EC]/80 bg-[#E6F6F8]/55 px-5 py-4 sm:grid-cols-2 sm:px-8">
+          <dl className="grid grid-cols-1 gap-4 border-y border-neutral-200/80 bg-primary-50/55 px-5 py-4 sm:grid-cols-2 sm:px-8">
             <div>
-              <dt className="text-xs font-semibold text-[#1E7A84]">Paciente</dt>
-              <dd className="mt-0.5 text-sm font-semibold text-[#263547]">
+              <dt className="text-xs font-semibold text-primary-700">Paciente</dt>
+              <dd className="mt-0.5 text-sm font-semibold text-neutral-900">
                 {data.patientDisplayName}
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-semibold text-[#1E7A84]">Profissional responsável</dt>
-              <dd className="mt-0.5 text-sm font-semibold text-[#263547]">
+              <dt className="text-xs font-semibold text-primary-700">Profissional responsável</dt>
+              <dd className="mt-0.5 text-sm font-semibold text-neutral-900">
                 {data.professionalName}
               </dd>
-              <dd className="text-xs font-medium text-[#355362]">{data.councilLabel}</dd>
+              <dd className="text-xs font-medium text-neutral-700">{data.councilLabel}</dd>
             </div>
           </dl>
 
           <div className="px-5 py-6 sm:px-8">
-            <h2 className="text-sm font-semibold text-[#263547]">
+            <h2 className="text-sm font-semibold text-neutral-900">
               Leia atentamente o termo completo
             </h2>
 
@@ -783,7 +776,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
               role="region"
               tabIndex={0}
               aria-label="Texto completo do Termo de Consentimento"
-              className="mt-2.5 max-h-[380px] overflow-y-auto rounded-xl border border-[#C3E7EC] bg-[#F8FCFD] p-4 text-[15px] leading-[1.68] whitespace-pre-wrap text-[#263547] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E7A84] sm:max-h-[420px] sm:p-5"
+              className="mt-2.5 max-h-[380px] overflow-y-auto rounded-xl border border-neutral-200 bg-neutral-50 p-4 text-[15px] leading-[1.68] whitespace-pre-wrap text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:max-h-[420px] sm:p-5"
             >
               {data.bodyText}
             </div>
@@ -791,7 +784,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
             <form
               onSubmit={handleSubmit}
               noValidate
-              className="mt-7 space-y-5 border-t border-[#E6F6F8] pt-6"
+              className="mt-7 space-y-5 border-t border-neutral-100 pt-6"
             >
               <ConsentSignerRoleField
                 value={signerRole}
@@ -809,7 +802,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
                 <div className="sm:col-span-2">
                   <label
                     htmlFor="signer-name"
-                    className="block text-sm font-semibold text-[#263547]"
+                    className="block text-sm font-semibold text-neutral-900"
                   >
                     Nome completo do assinante
                   </label>
@@ -829,9 +822,9 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
                     }}
                     disabled={isSubmitting}
                     placeholder="Digite o nome completo"
-                    className="mt-1.5 block min-h-[46px] w-full rounded-xl border border-[#C3E7EC] bg-white px-3.5 py-2.5 text-[15px] text-[#263547] placeholder:text-[#5B7485] caret-[#1E7A84] transition-colors focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:cursor-not-allowed disabled:bg-[#F4FAFB]"
+                    className="mt-1.5 block min-h-[46px] w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-[15px] text-neutral-900 placeholder:text-neutral-600 caret-primary-600 transition-colors focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60 disabled:cursor-not-allowed disabled:bg-neutral-50"
                   />
-                  <p id="signer-name-hint" className="mt-1 text-xs text-[#476072]">
+                  <p id="signer-name-hint" className="mt-1 text-xs text-neutral-600">
                     Caso o responsável legal esteja assinando, informe o nome completo do
                     responsável.
                   </p>
@@ -840,7 +833,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
                 <div className="sm:col-span-2">
                   <label
                     htmlFor="signer-cpf"
-                    className="block text-sm font-semibold text-[#263547]"
+                    className="block text-sm font-semibold text-neutral-900"
                   >
                     CPF de quem está assinando
                   </label>
@@ -860,9 +853,9 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
                     }}
                     disabled={isSubmitting}
                     placeholder="000.000.000-00"
-                    className="mt-1.5 block min-h-[46px] w-full rounded-xl border border-[#C3E7EC] bg-white px-3.5 py-2.5 text-[15px] tabular-nums text-[#263547] placeholder:text-[#5B7485] caret-[#1E7A84] transition-colors focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:cursor-not-allowed disabled:bg-[#F4FAFB] sm:max-w-xs"
+                    className="mt-1.5 block min-h-[46px] w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-[15px] tabular-nums text-neutral-900 placeholder:text-neutral-600 caret-primary-600 transition-colors focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60 disabled:cursor-not-allowed disabled:bg-neutral-50 sm:max-w-xs"
                   />
-                  <p id="signer-cpf-hint" className="mt-1 text-xs text-[#476072]">
+                  <p id="signer-cpf-hint" className="mt-1 text-xs text-neutral-600">
                     Obrigatório quando o CPF de quem assina consta no cadastro da clínica.
                   </p>
                 </div>
@@ -870,15 +863,15 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
 
               <div>
                 <div className="flex items-center justify-between gap-3">
-                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#263547]">
-                    <PenLineIcon className="h-4 w-4 text-[#1E7A84]" />
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-900">
+                    <PenLineIcon className="h-4 w-4 text-primary-700" />
                     <span>Assinatura</span>
                   </span>
                   <button
                     type="button"
                     onClick={handleClearSignature}
                     disabled={!hasDrawn || isSubmitting}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E7A84] disabled:cursor-not-allowed disabled:opacity-45"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-900 transition-colors hover:border-primary-300 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     <RotateCcwIcon className="h-3.5 w-3.5" />
                     <span>Limpar assinatura</span>
@@ -887,7 +880,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
 
                 <div
                   className={`relative mt-2 overflow-hidden rounded-xl border-2 bg-white transition-colors ${
-                    hasDrawn ? "border-[#1E7A84]" : "border-dashed border-[#9ED8DF]"
+                    hasDrawn ? "border-primary-600" : "border-dashed border-primary-300"
                   }`}
                 >
                   <canvas
@@ -903,7 +896,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
 
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute right-6 bottom-9 left-6 border-b border-[#C3E7EC]"
+                    className="pointer-events-none absolute right-6 bottom-9 left-6 border-b border-neutral-200"
                   />
 
                   {!hasDrawn && (
@@ -911,7 +904,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center"
                     >
-                      <span className="text-sm font-medium text-[#476072]">
+                      <span className="text-sm font-medium text-neutral-600">
                         Assine aqui com o dedo, caneta ou mouse
                       </span>
                     </div>
@@ -921,7 +914,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
 
               <label
                 htmlFor="consent-accepted"
-                className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-xl border border-[#C3E7EC] bg-[#F8FCFD] p-3.5 transition-colors hover:bg-[#E6F6F8]/60"
+                className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-3.5 transition-colors hover:bg-primary-50/60"
               >
                 <input
                   id="consent-accepted"
@@ -933,9 +926,9 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
                     if (submitError !== null) setSubmitError(null);
                   }}
                   disabled={isSubmitting}
-                  className="mt-0.5 h-5 w-5 shrink-0 rounded border-[#9ED8DF] accent-[#1E7A84] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E7A84]"
+                  className="mt-0.5 h-5 w-5 shrink-0 rounded border-primary-300 accent-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
                 />
-                <span className="text-sm leading-snug font-medium text-[#263547]">
+                <span className="text-sm leading-snug font-medium text-neutral-900">
                   Li e concordo integralmente com o Termo de Consentimento acima
                 </span>
               </label>
@@ -943,7 +936,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
               {submitError !== null && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2.5 rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-4 py-3 text-sm text-[#9F1239]"
+                  className="flex items-start gap-2.5 rounded-xl border border-danger-200 bg-danger-50 px-4 py-3 text-sm text-danger-800"
                 >
                   <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{submitError}</span>
@@ -954,7 +947,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
                 <button
                   type="submit"
                   disabled={!canSubmit}
-                  className="inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#263547] px-6 py-3 text-base font-semibold text-white shadow-[0_8px_20px_-8px_rgba(38,53,71,0.45)] transition-colors hover:bg-[#1B2735] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E7A84] disabled:cursor-not-allowed disabled:bg-[#263547]/45 disabled:shadow-none"
+                  className="inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-6 py-3 text-base font-semibold text-white shadow-[0_8px_20px_-8px_rgba(20,26,24,0.45)] transition-colors hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:bg-primary-600/45 disabled:shadow-none"
                 >
                   {isSubmitting ? (
                     <>
@@ -966,8 +959,8 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
                   )}
                 </button>
 
-                <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-[#476072]">
-                  <ShieldCheckIcon className="h-3.5 w-3.5 shrink-0 text-[#1E7A84]" />
+                <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-neutral-600">
+                  <ShieldCheckIcon className="h-3.5 w-3.5 shrink-0 text-primary-700" />
                   <span>
                     Documento protegido e arquivado diretamente no prontuário da {data.clinicName}.
                   </span>

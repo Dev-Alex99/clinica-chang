@@ -52,7 +52,7 @@ export function ProfessionalHome({ actor }: ProfessionalHomeProps) {
       <div
         role="tablist"
         aria-label="Seções do início"
-        className="flex gap-1 self-start rounded-xl bg-slate-100 p-1 xl:hidden"
+        className="flex gap-1 self-start rounded-xl bg-neutral-100 p-1 xl:hidden"
       >
         {HOME_TABS.map((option) => (
           <button
@@ -67,11 +67,11 @@ export function ProfessionalHome({ actor }: ProfessionalHomeProps) {
             tabIndex={tab === option ? 0 : -1}
             onClick={() => setTab(option)}
             onKeyDown={onTabKeyDown}
-            className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition aria-selected:bg-white aria-selected:text-[#263547] aria-selected:shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-neutral-600 transition aria-selected:bg-white aria-selected:text-neutral-900 aria-selected:shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
           >
             <span
               aria-hidden="true"
-              className={`h-1.5 w-1.5 rounded-full ${tab === option ? "bg-[#1E7A84]" : "bg-transparent"}`}
+              className={`h-1.5 w-1.5 rounded-full ${tab === option ? "bg-primary-600" : "bg-transparent"}`}
             />
             {tabLabels[option]}
           </button>

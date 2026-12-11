@@ -145,14 +145,14 @@ export const ContextSidebar = memo(function ContextSidebar({
       ref={asideRef}
       id={id}
       aria-label="Contexto clínico, exames e documentos"
-      className={`overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-2xs lg:sticky lg:top-56 lg:col-span-4 lg:max-h-[calc(100vh-15rem)] lg:overflow-y-auto ${
+      className={`overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xs lg:sticky lg:top-56 lg:col-span-4 lg:max-h-[calc(100vh-15rem)] lg:overflow-y-auto ${
         collapsed ? "lg:hidden" : ""
       }`}
     >
       <div
         role="tablist"
         aria-label="Painel lateral do atendimento"
-        className="sticky top-0 z-10 grid grid-cols-4 gap-1 border-b border-[#C3E7EC] bg-[#F4FAFB] p-1"
+        className="sticky top-0 z-10 grid grid-cols-4 gap-1 border-b border-neutral-200 bg-neutral-50 p-1"
       >
         {TABS.map(({ tab, label }) => {
           const count = counts[tab];
@@ -170,8 +170,8 @@ export const ContextSidebar = memo(function ContextSidebar({
               }}
               className={`rounded-xl px-2 py-2 text-xs font-semibold transition-colors ${
                 activeTab === tab
-                  ? "bg-[#263547] text-white shadow-2xs"
-                  : "text-[#263547] hover:bg-[#E6F6F8]"
+                  ? "bg-primary-600 text-white shadow-2xs"
+                  : "text-neutral-900 hover:bg-primary-50"
               }`}
             >
               {label}

@@ -10,8 +10,8 @@ interface FeedbackMessageProps {
 export function FeedbackMessage({ tone, message, onClose }: FeedbackMessageProps) {
   const colors =
     tone === "error"
-      ? "border-red-300 bg-red-50 text-red-900"
-      : "border-emerald-300 bg-emerald-50 text-emerald-900";
+      ? "border-danger-300 bg-danger-50 text-danger-900"
+      : "border-success-300 bg-success-50 text-success-900";
   return (
     <div
       className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs font-medium ${colors}`}
@@ -20,7 +20,7 @@ export function FeedbackMessage({ tone, message, onClose }: FeedbackMessageProps
       <button
         type="button"
         onClick={onClose}
-        className={`shrink-0 font-semibold hover:underline ${tone === "error" ? "text-red-800" : "text-emerald-800"}`}
+        className={`shrink-0 font-semibold hover:underline ${tone === "error" ? "text-danger-800" : "text-success-800"}`}
       >
         Fechar
       </button>

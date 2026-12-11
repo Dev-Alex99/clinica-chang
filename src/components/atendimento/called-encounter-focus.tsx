@@ -83,9 +83,11 @@ export function useFocusCalledEncounter(
 /** The "Próximos na Fila" empty state, also what the one-click close lands on when nobody waits. */
 export function EmptyWaitingQueue() {
   return (
-    <div className="rounded-2xl border border-[#C3E7EC]/80 bg-white p-8 text-center shadow-xs">
-      <p className="text-sm font-semibold text-[#263547]">Nenhum paciente aguardando no momento.</p>
-      <p className="mt-1 text-xs text-slate-500">
+    <div className="rounded-2xl border border-neutral-200/80 bg-white p-8 text-center shadow-xs">
+      <p className="text-sm font-semibold text-neutral-900">
+        Nenhum paciente aguardando no momento.
+      </p>
+      <p className="mt-1 text-xs text-neutral-500">
         Você será notificado assim que a recepção encaminhar o próximo.
       </p>
     </div>

@@ -23,6 +23,7 @@ import { apiFetch } from "@/lib/client/api-fetch";
 import { onboardingLinkMessage, whatsAppHref } from "@/lib/client/patient-messages";
 import { useActiveClinicName } from "@/components/layout/active-clinic";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
+import { LinkIcon, CopyIcon, WhatsAppIcon, CloseIcon, ChevronIcon } from "./patient-panel-icons";
 
 interface PatientFormState {
   fullName: string;
@@ -103,94 +104,6 @@ const viaCepLookupResponseSchema = z.object({
   uf: z.string(),
   ibgeCode: z.string().optional(),
 });
-
-function LinkIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="h-3.5 w-3.5"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-    </svg>
-  );
-}
-
-function CopyIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="h-3.5 w-3.5"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-    </svg>
-  );
-}
-
-function WhatsAppIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="h-3.5 w-3.5"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
-    </svg>
-  );
-}
-
-function CloseIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="h-4 w-4"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M18 6 6 18" />
-      <path d="m6 6 12 12" />
-    </svg>
-  );
-}
-
-function ChevronIcon({ expanded }: { readonly expanded: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={`h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="6 9 12 15 18 9" />
-    </svg>
-  );
-}
 
 export function PatientPanel({ openPatientId = null }: { readonly openPatientId?: string | null }) {
   const clinicName = useActiveClinicName();
@@ -667,14 +580,14 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
   return (
     <section aria-label="Busca e cadastro de pacientes" className="space-y-3.5">
       {/* Single compact toolbar row */}
-      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-[#C3E7EC] bg-white px-3.5 py-2.5 shadow-xs">
+      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 shadow-xs">
         <search aria-label="Buscar pacientes" className="relative min-w-56 flex-1">
           <label htmlFor="patient-search-input" className="sr-only">
             Buscar paciente por CPF, CNS, nome, nome social ou telefone
           </label>
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-500"
+            className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-neutral-500"
           >
             <svg
               className="h-4 w-4"
@@ -698,18 +611,18 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Buscar por CPF, CNS, nome, nome social ou telefone..."
-            className="block h-9 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-[#263547] placeholder:text-slate-500 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+            className="block h-9 w-full rounded-lg border border-neutral-300 bg-white pl-9 pr-3 text-sm text-neutral-900 placeholder:text-neutral-500 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
           />
         </search>
 
-        <span className="inline-flex h-9 shrink-0 items-center rounded-lg bg-[#E6F6F8]/70 px-2.5 text-xs font-semibold tabular-nums text-[#1E7A84]">
+        <span className="inline-flex h-9 shrink-0 items-center rounded-lg bg-primary-50/70 px-2.5 text-xs font-semibold tabular-nums text-primary-700">
           {isLoading ? "Buscando..." : `${patients.length} de ${totalPatients} registro(s)`}
         </span>
 
         <button
           type="button"
           onClick={openLinkModal}
-          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-3 text-sm font-semibold text-[#263547] transition-colors hover:bg-[#D5EFF3] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-neutral-200 bg-primary-50 px-3 text-sm font-semibold text-neutral-900 transition-colors hover:bg-primary-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1"
         >
           <LinkIcon />
           <span>Link Pré-Cadastro</span>
@@ -718,7 +631,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
         <button
           type="button"
           onClick={openNewPatientModal}
-          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#263547] px-3.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary-600 px-3.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1"
         >
           <span aria-hidden="true">+</span>
           <span>Novo Paciente</span>
@@ -728,13 +641,13 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
       {successBanner !== null && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm font-medium text-emerald-900"
+          className="flex items-center justify-between gap-3 rounded-xl border border-success-200 bg-success-50 px-3.5 py-2.5 text-sm font-medium text-success-900"
         >
           <span>{successBanner}</span>
           <button
             type="button"
             onClick={() => setSuccessBanner(null)}
-            className="text-xs font-semibold text-emerald-700 underline hover:text-emerald-900"
+            className="text-xs font-semibold text-success-700 underline hover:text-success-900"
           >
             Fechar
           </button>
@@ -744,23 +657,23 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
       {loadError !== null && (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
+          className="rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-2.5 text-sm font-medium text-danger-800"
         >
           {loadError}
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-[#C3E7EC] bg-white shadow-xs">
+      <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs">
         {isLoading && patients.length === 0 ? (
-          <div className="px-4 py-10 text-center text-sm text-slate-500">
+          <div className="px-4 py-10 text-center text-sm text-neutral-500">
             Carregando lista de pacientes...
           </div>
         ) : patients.length === 0 ? (
           <div className="px-4 py-10 text-center">
-            <p className="text-sm font-medium text-slate-700">
+            <p className="text-sm font-medium text-neutral-700">
               Nenhum paciente encontrado para o filtro informado.
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-neutral-500">
               Verifique CPF, CNS ou nome, ou clique em &ldquo;Novo Paciente&rdquo; para cadastrar.
             </p>
           </div>
@@ -771,7 +684,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
               <table className="w-full border-collapse text-left text-sm">
                 <caption className="sr-only">Lista de pacientes cadastrados</caption>
                 <thead>
-                  <tr className="border-b border-[#C3E7EC] bg-[#E6F6F8]/60 text-xs font-semibold uppercase tracking-wide text-[#263547]">
+                  <tr className="border-b border-neutral-200 bg-primary-50/60 text-xs font-semibold uppercase tracking-wide text-neutral-900">
                     <th scope="col" className="px-4 py-2.5">
                       Paciente / Idade
                     </th>
@@ -792,7 +705,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-neutral-100">
                   {patients.map((patient) => {
                     const displayName = getPatientDisplayName(patient);
                     const age = calculateAgeYears(patient.birthDate);
@@ -803,69 +716,71 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                     return (
                       <tr
                         key={patient.id}
-                        className="content-auto-row transition-colors hover:bg-[#E6F6F8]/35"
+                        className="content-auto-row transition-colors hover:bg-primary-50/35"
                       >
                         <td className="px-4 py-2.5 align-middle">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-[#263547]">{displayName}</span>
+                            <span className="font-semibold text-neutral-900">{displayName}</span>
                             {age >= 0 && (
-                              <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-700">
+                              <span className="inline-flex rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-neutral-700">
                                 {age} {age === 1 ? "ano" : "anos"}
                               </span>
                             )}
                             {age >= 80 && (
-                              <span className="inline-flex rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                              <span className="inline-flex rounded-full border border-warning-300 bg-warning-50 px-2 py-0.5 text-[11px] font-semibold text-warning-900">
                                 80+
                               </span>
                             )}
                             {age >= 60 && age < 80 && (
-                              <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                              <span className="inline-flex rounded-full border border-warning-200 bg-warning-50 px-2 py-0.5 text-[11px] font-semibold text-warning-800">
                                 60+
                               </span>
                             )}
                             {age >= 0 && age < 18 && (
-                              <span className="inline-flex rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800">
+                              <span className="inline-flex rounded-full border border-info-200 bg-info-50 px-2 py-0.5 text-[11px] font-semibold text-info-800">
                                 Menor
                               </span>
                             )}
                           </div>
                           {hasSocialName && (
-                            <p className="text-[11px] text-slate-500">Civil: {patient.fullName}</p>
+                            <p className="text-[11px] text-neutral-500">
+                              Civil: {patient.fullName}
+                            </p>
                           )}
                         </td>
 
-                        <td className="px-3 py-2.5 align-middle text-xs tabular-nums text-slate-700">
+                        <td className="px-3 py-2.5 align-middle text-xs tabular-nums text-neutral-700">
                           {patient.cpf !== null ? (
                             <div>{formatCpf(patient.cpf)}</div>
                           ) : (
-                            <div className="text-slate-500">—</div>
+                            <div className="text-neutral-500">—</div>
                           )}
                           {patient.cns !== null && (
-                            <div className="text-[11px] text-slate-500">
+                            <div className="text-[11px] text-neutral-500">
                               CNS {formatCns(patient.cns)}
                             </div>
                           )}
                         </td>
 
-                        <td className="px-3 py-2.5 align-middle text-xs text-slate-700">
+                        <td className="px-3 py-2.5 align-middle text-xs text-neutral-700">
                           <div className="tabular-nums">{formatIsoDateToBr(patient.birthDate)}</div>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="text-[11px] text-neutral-500">
                             {BIOLOGICAL_SEX_LABELS[patient.biologicalSex]}
                           </div>
                         </td>
 
-                        <td className="px-3 py-2.5 align-middle text-xs tabular-nums text-slate-800">
+                        <td className="px-3 py-2.5 align-middle text-xs tabular-nums text-neutral-800">
                           <div className="flex items-center gap-1.5">
                             <span className="font-medium">{formatPhoneBr(patient.phone)}</span>
                             {patient.phoneIsWhatsapp && (
-                              <span className="inline-flex rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                              <span className="inline-flex rounded-full bg-success-50 px-1.5 py-0.5 text-[10px] font-semibold text-success-700">
                                 WhatsApp
                               </span>
                             )}
                           </div>
                         </td>
 
-                        <td className="px-3 py-2.5 align-middle text-xs text-slate-600">
+                        <td className="px-3 py-2.5 align-middle text-xs text-neutral-600">
                           {patient.addressCity !== null
                             ? `${patient.addressCity}${patient.addressUf !== null ? `/${patient.addressUf}` : ""}`
                             : "—"}
@@ -879,7 +794,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                             onClick={() => {
                               void openEditPatientModal(patient.id);
                             }}
-                            className="inline-flex h-8 items-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-3 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#D5EFF3] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:opacity-60"
+                            className="inline-flex h-8 items-center rounded-lg border border-neutral-200 bg-primary-50 px-3 text-xs font-semibold text-neutral-900 transition-colors hover:bg-primary-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:opacity-60"
                           >
                             {isOpeningEdit ? "Abrindo..." : "Editar"}
                           </button>
@@ -892,7 +807,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
             </div>
 
             {/* Mobile Fallback */}
-            <div className="divide-y divide-slate-100 md:hidden">
+            <div className="divide-y divide-neutral-100 md:hidden">
               {patients.map((patient) => {
                 const displayName = getPatientDisplayName(patient);
                 const age = calculateAgeYears(patient.birthDate);
@@ -903,20 +818,20 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                 return (
                   <article
                     key={patient.id}
-                    className="content-auto-row space-y-2 px-4 py-3 transition-colors hover:bg-[#E6F6F8]/35"
+                    className="content-auto-row space-y-2 px-4 py-3 transition-colors hover:bg-primary-50/35"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <h3 className="text-sm font-semibold text-[#263547]">{displayName}</h3>
+                          <h3 className="text-sm font-semibold text-neutral-900">{displayName}</h3>
                           {age >= 0 && (
-                            <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-700">
+                            <span className="inline-flex rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-neutral-700">
                               {age} {age === 1 ? "ano" : "anos"}
                             </span>
                           )}
                         </div>
                         {hasSocialName && (
-                          <p className="text-[11px] text-slate-500">Civil: {patient.fullName}</p>
+                          <p className="text-[11px] text-neutral-500">Civil: {patient.fullName}</p>
                         )}
                       </div>
 
@@ -927,13 +842,13 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                         onClick={() => {
                           void openEditPatientModal(patient.id);
                         }}
-                        className="inline-flex h-8 shrink-0 items-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-2.5 text-xs font-semibold text-[#263547] hover:bg-[#D5EFF3] disabled:opacity-60"
+                        className="inline-flex h-8 shrink-0 items-center rounded-lg border border-neutral-200 bg-primary-50 px-2.5 text-xs font-semibold text-neutral-900 hover:bg-primary-100 disabled:opacity-60"
                       >
                         {isOpeningEdit ? "Abrindo..." : "Editar"}
                       </button>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-slate-600">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-neutral-600">
                       <span>{formatIsoDateToBr(patient.birthDate)}</span>
                       <span>{BIOLOGICAL_SEX_LABELS[patient.biologicalSex]}</span>
                       {patient.cpf !== null && <span>CPF {formatCpf(patient.cpf)}</span>}
@@ -959,14 +874,14 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
           labelledBy="patient-modal-title"
           onClose={closePatientModal}
           busy={isSubmitting}
-          className="max-w-2xl rounded-2xl border-[#C3E7EC]"
+          className="max-w-2xl rounded-2xl border-neutral-200"
         >
-          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-5 py-3.5">
+          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-neutral-200 bg-primary-50/60 px-5 py-3.5">
             <div>
-              <h2 id="patient-modal-title" className="text-base font-bold text-[#263547]">
+              <h2 id="patient-modal-title" className="text-base font-bold text-neutral-900">
                 {editingPatientId !== null ? "Editar Paciente" : "Novo Paciente"}
               </h2>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-neutral-600">
                 {editingPatientId !== null
                   ? "Atualize os dados de identificação, endereço e contato de emergência."
                   : "Preencha os dados essenciais de identificação do paciente."}
@@ -978,7 +893,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
               onClick={closePatientModal}
               disabled={isSubmitting}
               aria-label="Fechar formulário"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-[#E6F6F8] hover:text-[#263547]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-900/70 hover:bg-primary-50 hover:text-neutral-900"
             >
               <CloseIcon />
             </button>
@@ -996,8 +911,8 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                 role="alert"
                 className={`rounded-xl border px-3.5 py-2.5 text-sm ${
                   duplicateField !== null
-                    ? "border-amber-300 bg-amber-50 text-amber-950"
-                    : "border-red-200 bg-red-50 text-red-800"
+                    ? "border-warning-300 bg-warning-50 text-warning-950"
+                    : "border-danger-200 bg-danger-50 text-danger-800"
                 }`}
               >
                 <p className="font-semibold">
@@ -1018,7 +933,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
               <div className="sm:col-span-2">
                 <label
                   htmlFor="patient-full-name"
-                  className="mb-1 block text-xs font-semibold text-slate-800"
+                  className="mb-1 block text-xs font-semibold text-neutral-800"
                 >
                   Nome Completo *
                 </label>
@@ -1034,16 +949,16 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                     }))
                   }
                   placeholder="Ex.: Maria das Graças Oliveira"
-                  className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                  className="block h-10 w-full rounded-lg border border-neutral-300 px-3 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                 />
               </div>
 
               <div className="sm:col-span-2">
                 <label
                   htmlFor="patient-social-name"
-                  className="mb-1 block text-xs font-semibold text-slate-800"
+                  className="mb-1 block text-xs font-semibold text-neutral-800"
                 >
-                  Nome Social <span className="font-normal text-slate-500">(opcional)</span>
+                  Nome Social <span className="font-normal text-neutral-500">(opcional)</span>
                 </label>
                 <input
                   id="patient-social-name"
@@ -1056,14 +971,14 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                     }))
                   }
                   placeholder="Como o(a) paciente prefere ser chamado(a)"
-                  className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                  className="block h-10 w-full rounded-lg border border-neutral-300 px-3 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="patient-cpf"
-                  className="mb-1 block text-xs font-semibold text-slate-800"
+                  className="mb-1 block text-xs font-semibold text-neutral-800"
                 >
                   CPF
                 </label>
@@ -1076,10 +991,10 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                     setFormState((prev) => ({ ...prev, cpf: event.target.value }))
                   }
                   placeholder="000.000.000-00"
-                  className={`block h-10 w-full rounded-lg border px-3 text-sm tabular-nums text-slate-900 focus:outline-none focus:ring-2 ${
+                  className={`block h-10 w-full rounded-lg border px-3 text-sm tabular-nums text-neutral-900 focus:outline-none focus:ring-2 ${
                     duplicateField === "cpf"
-                      ? "border-amber-500 bg-amber-50/40 focus:border-amber-600 focus:ring-amber-500/20"
-                      : "border-slate-300 focus:border-[#1E7A84] focus:ring-[#1E7A84]/20"
+                      ? "border-warning-500 bg-warning-50/40 focus:border-warning-600 focus:ring-warning-500/20"
+                      : "border-neutral-300 focus:border-primary-600 focus:ring-primary-600/20"
                   }`}
                 />
               </div>
@@ -1087,7 +1002,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
               <div>
                 <label
                   htmlFor="patient-cns"
-                  className="mb-1 block text-xs font-semibold text-slate-800"
+                  className="mb-1 block text-xs font-semibold text-neutral-800"
                 >
                   CNS (Cartão Nacional de Saúde)
                 </label>
@@ -1100,10 +1015,10 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                     setFormState((prev) => ({ ...prev, cns: event.target.value }))
                   }
                   placeholder="15 dígitos"
-                  className={`block h-10 w-full rounded-lg border px-3 text-sm tabular-nums text-slate-900 focus:outline-none focus:ring-2 ${
+                  className={`block h-10 w-full rounded-lg border px-3 text-sm tabular-nums text-neutral-900 focus:outline-none focus:ring-2 ${
                     duplicateField === "cns"
-                      ? "border-amber-500 bg-amber-50/40 focus:border-amber-600 focus:ring-amber-500/20"
-                      : "border-slate-300 focus:border-[#1E7A84] focus:ring-[#1E7A84]/20"
+                      ? "border-warning-500 bg-warning-50/40 focus:border-warning-600 focus:ring-warning-500/20"
+                      : "border-neutral-300 focus:border-primary-600 focus:ring-primary-600/20"
                   }`}
                 />
               </div>
@@ -1111,7 +1026,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
               <div>
                 <label
                   htmlFor="patient-birth-date"
-                  className="mb-1 block text-xs font-semibold text-slate-800"
+                  className="mb-1 block text-xs font-semibold text-neutral-800"
                 >
                   Data de Nascimento *
                 </label>
@@ -1127,10 +1042,10 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                       birthDate: event.target.value,
                     }))
                   }
-                  className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                  className="block h-10 w-full rounded-lg border border-neutral-300 px-3 text-sm tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                 />
                 {calculatedAge >= 0 && (
-                  <p className="mt-1 text-[11px] text-slate-500">
+                  <p className="mt-1 text-[11px] text-neutral-500">
                     Idade: <strong className="tabular-nums">{calculatedAge} anos</strong>
                     {calculatedAge >= 80
                       ? " • Prioridade legal 80+"
@@ -1146,7 +1061,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
               <div>
                 <label
                   htmlFor="patient-phone"
-                  className="mb-1 block text-xs font-semibold text-slate-800"
+                  className="mb-1 block text-xs font-semibold text-neutral-800"
                 >
                   Telefone / WhatsApp *
                 </label>
@@ -1160,9 +1075,9 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                     setFormState((prev) => ({ ...prev, phone: event.target.value }))
                   }
                   placeholder="(71) 99999-0000"
-                  className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                  className="block h-10 w-full rounded-lg border border-neutral-300 px-3 text-sm tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                 />
-                <label className="mt-1.5 inline-flex items-center gap-2 text-xs text-slate-600">
+                <label className="mt-1.5 inline-flex items-center gap-2 text-xs text-neutral-600">
                   <input
                     type="checkbox"
                     checked={formState.phoneIsWhatsapp}
@@ -1172,7 +1087,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                         phoneIsWhatsapp: event.target.checked,
                       }))
                     }
-                    className="h-4 w-4 rounded border-slate-300 text-[#1E7A84] focus:ring-[#1E7A84]"
+                    className="h-4 w-4 rounded border-neutral-300 text-primary-700 focus:ring-primary-600"
                   />
                   Este número possui WhatsApp
                 </label>
@@ -1181,7 +1096,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
               <div>
                 <label
                   htmlFor="patient-biological-sex"
-                  className="mb-1 block text-xs font-semibold text-slate-800"
+                  className="mb-1 block text-xs font-semibold text-neutral-800"
                 >
                   Sexo Biológico *
                 </label>
@@ -1197,7 +1112,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                       }));
                     }
                   }}
-                  className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                  className="block h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                 >
                   {BIOLOGICAL_SEXES.map((sex) => (
                     <option key={sex} value={sex}>
@@ -1210,7 +1125,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
               <div>
                 <label
                   htmlFor="patient-race-color"
-                  className="mb-1 block text-xs font-semibold text-slate-800"
+                  className="mb-1 block text-xs font-semibold text-neutral-800"
                 >
                   Raça / Cor
                 </label>
@@ -1226,7 +1141,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                       }));
                     }
                   }}
-                  className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                  className="block h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                 >
                   {RACE_COLORS.map((race) => (
                     <option key={race} value={race}>
@@ -1240,11 +1155,11 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                 <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                   <label
                     htmlFor="patient-mother-name"
-                    className="text-xs font-semibold text-slate-800"
+                    className="text-xs font-semibold text-neutral-800"
                   >
                     Nome da Mãe {formState.motherNameUnknown ? "" : "*"}
                   </label>
-                  <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600">
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-600">
                     <input
                       type="checkbox"
                       checked={formState.motherNameUnknown}
@@ -1255,7 +1170,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                           motherName: event.target.checked ? "" : prev.motherName,
                         }))
                       }
-                      className="h-4 w-4 rounded border-slate-300 text-[#1E7A84] focus:ring-[#1E7A84]"
+                      className="h-4 w-4 rounded border-neutral-300 text-primary-700 focus:ring-primary-600"
                     />
                     Nome da mãe desconhecido
                   </label>
@@ -1277,18 +1192,18 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                       ? "Marcado como desconhecido"
                       : "Nome completo da mãe"
                   }
-                  className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20 disabled:bg-slate-100 disabled:text-slate-500"
+                  className="block h-10 w-full rounded-lg border border-neutral-300 px-3 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20 disabled:bg-neutral-100 disabled:text-neutral-500"
                 />
               </div>
             </div>
 
             {isMinor && (
-              <div className="space-y-3 rounded-xl border border-sky-200 bg-sky-50/70 p-3.5">
+              <div className="space-y-3 rounded-xl border border-info-200 bg-info-50/70 p-3.5">
                 <div>
-                  <h3 className="text-xs font-bold text-sky-950">
+                  <h3 className="text-xs font-bold text-info-950">
                     Responsável Legal (Obrigatório para menores de 18 anos)
                   </h3>
-                  <p className="text-[11px] text-sky-800">
+                  <p className="text-[11px] text-info-800">
                     Informe o nome e o vínculo do responsável legal do(a) paciente.
                   </p>
                 </div>
@@ -1296,7 +1211,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                   <div>
                     <label
                       htmlFor="patient-guardian-name"
-                      className="mb-1 block text-xs font-semibold text-slate-800"
+                      className="mb-1 block text-xs font-semibold text-neutral-800"
                     >
                       Nome do Responsável *
                     </label>
@@ -1312,13 +1227,13 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                         }))
                       }
                       placeholder="Nome completo do responsável"
-                      className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      className="block h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="patient-guardian-relationship"
-                      className="mb-1 block text-xs font-semibold text-slate-800"
+                      className="mb-1 block text-xs font-semibold text-neutral-800"
                     >
                       Vínculo *
                     </label>
@@ -1335,7 +1250,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                         }))
                       }
                       placeholder="Ex.: Mãe, Pai, Tutor legal"
-                      className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      className="block h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                     />
                     <datalist id="guardian-relationship-options">
                       {GUARDIAN_RELATIONSHIP_SUGGESTIONS.map((item) => (
@@ -1348,26 +1263,26 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
             )}
 
             {/* Collapsible Address, Email & Emergency Contact Section */}
-            <div className="overflow-hidden rounded-xl border border-[#C3E7EC] bg-slate-50/50">
+            <div className="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-50/50">
               <button
                 type="button"
                 aria-expanded={showExtendedFields}
                 onClick={() => setShowExtendedFields((prev) => !prev)}
-                className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-bold text-[#263547] transition-colors hover:bg-[#E6F6F8]/60"
+                className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-bold text-neutral-900 transition-colors hover:bg-primary-50/60"
               >
                 <span>Endereço, E-mail e Contato de Emergência (opcional)</span>
-                <span className="inline-flex items-center gap-1 font-semibold text-[#1E7A84]">
+                <span className="inline-flex items-center gap-1 font-semibold text-primary-700">
                   <span>{showExtendedFields ? "Ocultar" : "Expandir"}</span>
                   <ChevronIcon expanded={showExtendedFields} />
                 </span>
               </button>
 
               {showExtendedFields && (
-                <div className="grid gap-3 border-t border-[#C3E7EC]/80 bg-white p-3.5 sm:grid-cols-2">
+                <div className="grid gap-3 border-t border-neutral-200/80 bg-white p-3.5 sm:grid-cols-2">
                   <div className="sm:col-span-2">
                     <label
                       htmlFor="patient-email"
-                      className="mb-1 block text-xs font-semibold text-slate-800"
+                      className="mb-1 block text-xs font-semibold text-neutral-800"
                     >
                       E-mail
                     </label>
@@ -1385,7 +1300,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                         }))
                       }
                       placeholder="paciente@exemplo.com.br"
-                      className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      className="block h-10 w-full rounded-lg border border-neutral-300 px-3 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                     />
                   </div>
 
@@ -1393,12 +1308,12 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                     <div className="mb-1 flex items-center justify-between gap-2">
                       <label
                         htmlFor="patient-cep"
-                        className="block text-xs font-semibold text-slate-800"
+                        className="block text-xs font-semibold text-neutral-800"
                       >
                         CEP
                       </label>
                       {isLookingUpCep && (
-                        <span className="text-[11px] font-medium text-[#1E7A84]">
+                        <span className="text-[11px] font-medium text-primary-700">
                           Buscando CEP...
                         </span>
                       )}
@@ -1426,12 +1341,12 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                         void lookupCepAddress(formState.addressCep);
                       }}
                       placeholder="40000-000"
-                      className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      className="block h-10 w-full rounded-lg border border-neutral-300 px-3 text-sm tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                     />
                     {cepStatus !== null && (
                       <p
                         className={`mt-1 text-[11px] font-medium ${
-                          cepStatus.tone === "success" ? "text-[#1E7A84]" : "text-amber-800"
+                          cepStatus.tone === "success" ? "text-primary-700" : "text-warning-800"
                         }`}
                       >
                         {cepStatus.text}
@@ -1442,7 +1357,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                   <div>
                     <label
                       htmlFor="patient-street"
-                      className="mb-1 block text-xs font-semibold text-slate-800"
+                      className="mb-1 block text-xs font-semibold text-neutral-800"
                     >
                       Logradouro
                     </label>
@@ -1457,14 +1372,14 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                         }))
                       }
                       placeholder="Rua, Avenida..."
-                      className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      className="block h-10 w-full rounded-lg border border-neutral-300 px-3 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="patient-number"
-                      className="mb-1 block text-xs font-semibold text-slate-800"
+                      className="mb-1 block text-xs font-semibold text-neutral-800"
                     >
                       Número
                     </label>
@@ -1479,14 +1394,14 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                         }))
                       }
                       placeholder="Ex.: 120 ou S/N"
-                      className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      className="block h-10 w-full rounded-lg border border-neutral-300 px-3 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="patient-neighborhood"
-                      className="mb-1 block text-xs font-semibold text-slate-800"
+                      className="mb-1 block text-xs font-semibold text-neutral-800"
                     >
                       Bairro
                     </label>
@@ -1501,14 +1416,14 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                         }))
                       }
                       placeholder="Ex.: Itaigara"
-                      className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      className="block h-10 w-full rounded-lg border border-neutral-300 px-3 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="patient-city"
-                      className="mb-1 block text-xs font-semibold text-slate-800"
+                      className="mb-1 block text-xs font-semibold text-neutral-800"
                     >
                       Município
                     </label>
@@ -1523,14 +1438,14 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                         }))
                       }
                       placeholder="Ex.: Salvador"
-                      className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      className="block h-10 w-full rounded-lg border border-neutral-300 px-3 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="patient-uf"
-                      className="mb-1 block text-xs font-semibold text-slate-800"
+                      className="mb-1 block text-xs font-semibold text-neutral-800"
                     >
                       UF
                     </label>
@@ -1543,7 +1458,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                           addressUf: event.target.value,
                         }))
                       }
-                      className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      className="block h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                     >
                       <option value="">Não informado</option>
                       {BRAZILIAN_UFS.map((uf) => (
@@ -1557,7 +1472,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                   <div>
                     <label
                       htmlFor="patient-emergency-name"
-                      className="mb-1 block text-xs font-semibold text-slate-800"
+                      className="mb-1 block text-xs font-semibold text-neutral-800"
                     >
                       Contato de Emergência
                     </label>
@@ -1572,14 +1487,14 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                         }))
                       }
                       placeholder="Nome do familiar ou contato"
-                      className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      className="block h-10 w-full rounded-lg border border-neutral-300 px-3 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="patient-emergency-phone"
-                      className="mb-1 block text-xs font-semibold text-slate-800"
+                      className="mb-1 block text-xs font-semibold text-neutral-800"
                     >
                       Telefone de Emergência
                     </label>
@@ -1595,27 +1510,27 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                         }))
                       }
                       placeholder="(71) 99999-0000"
-                      className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      className="block h-10 w-full rounded-lg border border-neutral-300 px-3 text-sm tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                     />
                   </div>
                 </div>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#C3E7EC] pt-4">
+            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-neutral-200 pt-4">
               <button
                 data-dialog-dismiss
                 type="button"
                 onClick={closePatientModal}
                 disabled={isSubmitting}
-                className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-4 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
+                className="inline-flex h-9 items-center rounded-lg border border-neutral-200 bg-white px-4 text-sm font-semibold text-neutral-900 hover:bg-primary-50"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="inline-flex h-9 items-center rounded-lg bg-[#263547] px-4 text-sm font-semibold text-white shadow-xs hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex h-9 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white shadow-xs hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSubmitting
                   ? "Salvando..."
@@ -1633,14 +1548,14 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
           labelledBy="onboarding-link-modal-title"
           onClose={closeLinkModal}
           busy={isGeneratingLink}
-          className="max-w-md rounded-2xl border-[#C3E7EC]"
+          className="max-w-md rounded-2xl border-neutral-200"
         >
-          <div className="flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-5 py-3.5">
+          <div className="flex items-center justify-between border-b border-neutral-200 bg-primary-50/60 px-5 py-3.5">
             <div>
-              <h2 id="onboarding-link-modal-title" className="text-base font-bold text-[#263547]">
+              <h2 id="onboarding-link-modal-title" className="text-base font-bold text-neutral-900">
                 Link de Pré-Cadastro
               </h2>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-neutral-600">
                 Link de uso único (válido por 24h) para o paciente preencher os próprios dados.
               </p>
             </div>
@@ -1650,7 +1565,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
               onClick={closeLinkModal}
               disabled={isGeneratingLink}
               aria-label="Fechar modal de pré-cadastro"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-[#E6F6F8] hover:text-[#263547]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-900/70 hover:bg-primary-50 hover:text-neutral-900"
             >
               <CloseIcon />
             </button>
@@ -1667,7 +1582,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
               {linkError !== null && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
+                  className="rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-2.5 text-sm font-medium text-danger-800"
                 >
                   {linkError}
                 </div>
@@ -1676,9 +1591,9 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
               <div>
                 <label
                   htmlFor="onboarding-expected-name"
-                  className="mb-1 block text-xs font-semibold text-slate-800"
+                  className="mb-1 block text-xs font-semibold text-neutral-800"
                 >
-                  Nome do paciente <span className="font-normal text-slate-500">(opcional)</span>
+                  Nome do paciente <span className="font-normal text-neutral-500">(opcional)</span>
                 </label>
                 <input
                   id="onboarding-expected-name"
@@ -1686,16 +1601,16 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                   value={linkExpectedName}
                   onChange={(event) => setLinkExpectedName(event.target.value)}
                   placeholder="Ex.: Ana Paula Souza"
-                  className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                  className="block h-10 w-full rounded-lg border border-neutral-300 px-3 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="onboarding-expected-phone"
-                  className="mb-1 block text-xs font-semibold text-slate-800"
+                  className="mb-1 block text-xs font-semibold text-neutral-800"
                 >
-                  WhatsApp <span className="font-normal text-slate-500">(opcional)</span>
+                  WhatsApp <span className="font-normal text-neutral-500">(opcional)</span>
                 </label>
                 <input
                   id="onboarding-expected-phone"
@@ -1704,24 +1619,24 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                   value={linkExpectedPhone}
                   onChange={(event) => setLinkExpectedPhone(event.target.value)}
                   placeholder="(71) 99999-0000"
-                  className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                  className="block h-10 w-full rounded-lg border border-neutral-300 px-3 text-sm tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-[#C3E7EC] pt-3.5">
+              <div className="flex items-center justify-end gap-2 border-t border-neutral-200 pt-3.5">
                 <button
                   data-dialog-dismiss
                   type="button"
                   onClick={closeLinkModal}
                   disabled={isGeneratingLink}
-                  className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
+                  className="inline-flex h-9 items-center rounded-lg border border-neutral-200 bg-white px-3.5 text-sm font-semibold text-neutral-900 hover:bg-primary-50"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isGeneratingLink}
-                  className="inline-flex h-9 items-center rounded-lg bg-[#263547] px-4 text-sm font-semibold text-white shadow-xs hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:opacity-60"
+                  className="inline-flex h-9 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white shadow-xs hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:opacity-60"
                 >
                   {isGeneratingLink ? "Gerando..." : "Gerar Link"}
                 </button>
@@ -1732,20 +1647,20 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
               {linkError !== null && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-900"
+                  className="rounded-xl border border-warning-200 bg-warning-50 px-3.5 py-2 text-xs font-medium text-warning-900"
                 >
                   {linkError}
                 </div>
               )}
 
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs font-medium text-emerald-900">
+              <div className="rounded-xl border border-success-200 bg-success-50/70 px-3.5 py-2.5 text-xs font-medium text-success-900">
                 Link gerado com sucesso! Envie ao paciente para agilizar o atendimento.
               </div>
 
               <div>
                 <label
                   htmlFor="generated-onboarding-url"
-                  className="mb-1 block text-xs font-semibold text-slate-800"
+                  className="mb-1 block text-xs font-semibold text-neutral-800"
                 >
                   Link de uso único
                 </label>
@@ -1755,7 +1670,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                   readOnly
                   value={getGeneratedOnboardingUrl()}
                   onFocus={(event) => event.currentTarget.select()}
-                  className="block h-10 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 font-mono text-xs text-slate-800 focus:border-[#1E7A84] focus:outline-none"
+                  className="block h-10 w-full rounded-lg border border-neutral-300 bg-neutral-50 px-3 font-mono text-xs text-neutral-800 focus:border-primary-600 focus:outline-none"
                 />
               </div>
 
@@ -1765,7 +1680,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                   onClick={() => {
                     void handleCopyOnboardingLink();
                   }}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-3 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#D5EFF3] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-neutral-200 bg-primary-50 px-3 text-xs font-semibold text-neutral-900 transition-colors hover:bg-primary-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
                 >
                   <CopyIcon />
                   <span>{linkCopied ? "Link Copiado!" : "Copiar Link"}</span>
@@ -1775,14 +1690,14 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                   href={getOnboardingWhatsAppHref()}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-600 px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-success-200 bg-success-600 px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-success-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-success-600"
                 >
                   <WhatsAppIcon />
                   <span>Enviar por WhatsApp</span>
                 </a>
               </div>
 
-              <div className="flex items-center justify-between border-t border-[#C3E7EC] pt-3">
+              <div className="flex items-center justify-between border-t border-neutral-200 pt-3">
                 <button
                   type="button"
                   onClick={() => {
@@ -1790,14 +1705,14 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                     setLinkCopied(false);
                     setLinkError(null);
                   }}
-                  className="text-xs font-semibold text-[#1E7A84] hover:text-[#263547]"
+                  className="text-xs font-semibold text-primary-700 hover:text-neutral-900"
                 >
                   Gerar outro link
                 </button>
                 <button
                   type="button"
                   onClick={closeLinkModal}
-                  className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
+                  className="inline-flex h-9 items-center rounded-lg border border-neutral-200 bg-white px-3.5 text-sm font-semibold text-neutral-900 hover:bg-primary-50"
                 >
                   Concluir
                 </button>

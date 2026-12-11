@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { InboxCountBadge } from "@/components/atendimento/home/inbox-count-badge";
-import { ClinicaChangLogo } from "@/components/brand/clinica-chang-logo";
+import { CuraDeskLogo, CuraDeskMark } from "@/components/brand/curadesk-logo";
 import { DEFAULT_IDLE_TIMEOUT_MS, InactivityLock } from "@/components/layout/inactivity-lock";
 import { TvPairingModal } from "@/components/layout/tv-pairing-modal";
 import { MfaSettingsDialog } from "@/components/auth/mfa-settings-dialog";
@@ -38,10 +38,10 @@ const ROLE_LABELS_PT_BR: Readonly<Record<Role, string>> = {
 };
 
 const ROLE_BADGE_CLASSES: Readonly<Record<Role, string>> = {
-  SECRETARY: "bg-[#E6F6F8] text-[#1E7A84] border-[#C3E7EC]",
-  DOCTOR: "bg-sky-50 text-[#263547] border-sky-200",
-  PSYCHOLOGIST: "bg-indigo-50 text-indigo-800 border-indigo-200",
-  ADMIN: "bg-amber-50 text-amber-800 border-amber-200",
+  SECRETARY: "bg-primary-50 text-primary-700 border-neutral-200",
+  DOCTOR: "bg-info-50 text-neutral-900 border-info-200",
+  PSYCHOLOGIST: "bg-accent-50 text-accent-800 border-accent-200",
+  ADMIN: "bg-warning-50 text-warning-800 border-warning-200",
 };
 
 function resolveActorIdentifier(actor: AuthActor): string | null {
@@ -108,37 +108,36 @@ export function AppShell({ actor, clinic, activePath, children }: AppShellProps)
   }
 
   const navLinkClass = (isActive: boolean): string =>
-    `inline-flex min-h-9 items-center rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 ${
+    `inline-flex min-h-9 items-center rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1 ${
       isActive
-        ? "bg-[#263547] text-white shadow-xs"
-        : "text-[#263547]/80 hover:bg-[#E6F6F8] hover:text-[#263547]"
+        ? "bg-primary-50 text-primary-800"
+        : "text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950"
     }`;
 
   return (
     <ActiveClinicProvider displayName={clinic.displayName}>
-      <div className="min-h-screen bg-[var(--surface-page)] text-[var(--brand-navy)]">
+      <div className="min-h-screen bg-neutral-50 text-neutral-900">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-[#263547] focus:px-3.5 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary-600 focus:px-3.5 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-accent"
         >
           Pular para o conteúdo principal
         </a>
-        <header className="sticky top-0 z-30 border-b border-[var(--brand-aqua-border)] bg-white/95 shadow-[0_1px_2px_rgba(38,53,71,0.04)] backdrop-blur-xs">
-          <div
-            aria-hidden="true"
-            className="h-1 w-full bg-gradient-to-r from-[#9ED8DF] via-[#BBE5EA] to-[#9ED8DF]"
-          />
+        <header className="sticky top-0 z-30 border-b border-neutral-200 bg-white/95 shadow-[0_1px_2px_rgba(20,26,24,0.04)] backdrop-blur-xs">
           <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
             <div className="flex flex-wrap items-center gap-5">
               <Link
                 href={canAccessRecepcao ? "/recepcao" : "/atendimento"}
-                className="inline-flex items-center rounded-lg py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2"
+                className="inline-flex items-center rounded-lg py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2"
               >
-                {/* The clinic's name is shown next to the mark, in the badge. */}
-                <ClinicaChangLogo variant="mark" aquaAccent name={clinic.displayName} />
+                {/* The platform brand; the active clinic is context, in the badge beside it. */}
+                <CuraDeskMark className="h-8 w-8 sm:hidden" />
+                <CuraDeskLogo className="hidden h-7 w-auto sm:block" />
               </Link>
 
-              <ActiveClinicBadge clinic={clinic} />
+              <div className="border-l border-neutral-200 pl-4">
+                <ActiveClinicBadge clinic={clinic} />
+              </div>
 
               <nav aria-label="Principal" className="flex flex-wrap items-center gap-1">
                 {canAccessRecepcao && (
@@ -163,7 +162,7 @@ export function AppShell({ actor, clinic, activePath, children }: AppShellProps)
                         setIsTvModalOpen(true);
                       }}
                       title="Vincular e gerenciar TVs do Painel da Sala de Espera"
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-[#E6F6F8]/60 px-2.5 py-1.5 text-xs font-semibold text-[#1E7A84] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:border-neutral-300 hover:bg-neutral-100 hover:text-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1"
                     >
                       <svg
                         aria-hidden="true"
@@ -210,11 +209,11 @@ export function AppShell({ actor, clinic, activePath, children }: AppShellProps)
             <div className="flex flex-wrap items-center gap-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 {actorIdentifier !== null ? (
-                  <span className="text-sm font-semibold tabular-nums text-[#263547]">
+                  <span className="text-sm font-semibold tabular-nums text-neutral-900">
                     {actorIdentifier}
                   </span>
                 ) : actor.roles.length === 0 ? (
-                  <span className="text-sm font-semibold text-[#263547]">Equipe Clínica</span>
+                  <span className="text-sm font-semibold text-neutral-900">Equipe Clínica</span>
                 ) : null}
                 {actor.roles.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -235,7 +234,7 @@ export function AppShell({ actor, clinic, activePath, children }: AppShellProps)
                 onClick={() => {
                   setIsPasswordDialogOpen(true);
                 }}
-                className="inline-flex min-h-9 items-center rounded-lg border border-[var(--brand-aqua-border)] bg-white px-3 py-1.5 text-sm font-semibold text-[#263547] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
+                className="inline-flex min-h-9 items-center rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-sm font-semibold text-neutral-900 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1"
               >
                 Alterar senha
               </button>
@@ -245,7 +244,7 @@ export function AppShell({ actor, clinic, activePath, children }: AppShellProps)
                 onClick={() => {
                   setIsMfaDialogOpen(true);
                 }}
-                className="inline-flex min-h-9 items-center rounded-lg border border-[var(--brand-aqua-border)] bg-white px-3 py-1.5 text-sm font-semibold text-[#263547] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
+                className="inline-flex min-h-9 items-center rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-sm font-semibold text-neutral-900 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1"
               >
                 Verificação em duas etapas
               </button>
@@ -257,7 +256,7 @@ export function AppShell({ actor, clinic, activePath, children }: AppShellProps)
                 }}
                 title="Bloquear tela"
                 aria-label="Bloquear tela"
-                className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-[var(--brand-aqua-border)] bg-white px-2.5 py-1.5 text-[#263547]/80 transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
+                className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-neutral-900/80 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1"
               >
                 <svg
                   aria-hidden="true"
@@ -280,7 +279,7 @@ export function AppShell({ actor, clinic, activePath, children }: AppShellProps)
                   void handleLogout();
                 }}
                 disabled={isLoggingOut}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--brand-aqua-border)] bg-white px-3 py-1.5 text-sm font-semibold text-[#263547] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-sm font-semibold text-neutral-900 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <svg
                   aria-hidden="true"

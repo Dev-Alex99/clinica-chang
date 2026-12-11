@@ -70,14 +70,14 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
   return (
     <section className="p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-bold text-[#263547]">Consultas Anteriores</h3>
+        <h3 className="text-sm font-bold text-neutral-900">Consultas Anteriores</h3>
         <div className="flex items-center gap-1.5">
           <a
             href={`/api/v1/patients/${patientId}/export`}
             target="_blank"
             rel="noopener noreferrer"
             title="Baixar cópia integral do prontuário médico em PDF (LGPD Art. 18)"
-            className="inline-flex items-center gap-1 rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
+            className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-50 hover:text-neutral-900"
           >
             <svg
               className="h-3.5 w-3.5 shrink-0"
@@ -95,7 +95,7 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
             onClick={() => {
               void loadHistory();
             }}
-            className="rounded-lg border border-[#C3E7EC] bg-[#F4FAFB] px-2.5 py-1 text-[11px] font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8]"
+            className="rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[11px] font-semibold text-neutral-900 transition-colors hover:bg-primary-50"
           >
             Atualizar
           </button>
@@ -105,18 +105,18 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
       {errorMessage !== null && (
         <div
           role="alert"
-          className="mb-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
+          className="mb-3 rounded-lg border border-danger-300 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-800"
         >
           {errorMessage}
         </div>
       )}
 
       {isLoading ? (
-        <p className="py-4 text-center text-xs text-[#263547]/80">
+        <p className="py-4 text-center text-xs text-neutral-900/80">
           Carregando histórico clínico...
         </p>
       ) : records.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[#C3E7EC] bg-[#F4FAFB] p-5 text-center text-xs text-[#263547]/70">
+        <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 p-5 text-center text-xs text-neutral-900/70">
           Nenhum prontuário médico anterior registrado para este paciente.
         </div>
       ) : (
@@ -133,7 +133,7 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
               <article
                 key={record.id}
                 className={`overflow-hidden rounded-xl border transition-colors ${
-                  isCurrent ? "border-[#1E7A84] bg-[#E6F6F8]/35" : "border-[#C3E7EC] bg-white"
+                  isCurrent ? "border-primary-600 bg-primary-50/35" : "border-neutral-200 bg-white"
                 }`}
               >
                 <button
@@ -142,51 +142,53 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
                   onClick={() => {
                     toggleRecord(record.id);
                   }}
-                  className="flex w-full items-start justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-[#E6F6F8]/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1E7A84]"
+                  className="flex w-full items-start justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-primary-50/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs font-bold tabular-nums text-[#263547]">
+                      <span className="text-xs font-bold tabular-nums text-neutral-900">
                         {formatDateTimeBahia(record.signedAt ?? record.createdAt)}
                       </span>
                       <span
                         className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
                           record.status === "SIGNED"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-amber-100 text-amber-800"
+                            ? "bg-success-100 text-success-800"
+                            : "bg-warning-100 text-warning-800"
                         }`}
                       >
                         {record.status === "SIGNED" ? "Assinado" : "Rascunho"}
                       </span>
                       {isCurrent && (
-                        <span className="rounded-full bg-[#263547] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                        <span className="rounded-full bg-primary-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                           Atual
                         </span>
                       )}
                     </div>
 
-                    <p className="truncate text-xs text-[#263547]/80">
-                      <span className="font-semibold text-[#1E7A84]">{record.specialtyNamePt}</span>{" "}
+                    <p className="truncate text-xs text-neutral-900/80">
+                      <span className="font-semibold text-primary-700">
+                        {record.specialtyNamePt}
+                      </span>{" "}
                       • {record.professional.fullName}
                     </p>
 
                     {(cidCodes.length > 0 || record.addendums.length > 0) && (
                       <div className="flex flex-wrap items-center gap-1 pt-0.5">
                         {record.primaryCid10Code !== null && (
-                          <span className="rounded bg-[#263547] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
+                          <span className="rounded bg-primary-600 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
                             {record.primaryCid10Code}
                           </span>
                         )}
                         {record.secondaryCid10Codes.map((code) => (
                           <span
                             key={code}
-                            className="rounded border border-[#9ED8DF] bg-[#E6F6F8] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#263547]"
+                            className="rounded border border-primary-300 bg-primary-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-neutral-900"
                           >
                             {code}
                           </span>
                         ))}
                         {record.addendums.length > 0 && (
-                          <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                          <span className="rounded border border-warning-200 bg-warning-50 px-1.5 py-0.5 text-[10px] font-semibold text-warning-800">
                             +{record.addendums.length}{" "}
                             {record.addendums.length === 1 ? "adendo" : "adendos"}
                           </span>
@@ -196,7 +198,7 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
                   </div>
 
                   <svg
-                    className={`mt-0.5 h-4 w-4 shrink-0 text-slate-500 transition-transform ${
+                    className={`mt-0.5 h-4 w-4 shrink-0 text-neutral-500 transition-transform ${
                       isExpanded ? "rotate-180" : ""
                     }`}
                     viewBox="0 0 20 20"
@@ -212,8 +214,8 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
                 </button>
 
                 {isExpanded && (
-                  <div className="space-y-2 border-t border-[#E6F6F8] bg-[#FAFDFE] px-3 py-2.5 text-xs text-[#263547]">
-                    <p className="text-[11px] text-slate-500">
+                  <div className="space-y-2 border-t border-neutral-100 bg-neutral-50 px-3 py-2.5 text-xs text-neutral-900">
+                    <p className="text-[11px] text-neutral-500">
                       {record.professional.fullName} ({record.professional.councilType}{" "}
                       {record.professional.councilNumber}/{record.professional.councilUf})
                     </p>
@@ -223,7 +225,7 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
                         {record.ciap2Codes.map((code) => (
                           <span
                             key={code}
-                            className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700"
+                            className="rounded border border-neutral-200 bg-neutral-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-neutral-700"
                           >
                             CIAP-2: {code}
                           </span>
@@ -233,32 +235,32 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
 
                     <div className="space-y-1.5">
                       {record.subjective !== null && (
-                        <div className="rounded-lg border border-[#E6F6F8] bg-white p-2">
-                          <p className="text-[11px] font-bold text-[#1E7A84]">S — Subjetivo</p>
+                        <div className="rounded-lg border border-neutral-100 bg-white p-2">
+                          <p className="text-[11px] font-bold text-primary-700">S — Subjetivo</p>
                           <p className="mt-0.5 whitespace-pre-wrap leading-relaxed">
                             {record.subjective}
                           </p>
                         </div>
                       )}
                       {record.objective !== null && (
-                        <div className="rounded-lg border border-[#E6F6F8] bg-white p-2">
-                          <p className="text-[11px] font-bold text-[#1E7A84]">O — Objetivo</p>
+                        <div className="rounded-lg border border-neutral-100 bg-white p-2">
+                          <p className="text-[11px] font-bold text-primary-700">O — Objetivo</p>
                           <p className="mt-0.5 whitespace-pre-wrap leading-relaxed">
                             {record.objective}
                           </p>
                         </div>
                       )}
                       {record.assessment !== null && (
-                        <div className="rounded-lg border border-[#E6F6F8] bg-white p-2">
-                          <p className="text-[11px] font-bold text-[#1E7A84]">A — Avaliação</p>
+                        <div className="rounded-lg border border-neutral-100 bg-white p-2">
+                          <p className="text-[11px] font-bold text-primary-700">A — Avaliação</p>
                           <p className="mt-0.5 whitespace-pre-wrap leading-relaxed">
                             {record.assessment}
                           </p>
                         </div>
                       )}
                       {record.plan !== null && (
-                        <div className="rounded-lg border border-[#E6F6F8] bg-white p-2">
-                          <p className="text-[11px] font-bold text-[#1E7A84]">P — Plano</p>
+                        <div className="rounded-lg border border-neutral-100 bg-white p-2">
+                          <p className="text-[11px] font-bold text-primary-700">P — Plano</p>
                           <p className="mt-0.5 whitespace-pre-wrap leading-relaxed">
                             {record.plan}
                           </p>
@@ -268,33 +270,35 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
                         record.objective === null &&
                         record.assessment === null &&
                         record.plan === null && (
-                          <p className="italic text-slate-500">
+                          <p className="italic text-neutral-500">
                             Sem anotações SOAP registradas nesta evolução.
                           </p>
                         )}
                     </div>
 
                     {record.addendums.length > 0 && (
-                      <div className="border-t border-[#E6F6F8] pt-2">
-                        <p className="mb-1.5 text-[11px] font-bold text-amber-900">
+                      <div className="border-t border-neutral-100 pt-2">
+                        <p className="mb-1.5 text-[11px] font-bold text-warning-900">
                           Adendos ({record.addendums.length})
                         </p>
                         <ul className="space-y-1.5">
                           {record.addendums.map((addendum) => (
                             <li
                               key={addendum.id}
-                              className="rounded-lg border border-amber-200 bg-amber-50/70 p-2 text-[11px]"
+                              className="rounded-lg border border-warning-200 bg-warning-50/70 p-2 text-[11px]"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-1">
-                                <span className="font-bold text-amber-950">{addendum.reason}</span>
-                                <span className="tabular-nums text-amber-900/75">
+                                <span className="font-bold text-warning-950">
+                                  {addendum.reason}
+                                </span>
+                                <span className="tabular-nums text-warning-900/75">
                                   {formatDateTimeBahia(addendum.createdAt)}
                                 </span>
                               </div>
-                              <p className="mt-1 whitespace-pre-wrap text-[#263547]">
+                              <p className="mt-1 whitespace-pre-wrap text-neutral-900">
                                 {addendum.content}
                               </p>
-                              <p className="mt-1 text-[10px] text-amber-900/75">
+                              <p className="mt-1 text-[10px] text-warning-900/75">
                                 {addendum.author.fullName} ({addendum.author.councilType}{" "}
                                 {addendum.author.councilNumber}/{addendum.author.councilUf})
                               </p>

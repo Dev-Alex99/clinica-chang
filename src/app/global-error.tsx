@@ -16,7 +16,7 @@ export default function GlobalError({ reset }: GlobalErrorProps) {
         <button
           type="button"
           onClick={reset}
-          className="min-h-10 rounded-lg bg-[#263547] px-4 py-2 text-sm font-semibold text-white"
+          className="min-h-10 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white"
         >
           Tentar novamente
         </button>

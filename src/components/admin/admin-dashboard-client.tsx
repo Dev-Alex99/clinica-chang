@@ -24,8 +24,13 @@ import {
 import type { SpecialtyDto } from "./specialty-dto";
 import { SpecialtyEditForm } from "./specialty-edit-form";
 import { formatSpecialtyForm, SpecialtyFormFields } from "./specialty-form-fields";
+import {
+  formatDateTimeBahia,
+  getTodayBahiaDateString,
+  formatDateBahiaLabel,
+  formatMinutesMetric,
+} from "./admin-format";
 
-const BAHIA_TIMEZONE = "America/Bahia";
 const AUDIT_PAGE_SIZE = 25;
 
 const roomDtoSchema = z.object({
@@ -184,13 +189,13 @@ const USER_ROLE_PILL_LABELS: Readonly<Record<UserRole, string>> = {
 function getUserRolePillClasses(role: UserRole): string {
   switch (role) {
     case "ADMIN":
-      return "bg-[#263547] text-white";
+      return "bg-primary-600 text-white";
     case "DOCTOR":
-      return "bg-sky-50 text-[#263547] ring-1 ring-sky-200";
+      return "bg-info-50 text-neutral-900 ring-1 ring-info-200";
     case "PSYCHOLOGIST":
-      return "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200";
+      return "bg-accent-50 text-accent-800 ring-1 ring-accent-200";
     case "SECRETARY":
-      return "bg-[#E6F6F8] text-[#1E7A84] ring-1 ring-[#C3E7EC]";
+      return "bg-primary-50 text-primary-700 ring-1 ring-neutral-200";
   }
 }
 
@@ -218,57 +223,12 @@ const ROLE_LABELS: Readonly<Record<string, string>> = {
   PSYCHOLOGIST: "Psicólogo(a)",
 };
 
-function formatDateTimeBahia(isoString: string): string {
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return "—";
-  }
-  return new Intl.DateTimeFormat("pt-BR", {
-    timeZone: BAHIA_TIMEZONE,
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).format(date);
-}
-
-function getTodayBahiaDateString(): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: BAHIA_TIMEZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-
-  const year = parts.find((part) => part.type === "year")?.value ?? "2026";
-  const month = parts.find((part) => part.type === "month")?.value ?? "01";
-  const day = parts.find((part) => part.type === "day")?.value ?? "01";
-  return `${year}-${month}-${day}`;
-}
-
-function formatDateBahiaLabel(dateStr: string): string {
-  const parts = dateStr.split("-");
-  if (parts.length !== 3) {
-    return dateStr;
-  }
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
-}
-
-function formatMinutesMetric(minutes: number | null): string {
-  if (minutes === null) {
-    return "—";
-  }
-  return `${minutes} min`;
-}
-
 const ACTION_BADGE_CLASSES: Record<AuditActionTone, string> = {
-  danger: "bg-rose-50 text-rose-800 ring-1 ring-rose-200",
-  success: "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200",
-  psychology: "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200",
-  change: "bg-amber-50 text-amber-800 ring-1 ring-amber-200",
-  neutral: "bg-[#E6F6F8] text-[#1E7A84] ring-1 ring-[#C3E7EC]",
+  danger: "bg-danger-50 text-danger-800 ring-1 ring-danger-200",
+  success: "bg-success-50 text-success-800 ring-1 ring-success-200",
+  psychology: "bg-accent-50 text-accent-800 ring-1 ring-accent-200",
+  change: "bg-warning-50 text-warning-800 ring-1 ring-warning-200",
+  neutral: "bg-primary-50 text-primary-700 ring-1 ring-neutral-200",
 };
 
 function getActionBadgeClasses(action: string): string {
@@ -1439,12 +1399,12 @@ export function AdminDashboardClient() {
   return (
     <div className="space-y-4">
       {/* Compact Top Bar */}
-      <section className="overflow-hidden rounded-2xl border border-[var(--brand-aqua-border)] bg-white shadow-xs">
-        <div className="h-1 w-full bg-[#263547]" />
+      <section className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-xs">
+        <div className="h-1 w-full bg-primary-600" />
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-lg font-bold tracking-tight text-[#263547]">Administração</h1>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C3E7EC] bg-[#E6F6F8] px-2.5 py-0.5 text-xs font-semibold text-[#1E7A84]">
+            <h1 className="text-lg font-bold tracking-tight text-neutral-900">Administração</h1>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-700">
               <svg
                 aria-hidden="true"
                 className="h-3.5 w-3.5 shrink-0"
@@ -1463,7 +1423,7 @@ export function AdminDashboardClient() {
 
           <div className="flex flex-wrap items-center gap-3">
             {counts !== undefined && (
-              <span className="text-xs font-medium tabular-nums text-slate-600">
+              <span className="text-xs font-medium tabular-nums text-neutral-600">
                 Referência Bahia: {formatDateBahiaLabel(counts.dateBahia)}
               </span>
             )}
@@ -1476,7 +1436,7 @@ export function AdminDashboardClient() {
                 void loadUsers();
                 void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
               }}
-              className="inline-flex min-h-8 items-center rounded-lg border border-[var(--brand-aqua-border)] bg-white px-3 py-1 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8]"
+              className="inline-flex min-h-8 items-center rounded-lg border border-neutral-200 bg-white px-3 py-1 text-xs font-semibold text-neutral-900 transition-colors hover:bg-primary-50"
             >
               Atualizar
             </button>
@@ -1487,7 +1447,7 @@ export function AdminDashboardClient() {
       {overviewError !== null && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-900"
+          className="rounded-xl border border-danger-200 bg-danger-50 px-4 py-2.5 text-xs text-danger-900"
         >
           {overviewError}
         </div>
@@ -1496,30 +1456,30 @@ export function AdminDashboardClient() {
       {/* Compact KPI Strip */}
       <section aria-label="Indicadores operacionais de hoje">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--brand-aqua-border)] bg-white px-4 py-3 shadow-xs">
-            <span className="text-xs font-semibold text-slate-600">Agendamentos hoje</span>
-            <span className="text-2xl font-bold tabular-nums text-[#263547]">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-3 shadow-xs">
+            <span className="text-xs font-semibold text-neutral-600">Agendamentos hoje</span>
+            <span className="text-2xl font-bold tabular-nums text-neutral-900">
               {isLoadingOverview ? "—" : (counts?.totalAppointments ?? 0)}
             </span>
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white px-4 py-3 shadow-xs">
-            <span className="text-xs font-semibold text-amber-800">Aguardando</span>
-            <span className="text-2xl font-bold tabular-nums text-amber-800">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-warning-200 bg-white px-4 py-3 shadow-xs">
+            <span className="text-xs font-semibold text-warning-800">Aguardando</span>
+            <span className="text-2xl font-bold tabular-nums text-warning-800">
               {isLoadingOverview ? "—" : (counts?.waiting ?? 0)}
             </span>
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#9ED8DF] bg-[#E6F6F8]/60 px-4 py-3 shadow-xs">
-            <span className="text-xs font-semibold text-[#1E7A84]">Em Atendimento</span>
-            <span className="text-2xl font-bold tabular-nums text-[#1E7A84]">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-primary-300 bg-primary-50/60 px-4 py-3 shadow-xs">
+            <span className="text-xs font-semibold text-primary-700">Em Atendimento</span>
+            <span className="text-2xl font-bold tabular-nums text-primary-700">
               {isLoadingOverview ? "—" : (counts?.inProgress ?? 0)}
             </span>
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-3 shadow-xs">
-            <span className="text-xs font-semibold text-emerald-800">Finalizados</span>
-            <span className="text-2xl font-bold tabular-nums text-emerald-800">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-success-200 bg-white px-4 py-3 shadow-xs">
+            <span className="text-xs font-semibold text-success-800">Finalizados</span>
+            <span className="text-2xl font-bold tabular-nums text-success-800">
               {isLoadingOverview ? "—" : (counts?.finished ?? 0)}
             </span>
           </div>
@@ -1527,11 +1487,11 @@ export function AdminDashboardClient() {
       </section>
 
       {/* Resumo Operacional do Dia */}
-      <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 pb-3">
+      <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-neutral-100 pb-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-bold text-[#263547]">Resumo Operacional do Dia</h2>
-            <span className="rounded-full bg-[#E6F6F8] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#1E7A84]">
+            <h2 className="text-sm font-bold text-neutral-900">Resumo Operacional do Dia</h2>
+            <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary-700">
               {formatDateBahiaLabel(dailyReport?.dateBahia ?? reportDate)}
             </span>
           </div>
@@ -1549,12 +1509,12 @@ export function AdminDashboardClient() {
                 const nextDate = event.target.value;
                 setReportDate(nextDate.length > 0 ? nextDate : getTodayBahiaDateString());
               }}
-              className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+              className="h-8 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
             />
             <a
               href={`/api/v1/admin/reports/daily?date=${encodeURIComponent(reportDate)}&format=csv`}
               download={`resumo-${reportDate}.csv`}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#1E7A84] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#176169] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF] focus-visible:ring-offset-1"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1"
             >
               <svg
                 aria-hidden="true"
@@ -1578,17 +1538,17 @@ export function AdminDashboardClient() {
         {dailyReportError !== null && (
           <div
             role="alert"
-            className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+            className="mt-3 rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-900"
           >
             {dailyReportError}
           </div>
         )}
 
         <div className="mt-3 overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+          <table className="min-w-full divide-y divide-neutral-200 text-left text-xs">
             <caption className="sr-only">Resumo operacional do dia por profissional</caption>
             <thead>
-              <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <tr className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
                 <th className="py-2 pr-3">Profissional</th>
                 <th className="px-2.5 py-2 text-right">Finalizados</th>
                 <th className="px-2.5 py-2 text-right">Em Atendimento</th>
@@ -1598,41 +1558,41 @@ export function AdminDashboardClient() {
                 <th className="py-2 pl-2.5 text-right">Consulta Média</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-neutral-100">
               {isLoadingDailyReport ? (
                 <tr>
-                  <td colSpan={7} className="py-5 text-center text-slate-500">
+                  <td colSpan={7} className="py-5 text-center text-neutral-500">
                     Carregando resumo operacional do dia...
                   </td>
                 </tr>
               ) : dailyReport === null || dailyReport.professionals.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-5 text-center text-slate-500">
+                  <td colSpan={7} className="py-5 text-center text-neutral-500">
                     Nenhum atendimento registrado nesta data.
                   </td>
                 </tr>
               ) : (
                 dailyReport.professionals.map((row) => (
-                  <tr key={row.professionalId} className="hover:bg-[#F4FAFB]">
-                    <td className="py-2 pr-3 font-semibold text-[#263547]">
+                  <tr key={row.professionalId} className="hover:bg-neutral-50">
+                    <td className="py-2 pr-3 font-semibold text-neutral-900">
                       {row.professionalName}
                     </td>
-                    <td className="px-2.5 py-2 text-right tabular-nums font-medium text-emerald-800">
+                    <td className="px-2.5 py-2 text-right tabular-nums font-medium text-success-800">
                       {row.finishedCount}
                     </td>
-                    <td className="px-2.5 py-2 text-right tabular-nums font-medium text-[#1E7A84]">
+                    <td className="px-2.5 py-2 text-right tabular-nums font-medium text-primary-700">
                       {row.inProgressCount}
                     </td>
-                    <td className="px-2.5 py-2 text-right tabular-nums font-medium text-amber-800">
+                    <td className="px-2.5 py-2 text-right tabular-nums font-medium text-warning-800">
                       {row.waitingCount}
                     </td>
-                    <td className="px-2.5 py-2 text-right tabular-nums text-slate-700">
+                    <td className="px-2.5 py-2 text-right tabular-nums text-neutral-700">
                       {row.noShowCount}
                     </td>
-                    <td className="px-2.5 py-2 text-right tabular-nums whitespace-nowrap text-slate-700">
+                    <td className="px-2.5 py-2 text-right tabular-nums whitespace-nowrap text-neutral-700">
                       {formatMinutesMetric(row.avgWaitMinutes)}
                     </td>
-                    <td className="py-2 pl-2.5 text-right tabular-nums whitespace-nowrap text-slate-700">
+                    <td className="py-2 pl-2.5 text-right tabular-nums whitespace-nowrap text-neutral-700">
                       {formatMinutesMetric(row.avgConsultationMinutes)}
                     </td>
                   </tr>
@@ -1641,15 +1601,15 @@ export function AdminDashboardClient() {
             </tbody>
             {!isLoadingDailyReport && dailyReport !== null && (
               <tfoot>
-                <tr className="border-t-2 border-[#C3E7EC] bg-[#E6F6F8]/55 font-bold text-[#263547]">
+                <tr className="border-t-2 border-neutral-200 bg-primary-50/55 font-bold text-neutral-900">
                   <td className="py-2 pr-3">Total da Clínica</td>
-                  <td className="px-2.5 py-2 text-right tabular-nums text-emerald-900">
+                  <td className="px-2.5 py-2 text-right tabular-nums text-success-900">
                     {dailyReport.totals.finishedCount}
                   </td>
-                  <td className="px-2.5 py-2 text-right tabular-nums text-[#1E7A84]">
+                  <td className="px-2.5 py-2 text-right tabular-nums text-primary-700">
                     {dailyReport.totals.inProgressCount}
                   </td>
-                  <td className="px-2.5 py-2 text-right tabular-nums text-amber-900">
+                  <td className="px-2.5 py-2 text-right tabular-nums text-warning-900">
                     {dailyReport.totals.waitingCount}
                   </td>
                   <td className="px-2.5 py-2 text-right tabular-nums">
@@ -1675,11 +1635,11 @@ export function AdminDashboardClient() {
       />
 
       {/* Equipe e Usuários */}
-      <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
+      <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-bold text-[#263547]">Equipe e Usuários</h2>
-            <span className="rounded-full bg-[#E6F6F8] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#1E7A84]">
+            <h2 className="text-sm font-bold text-neutral-900">Equipe e Usuários</h2>
+            <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary-700">
               {isLoadingUsers ? "—" : users.length}
             </span>
           </div>
@@ -1687,7 +1647,7 @@ export function AdminDashboardClient() {
           <button
             type="button"
             onClick={openCreateUserModal}
-            className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[#263547] px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF] focus-visible:ring-offset-1"
+            className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1"
           >
             + Novo Usuário
           </button>
@@ -1696,7 +1656,7 @@ export function AdminDashboardClient() {
         {usersError !== null && (
           <div
             role="alert"
-            className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+            className="mt-3 rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-900"
           >
             {usersError}
           </div>
@@ -1707,8 +1667,8 @@ export function AdminDashboardClient() {
             role="status"
             className={`mt-3 rounded-lg border px-3 py-2 text-xs font-medium ${
               userFeedback.kind === "success"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                : "border-rose-200 bg-rose-50 text-rose-900"
+                ? "border-success-200 bg-success-50 text-success-900"
+                : "border-danger-200 bg-danger-50 text-danger-900"
             }`}
           >
             {userFeedback.message}
@@ -1716,10 +1676,10 @@ export function AdminDashboardClient() {
         )}
 
         <div className="mt-3 overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+          <table className="min-w-full divide-y divide-neutral-200 text-left text-xs">
             <caption className="sr-only">Lista de usuários e equipe cadastrados</caption>
             <thead>
-              <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <tr className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
                 <th className="py-2 pr-3">Nome</th>
                 <th className="px-2.5 py-2">Usuário / E-mail</th>
                 <th className="px-2.5 py-2">Perfis</th>
@@ -1728,26 +1688,26 @@ export function AdminDashboardClient() {
                 <th className="py-2 pl-2.5 text-right">Ações</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-neutral-100">
               {isLoadingUsers ? (
                 <tr>
-                  <td colSpan={6} className="py-5 text-center text-slate-500">
+                  <td colSpan={6} className="py-5 text-center text-neutral-500">
                     Carregando equipe e usuários...
                   </td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-5 text-center text-slate-500">
+                  <td colSpan={6} className="py-5 text-center text-neutral-500">
                     Nenhum usuário cadastrado.
                   </td>
                 </tr>
               ) : (
                 users.map((user) => (
-                  <tr key={user.id} className="content-auto-row hover:bg-[#F4FAFB]">
+                  <tr key={user.id} className="content-auto-row hover:bg-neutral-50">
                     <td className="py-2 pr-3">
-                      <p className="font-semibold text-[#263547]">{user.fullName}</p>
+                      <p className="font-semibold text-neutral-900">{user.fullName}</p>
                     </td>
-                    <td className="px-2.5 py-2 text-slate-700">{user.email}</td>
+                    <td className="px-2.5 py-2 text-neutral-700">{user.email}</td>
                     <td className="px-2.5 py-2">
                       <div className="flex flex-wrap gap-1">
                         {user.roles.map((role) => (
@@ -1768,29 +1728,29 @@ export function AdminDashboardClient() {
                           <span
                             className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                               user.professional.councilType === "CRP"
-                                ? "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200"
-                                : "bg-sky-50 text-[#263547] ring-1 ring-sky-200"
+                                ? "bg-accent-50 text-accent-800 ring-1 ring-accent-200"
+                                : "bg-info-50 text-neutral-900 ring-1 ring-info-200"
                             }`}
                           >
                             {user.professional.councilType} {user.professional.councilNumber}-
                             {user.professional.councilUf}
                           </span>
                           {user.professional.rqe !== null && user.professional.rqe.length > 0 && (
-                            <p className="mt-0.5 text-[10px] text-slate-500">
+                            <p className="mt-0.5 text-[10px] text-neutral-500">
                               RQE {user.professional.rqe}
                             </p>
                           )}
                         </div>
                       ) : (
-                        <span className="text-slate-500">—</span>
+                        <span className="text-neutral-500">—</span>
                       )}
                     </td>
                     <td className="px-2.5 py-2 whitespace-nowrap">
                       <span
                         className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                           user.isActive
-                            ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
-                            : "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
+                            ? "bg-success-50 text-success-800 ring-1 ring-success-200"
+                            : "bg-neutral-100 text-neutral-600 ring-1 ring-neutral-200"
                         }`}
                       >
                         {user.isActive ? "Ativo" : "Inativo"}
@@ -1804,7 +1764,7 @@ export function AdminDashboardClient() {
                           onClick={() => {
                             openEditUserModal(user);
                           }}
-                          className="inline-flex min-h-7 items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#263547] transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF]"
+                          className="inline-flex min-h-7 items-center rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-neutral-900 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         >
                           Editar
                         </button>
@@ -1814,7 +1774,7 @@ export function AdminDashboardClient() {
                           onClick={() => {
                             setCredentialsDialog({ kind: "password", user });
                           }}
-                          className="inline-flex min-h-7 items-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8]/70 px-2.5 py-1 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF]"
+                          className="inline-flex min-h-7 items-center rounded-lg border border-neutral-200 bg-primary-50/70 px-2.5 py-1 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         >
                           Redefinir Senha
                         </button>
@@ -1825,7 +1785,7 @@ export function AdminDashboardClient() {
                             onClick={() => {
                               setCredentialsDialog({ kind: "mfa", user });
                             }}
-                            className="inline-flex min-h-7 items-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8]/70 px-2.5 py-1 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF]"
+                            className="inline-flex min-h-7 items-center rounded-lg border border-neutral-200 bg-primary-50/70 px-2.5 py-1 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                           >
                             Redefinir 2FA
                           </button>
@@ -1843,8 +1803,8 @@ export function AdminDashboardClient() {
                           }}
                           className={`inline-flex min-h-7 items-center rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-60 ${
                             user.isActive
-                              ? "border border-slate-300 bg-white text-[#263547] hover:bg-slate-100"
-                              : "bg-[#1E7A84] text-white hover:bg-[#176169]"
+                              ? "border border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-100"
+                              : "bg-primary-600 text-white hover:bg-primary-700"
                           }`}
                         >
                           {togglingUserId === user.id
@@ -1859,7 +1819,7 @@ export function AdminDashboardClient() {
                           onClick={() => {
                             openDeleteDialog({ kind: "user", user });
                           }}
-                          className="inline-flex min-h-7 items-center rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition-colors hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+                          className="inline-flex min-h-7 items-center rounded-lg border border-danger-200 bg-danger-50/70 px-2.5 py-1 text-[11px] font-semibold text-danger-700 transition-colors hover:bg-danger-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-300"
                         >
                           Excluir
                         </button>
@@ -1880,11 +1840,11 @@ export function AdminDashboardClient() {
       {/* Consultórios / Salas + Especialidades */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Consultórios / Salas */}
-        <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs lg:col-span-6">
+        <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs lg:col-span-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold text-[#263547]">Consultórios / Salas</h2>
-              <span className="rounded-full bg-[#E6F6F8] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#1E7A84]">
+              <h2 className="text-sm font-bold text-neutral-900">Consultórios / Salas</h2>
+              <span className="rounded-full bg-primary-50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-primary-700">
                 {overview?.rooms.length ?? 0}
               </span>
             </div>
@@ -1894,7 +1854,7 @@ export function AdminDashboardClient() {
                 setIsCreateRoomOpen((prev) => !prev);
                 setCreateRoomError(null);
               }}
-              className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[#1E7A84] px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-[#176169]"
+              className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-primary-600 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-primary-700"
             >
               {isCreateRoomOpen ? "Fechar" : "+ Novo Consultório"}
             </button>
@@ -1905,16 +1865,16 @@ export function AdminDashboardClient() {
               onSubmit={(event) => {
                 void handleCreateRoom(event);
               }}
-              className="mt-3 space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3"
+              className="mt-3 space-y-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-3"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#263547]">Cadastrar Consultório</span>
+                <span className="text-xs font-bold text-neutral-900">Cadastrar Consultório</span>
               </div>
 
               {createRoomError !== null && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-900"
+                  className="rounded-lg border border-danger-200 bg-danger-50 px-2.5 py-1.5 text-xs font-medium text-danger-900"
                 >
                   {createRoomError}
                 </div>
@@ -1923,9 +1883,9 @@ export function AdminDashboardClient() {
               <div>
                 <label
                   htmlFor="newRoomName"
-                  className="block text-[11px] font-semibold text-[#263547]"
+                  className="block text-[11px] font-semibold text-neutral-900"
                 >
-                  Nome <span className="text-rose-600">*</span>
+                  Nome <span className="text-danger-600">*</span>
                 </label>
                 <input
                   id="newRoomName"
@@ -1936,14 +1896,14 @@ export function AdminDashboardClient() {
                   value={newRoomName}
                   onChange={(e) => setNewRoomName(e.target.value)}
                   placeholder="Ex.: Consultório 04 - Ginecologia"
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                  className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="newRoomDescription"
-                  className="block text-[11px] font-semibold text-[#263547]"
+                  className="block text-[11px] font-semibold text-neutral-900"
                 >
                   Descrição (opcional)
                 </label>
@@ -1954,7 +1914,7 @@ export function AdminDashboardClient() {
                   value={newRoomDescription}
                   onChange={(e) => setNewRoomDescription(e.target.value)}
                   placeholder="Ex.: Sala equipada para consultas ambulatoriais"
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                  className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
                 />
               </div>
 
@@ -1966,14 +1926,14 @@ export function AdminDashboardClient() {
                     setIsCreateRoomOpen(false);
                     setCreateRoomError(null);
                   }}
-                  className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-[#263547] hover:bg-slate-50 disabled:opacity-60"
+                  className="inline-flex min-h-8 items-center rounded-lg border border-neutral-300 bg-white px-3 py-1 text-xs font-semibold text-neutral-900 hover:bg-neutral-50 disabled:opacity-60"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isCreatingRoom}
-                  className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3 py-1 text-xs font-semibold text-white hover:bg-[#1B2735] disabled:opacity-60"
+                  className="inline-flex min-h-8 items-center rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
                 >
                   {isCreatingRoom ? "Salvando..." : "Salvar"}
                 </button>
@@ -1986,8 +1946,8 @@ export function AdminDashboardClient() {
               role="status"
               className={`mt-3 rounded-lg border px-3 py-2 text-xs font-medium ${
                 roomFeedback.kind === "success"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                  : "border-rose-200 bg-rose-50 text-rose-900"
+                  ? "border-success-200 bg-success-50 text-success-900"
+                  : "border-danger-200 bg-danger-50 text-danger-900"
               }`}
             >
               {roomFeedback.message}
@@ -1997,8 +1957,8 @@ export function AdminDashboardClient() {
           <div className="mt-3 space-y-2">
             {isLoadingOverview ? (
               <div className="space-y-2">
-                <div className="h-12 animate-pulse rounded-xl bg-slate-100" />
-                <div className="h-12 animate-pulse rounded-xl bg-slate-100" />
+                <div className="h-12 animate-pulse rounded-xl bg-neutral-100" />
+                <div className="h-12 animate-pulse rounded-xl bg-neutral-100" />
               </div>
             ) : overview !== null && overview.rooms.length > 0 ? (
               overview.rooms.map((room) =>
@@ -2008,10 +1968,10 @@ export function AdminDashboardClient() {
                     onSubmit={(event) => {
                       void handleSaveRoomEdit(event, room);
                     }}
-                    className="space-y-2 rounded-xl border border-[#1E7A84] bg-[#F4FAFB] p-3"
+                    className="space-y-2 rounded-xl border border-primary-600 bg-neutral-50 p-3"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[#263547]">
+                      <span className="text-xs font-bold text-neutral-900">
                         Editar Consultório {room.code}
                       </span>
                     </div>
@@ -2019,7 +1979,7 @@ export function AdminDashboardClient() {
                     {editRoomError !== null && (
                       <div
                         role="alert"
-                        className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-900"
+                        className="rounded-lg border border-danger-200 bg-danger-50 px-2.5 py-1.5 text-xs font-medium text-danger-900"
                       >
                         {editRoomError}
                       </div>
@@ -2028,9 +1988,9 @@ export function AdminDashboardClient() {
                     <div>
                       <label
                         htmlFor={`editRoomName-${room.id}`}
-                        className="block text-[11px] font-semibold text-[#263547]"
+                        className="block text-[11px] font-semibold text-neutral-900"
                       >
-                        Nome <span className="text-rose-600">*</span>
+                        Nome <span className="text-danger-600">*</span>
                       </label>
                       <input
                         id={`editRoomName-${room.id}`}
@@ -2040,14 +2000,14 @@ export function AdminDashboardClient() {
                         maxLength={120}
                         value={editRoomName}
                         onChange={(e) => setEditRoomName(e.target.value)}
-                        className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                        className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
                       />
                     </div>
 
                     <div>
                       <label
                         htmlFor={`editRoomDescription-${room.id}`}
-                        className="block text-[11px] font-semibold text-[#263547]"
+                        className="block text-[11px] font-semibold text-neutral-900"
                       >
                         Descrição (opcional)
                       </label>
@@ -2058,7 +2018,7 @@ export function AdminDashboardClient() {
                         value={editRoomDescription}
                         onChange={(e) => setEditRoomDescription(e.target.value)}
                         placeholder="Ex.: Sala equipada para consultas ambulatoriais"
-                        className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                        className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
                       />
                     </div>
 
@@ -2067,14 +2027,14 @@ export function AdminDashboardClient() {
                         type="button"
                         disabled={isSavingRoomEdit}
                         onClick={cancelEditRoom}
-                        className="inline-flex min-h-7 items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#263547] hover:bg-slate-50 disabled:opacity-60"
+                        className="inline-flex min-h-7 items-center rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-neutral-900 hover:bg-neutral-50 disabled:opacity-60"
                       >
                         Cancelar
                       </button>
                       <button
                         type="submit"
                         disabled={isSavingRoomEdit}
-                        className="inline-flex min-h-7 items-center rounded-lg bg-[#263547] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1B2735] disabled:opacity-60"
+                        className="inline-flex min-h-7 items-center rounded-lg bg-primary-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
                       >
                         {isSavingRoomEdit ? "Salvando..." : "Salvar"}
                       </button>
@@ -2083,18 +2043,18 @@ export function AdminDashboardClient() {
                 ) : (
                   <div
                     key={room.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[#F4FAFB]/70 px-3 py-2"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-neutral-50/70 px-3 py-2"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="rounded bg-[#263547] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        <span className="rounded bg-primary-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
                           {room.code}
                         </span>
-                        <p className="truncate text-xs font-semibold text-[#263547]">
+                        <p className="truncate text-xs font-semibold text-neutral-900">
                           {room.namePt}
                         </p>
                       </div>
-                      <p className="mt-0.5 text-[11px] text-slate-500">
+                      <p className="mt-0.5 text-[11px] text-neutral-500">
                         {ROOM_TYPE_LABELS[room.roomType]}
                       </p>
                     </div>
@@ -2103,8 +2063,8 @@ export function AdminDashboardClient() {
                       <span
                         className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                           room.isActive
-                            ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
-                            : "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
+                            ? "bg-success-50 text-success-800 ring-1 ring-success-200"
+                            : "bg-neutral-100 text-neutral-600 ring-1 ring-neutral-200"
                         }`}
                       >
                         {room.isActive ? "Ativo" : "Inativo"}
@@ -2115,7 +2075,7 @@ export function AdminDashboardClient() {
                         onClick={() => {
                           openEditRoom(room);
                         }}
-                        className="inline-flex min-h-7 items-center rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-[#263547] transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF]"
+                        className="inline-flex min-h-7 items-center rounded-lg border border-neutral-300 bg-white px-2 py-1 text-[11px] font-semibold text-neutral-900 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                       >
                         Editar
                       </button>
@@ -2132,8 +2092,8 @@ export function AdminDashboardClient() {
                         }}
                         className={`inline-flex min-h-7 items-center rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors disabled:opacity-60 ${
                           room.isActive
-                            ? "border border-slate-300 bg-white text-[#263547] hover:bg-slate-100"
-                            : "bg-[#1E7A84] text-white hover:bg-[#176169]"
+                            ? "border border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-100"
+                            : "bg-primary-600 text-white hover:bg-primary-700"
                         }`}
                       >
                         {togglingRoomId === room.id
@@ -2148,7 +2108,7 @@ export function AdminDashboardClient() {
                         onClick={() => {
                           openDeleteDialog({ kind: "room", room });
                         }}
-                        className="inline-flex min-h-7 items-center rounded-lg border border-rose-200 bg-rose-50/70 px-2 py-1 text-[11px] font-semibold text-rose-700 transition-colors hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+                        className="inline-flex min-h-7 items-center rounded-lg border border-danger-200 bg-danger-50/70 px-2 py-1 text-[11px] font-semibold text-danger-700 transition-colors hover:bg-danger-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-300"
                       >
                         Excluir
                       </button>
@@ -2157,17 +2117,17 @@ export function AdminDashboardClient() {
                 ),
               )
             ) : (
-              <p className="text-xs text-slate-500">Nenhum consultório cadastrado.</p>
+              <p className="text-xs text-neutral-500">Nenhum consultório cadastrado.</p>
             )}
           </div>
         </section>
 
         {/* Especialidades */}
-        <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs lg:col-span-6">
+        <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs lg:col-span-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold text-[#263547]">Especialidades</h2>
-              <span className="rounded-full bg-[#E6F6F8] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#1E7A84]">
+              <h2 className="text-sm font-bold text-neutral-900">Especialidades</h2>
+              <span className="rounded-full bg-primary-50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-primary-700">
                 {overview?.specialties.length ?? 0}
               </span>
             </div>
@@ -2177,7 +2137,7 @@ export function AdminDashboardClient() {
                 setIsCreateSpecialtyOpen((prev) => !prev);
                 setCreateSpecialtyError(null);
               }}
-              className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[#1E7A84] px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-[#176169]"
+              className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-primary-600 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-primary-700"
             >
               {isCreateSpecialtyOpen ? "Fechar" : "+ Nova Especialidade"}
             </button>
@@ -2189,16 +2149,16 @@ export function AdminDashboardClient() {
               onSubmit={(event) => {
                 void handleCreateSpecialty(event);
               }}
-              className="mt-3 space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3"
+              className="mt-3 space-y-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-3"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#263547]">Cadastrar Especialidade</span>
+                <span className="text-xs font-bold text-neutral-900">Cadastrar Especialidade</span>
               </div>
 
               {createSpecialtyError !== null && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-900"
+                  className="rounded-lg border border-danger-200 bg-danger-50 px-2.5 py-1.5 text-xs font-medium text-danger-900"
                 >
                   {createSpecialtyError}
                 </div>
@@ -2207,9 +2167,9 @@ export function AdminDashboardClient() {
               <div>
                 <label
                   htmlFor="newSpecialtyName"
-                  className="block text-[11px] font-semibold text-[#263547]"
+                  className="block text-[11px] font-semibold text-neutral-900"
                 >
-                  Nome <span className="text-rose-600">*</span>
+                  Nome <span className="text-danger-600">*</span>
                 </label>
                 <input
                   id="newSpecialtyName"
@@ -2220,7 +2180,7 @@ export function AdminDashboardClient() {
                   value={newSpecialtyName}
                   onChange={(e) => setNewSpecialtyName(e.target.value)}
                   placeholder="Ex.: Cardiologia"
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                  className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
                 />
               </div>
 
@@ -2242,14 +2202,14 @@ export function AdminDashboardClient() {
                     setIsCreateSpecialtyOpen(false);
                     setCreateSpecialtyError(null);
                   }}
-                  className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-[#263547] hover:bg-slate-50 disabled:opacity-60"
+                  className="inline-flex min-h-8 items-center rounded-lg border border-neutral-300 bg-white px-3 py-1 text-xs font-semibold text-neutral-900 hover:bg-neutral-50 disabled:opacity-60"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isCreatingSpecialty}
-                  className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3 py-1 text-xs font-semibold text-white hover:bg-[#1B2735] disabled:opacity-60"
+                  className="inline-flex min-h-8 items-center rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
                 >
                   {isCreatingSpecialty ? "Salvando..." : "Salvar"}
                 </button>
@@ -2262,8 +2222,8 @@ export function AdminDashboardClient() {
               role="status"
               className={`mt-3 rounded-lg border px-3 py-2 text-xs font-medium ${
                 specialtyFeedback.kind === "success"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                  : "border-rose-200 bg-rose-50 text-rose-900"
+                  ? "border-success-200 bg-success-50 text-success-900"
+                  : "border-danger-200 bg-danger-50 text-danger-900"
               }`}
             >
               {specialtyFeedback.message}
@@ -2273,8 +2233,8 @@ export function AdminDashboardClient() {
           <div className="mt-3 space-y-2">
             {isLoadingOverview ? (
               <div className="space-y-2">
-                <div className="h-12 animate-pulse rounded-xl bg-slate-100" />
-                <div className="h-12 animate-pulse rounded-xl bg-slate-100" />
+                <div className="h-12 animate-pulse rounded-xl bg-neutral-100" />
+                <div className="h-12 animate-pulse rounded-xl bg-neutral-100" />
               </div>
             ) : overview !== null && overview.specialties.length > 0 ? (
               overview.specialties.map((spec) =>
@@ -2288,24 +2248,24 @@ export function AdminDashboardClient() {
                 ) : (
                   <div
                     key={spec.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[#F4FAFB]/70 px-3 py-2"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-neutral-50/70 px-3 py-2"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="truncate text-xs font-semibold text-[#263547]">
+                        <p className="truncate text-xs font-semibold text-neutral-900">
                           {spec.namePt}
                         </p>
                         <span
                           className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                             spec.recordDomain === "PSYCHOLOGY"
-                              ? "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200"
-                              : "bg-[#E6F6F8] text-[#1E7A84] ring-1 ring-[#C3E7EC]"
+                              ? "bg-accent-50 text-accent-800 ring-1 ring-accent-200"
+                              : "bg-primary-50 text-primary-700 ring-1 ring-neutral-200"
                           }`}
                         >
                           {RECORD_DOMAIN_LABELS[spec.recordDomain]}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
+                      <p className="mt-0.5 text-[11px] tabular-nums text-neutral-500">
                         Duração padrão: {spec.defaultDurationMin} min{formatSpecialtyForm(spec)}
                         {formatSpecialtyFollowUp(spec)}
                       </p>
@@ -2315,8 +2275,8 @@ export function AdminDashboardClient() {
                       <span
                         className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                           spec.isActive
-                            ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
-                            : "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
+                            ? "bg-success-50 text-success-800 ring-1 ring-success-200"
+                            : "bg-neutral-100 text-neutral-600 ring-1 ring-neutral-200"
                         }`}
                       >
                         {spec.isActive ? "Ativa" : "Inativa"}
@@ -2327,7 +2287,7 @@ export function AdminDashboardClient() {
                         onClick={() => {
                           openEditSpecialty(spec);
                         }}
-                        className="inline-flex min-h-7 items-center rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-[#263547] transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF]"
+                        className="inline-flex min-h-7 items-center rounded-lg border border-neutral-300 bg-white px-2 py-1 text-[11px] font-semibold text-neutral-900 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                       >
                         Editar
                       </button>
@@ -2344,8 +2304,8 @@ export function AdminDashboardClient() {
                         }}
                         className={`inline-flex min-h-7 items-center rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors disabled:opacity-60 ${
                           spec.isActive
-                            ? "border border-slate-300 bg-white text-[#263547] hover:bg-slate-100"
-                            : "bg-[#1E7A84] text-white hover:bg-[#176169]"
+                            ? "border border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-100"
+                            : "bg-primary-600 text-white hover:bg-primary-700"
                         }`}
                       >
                         {togglingSpecialtyId === spec.id
@@ -2360,7 +2320,7 @@ export function AdminDashboardClient() {
                         onClick={() => {
                           openDeleteDialog({ kind: "specialty", specialty: spec });
                         }}
-                        className="inline-flex min-h-7 items-center rounded-lg border border-rose-200 bg-rose-50/70 px-2 py-1 text-[11px] font-semibold text-rose-700 transition-colors hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+                        className="inline-flex min-h-7 items-center rounded-lg border border-danger-200 bg-danger-50/70 px-2 py-1 text-[11px] font-semibold text-danger-700 transition-colors hover:bg-danger-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-300"
                       >
                         Excluir
                       </button>
@@ -2369,27 +2329,27 @@ export function AdminDashboardClient() {
                 ),
               )
             ) : (
-              <p className="text-xs text-slate-500">Nenhuma especialidade cadastrada.</p>
+              <p className="text-xs text-neutral-500">Nenhuma especialidade cadastrada.</p>
             )}
           </div>
         </section>
       </div>
 
       {/* Profissionais */}
-      <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
+      <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#263547]">Corpo Clínico / Profissionais</h2>
-          <span className="rounded-full bg-[#E6F6F8] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#1E7A84]">
+          <h2 className="text-sm font-bold text-neutral-900">Corpo Clínico / Profissionais</h2>
+          <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary-700">
             {overview?.professionals.length ?? 0} profissionais
           </span>
         </div>
 
         {/* Professionals Table */}
         <div className="mt-3 overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+          <table className="min-w-full divide-y divide-neutral-200 text-left text-xs">
             <caption className="sr-only">Lista de profissionais do corpo clínico</caption>
             <thead>
-              <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <tr className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
                 <th className="py-2 pr-3">Profissional</th>
                 <th className="px-2.5 py-2">Conselho</th>
                 <th className="px-2.5 py-2">Especialidade / Título</th>
@@ -2397,10 +2357,10 @@ export function AdminDashboardClient() {
                 <th className="py-2 pl-2.5 text-right">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-neutral-100">
               {isLoadingOverview ? (
                 <tr>
-                  <td colSpan={5} className="py-5 text-center text-slate-500">
+                  <td colSpan={5} className="py-5 text-center text-neutral-500">
                     Carregando corpo clínico...
                   </td>
                 </tr>
@@ -2409,27 +2369,29 @@ export function AdminDashboardClient() {
                   const defaultRoom =
                     prof.defaultRoomId !== null ? roomsById.get(prof.defaultRoomId) : undefined;
                   return (
-                    <tr key={prof.id} className="hover:bg-[#F4FAFB]">
+                    <tr key={prof.id} className="hover:bg-neutral-50">
                       <td className="py-2 pr-3">
-                        <p className="font-semibold text-[#263547]">{prof.fullName}</p>
-                        <p className="text-[11px] text-slate-500">{prof.email}</p>
+                        <p className="font-semibold text-neutral-900">{prof.fullName}</p>
+                        <p className="text-[11px] text-neutral-500">{prof.email}</p>
                       </td>
                       <td className="px-2.5 py-2 whitespace-nowrap tabular-nums">
                         <span
                           className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                             prof.councilType === "CRP"
-                              ? "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200"
-                              : "bg-sky-50 text-[#263547] ring-1 ring-sky-200"
+                              ? "bg-accent-50 text-accent-800 ring-1 ring-accent-200"
+                              : "bg-info-50 text-neutral-900 ring-1 ring-info-200"
                           }`}
                         >
                           {prof.councilType} {prof.councilNumber}-{prof.councilUf}
                         </span>
                         {prof.rqeNumber !== null && (
-                          <p className="mt-0.5 text-[10px] text-slate-500">RQE {prof.rqeNumber}</p>
+                          <p className="mt-0.5 text-[10px] text-neutral-500">
+                            RQE {prof.rqeNumber}
+                          </p>
                         )}
                       </td>
-                      <td className="px-2.5 py-2 text-slate-700">{prof.signatureTitlePt}</td>
-                      <td className="px-2.5 py-2 whitespace-nowrap text-slate-600">
+                      <td className="px-2.5 py-2 text-neutral-700">{prof.signatureTitlePt}</td>
+                      <td className="px-2.5 py-2 whitespace-nowrap text-neutral-600">
                         {defaultRoom !== undefined
                           ? `${defaultRoom.code} • ${defaultRoom.namePt}`
                           : "—"}
@@ -2438,8 +2400,8 @@ export function AdminDashboardClient() {
                         <span
                           className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                             prof.isActive
-                              ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
-                              : "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
+                              ? "bg-success-50 text-success-800 ring-1 ring-success-200"
+                              : "bg-neutral-100 text-neutral-600 ring-1 ring-neutral-200"
                           }`}
                         >
                           {prof.isActive ? "Ativo" : "Inativo"}
@@ -2450,7 +2412,7 @@ export function AdminDashboardClient() {
                 })
               ) : (
                 <tr>
-                  <td colSpan={5} className="py-5 text-center text-slate-500">
+                  <td colSpan={5} className="py-5 text-center text-neutral-500">
                     Nenhum profissional cadastrado.
                   </td>
                 </tr>
@@ -2461,9 +2423,9 @@ export function AdminDashboardClient() {
       </section>
 
       {/* Registro de Atividades */}
-      <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 pb-3">
-          <h2 className="text-sm font-bold text-[#263547]">Registro de Atividades</h2>
+      <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-neutral-100 pb-3">
+          <h2 className="text-sm font-bold text-neutral-900">Registro de Atividades</h2>
 
           <search
             aria-label="Filtrar registro de atividades"
@@ -2480,7 +2442,7 @@ export function AdminDashboardClient() {
                 setActionFilter(e.target.value);
                 setAuditOffset(0);
               }}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+              className="rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
             >
               <option value="">Todas as atividades</option>
               {AUDIT_ACTION_OPTIONS.map((opt) => (
@@ -2501,7 +2463,7 @@ export function AdminDashboardClient() {
                 setResourceTypeFilter(e.target.value);
                 setAuditOffset(0);
               }}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+              className="rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
             >
               <option value="">Todas as áreas</option>
               {AUDIT_RESOURCE_TYPE_OPTIONS.map((opt) => (
@@ -2517,7 +2479,7 @@ export function AdminDashboardClient() {
                 void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
               }}
               disabled={isLoadingAudit}
-              className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] disabled:opacity-60"
+              className="inline-flex min-h-8 items-center rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-primary-700 disabled:opacity-60"
             >
               {isLoadingAudit ? "Atualizando..." : "Atualizar"}
             </button>
@@ -2527,17 +2489,17 @@ export function AdminDashboardClient() {
         {auditError !== null && (
           <div
             role="alert"
-            className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900"
+            className="mt-3 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-2.5 text-xs text-danger-900"
           >
             {auditError}
           </div>
         )}
 
         <div className="mt-3 overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+          <table className="min-w-full divide-y divide-neutral-200 text-left text-xs">
             <caption className="sr-only">Registro de atividades e auditoria do sistema</caption>
             <thead>
-              <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <tr className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
                 <th className="py-2 pr-3">Data e Hora</th>
                 <th className="px-2.5 py-2">Usuário</th>
                 <th className="px-2.5 py-2">Atividade</th>
@@ -2545,38 +2507,38 @@ export function AdminDashboardClient() {
                 <th className="py-2 pl-2.5 text-right">Origem</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-neutral-100">
               {isLoadingAudit ? (
                 <tr>
-                  <td colSpan={5} className="py-6 text-center text-slate-500">
+                  <td colSpan={5} className="py-6 text-center text-neutral-500">
                     Carregando registro de atividades...
                   </td>
                 </tr>
               ) : auditLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-6 text-center text-slate-500">
+                  <td colSpan={5} className="py-6 text-center text-neutral-500">
                     Nenhuma atividade encontrada para os filtros selecionados.
                   </td>
                 </tr>
               ) : (
                 auditLogs.map((log) => (
-                  <tr key={log.id} className="content-auto-row hover:bg-[#F4FAFB]">
-                    <td className="py-2 pr-3 tabular-nums text-[11px] whitespace-nowrap text-slate-700">
+                  <tr key={log.id} className="content-auto-row hover:bg-neutral-50">
+                    <td className="py-2 pr-3 tabular-nums text-[11px] whitespace-nowrap text-neutral-700">
                       {formatDateTimeBahia(log.createdAt)}
                     </td>
                     <td className="px-2.5 py-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-semibold text-[#263547]">
+                        <span className="font-semibold text-neutral-900">
                           {log.actorName ?? log.actorEmail ?? "Sistema"}
                         </span>
                         {log.actorRole !== null && (
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-semibold text-neutral-600">
                             {ROLE_LABELS[log.actorRole] ?? log.actorRole}
                           </span>
                         )}
                       </div>
                       {log.actorEmail !== null && log.actorName !== null && (
-                        <p className="text-[11px] text-slate-500">{log.actorEmail}</p>
+                        <p className="text-[11px] text-neutral-500">{log.actorEmail}</p>
                       )}
                     </td>
                     <td className="px-2.5 py-2 whitespace-nowrap">
@@ -2589,11 +2551,11 @@ export function AdminDashboardClient() {
                       </span>
                     </td>
                     <td className="px-2.5 py-2">
-                      <p className="font-semibold text-[#263547]">
+                      <p className="font-semibold text-neutral-900">
                         {getAuditResourceTypeLabel(log.resourceType)}
                       </p>
                     </td>
-                    <td className="py-2 pl-2.5 text-right text-[11px] tabular-nums whitespace-nowrap text-slate-600">
+                    <td className="py-2 pl-2.5 text-right text-[11px] tabular-nums whitespace-nowrap text-neutral-600">
                       {log.ipAddress ?? "—"}
                     </td>
                   </tr>
@@ -2604,7 +2566,7 @@ export function AdminDashboardClient() {
         </div>
 
         {/* Pagination Footer */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs text-slate-600">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-2.5 text-xs text-neutral-600">
           <span className="tabular-nums">
             Exibindo{" "}
             <strong>
@@ -2618,7 +2580,7 @@ export function AdminDashboardClient() {
               type="button"
               disabled={!hasPreviousPage || isLoadingAudit}
               onClick={() => setAuditOffset((prev) => Math.max(0, prev - AUDIT_PAGE_SIZE))}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#263547] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-xs font-semibold text-neutral-900 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Anterior
             </button>
@@ -2626,7 +2588,7 @@ export function AdminDashboardClient() {
               type="button"
               disabled={!hasNextPage || isLoadingAudit}
               onClick={() => setAuditOffset((prev) => prev + AUDIT_PAGE_SIZE)}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#263547] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-xs font-semibold text-neutral-900 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Próxima
             </button>
@@ -2641,15 +2603,15 @@ export function AdminDashboardClient() {
           onClose={closeUserModal}
           busy={isSavingUser}
           dismissOnBackdrop
-          className="max-w-lg rounded-2xl border-[var(--brand-aqua-border)] p-5"
+          className="max-w-lg rounded-2xl border-neutral-200 p-5"
         >
-          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div className="flex items-center justify-between gap-2 border-b border-neutral-100 pb-3">
             <div>
-              <h3 id="user-modal-title" className="text-base font-bold text-[#263547]">
+              <h3 id="user-modal-title" className="text-base font-bold text-neutral-900">
                 {editingUser !== null ? "Editar Usuário" : "Novo Usuário"}
               </h3>
               {editingUser !== null && (
-                <p className="mt-0.5 text-xs text-slate-500">{editingUser.email}</p>
+                <p className="mt-0.5 text-xs text-neutral-500">{editingUser.email}</p>
               )}
             </div>
             <button
@@ -2660,7 +2622,7 @@ export function AdminDashboardClient() {
               aria-label={
                 editingUser !== null ? "Fechar janela de edição" : "Fechar janela de cadastro"
               }
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#263547] disabled:opacity-50"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-50"
             >
               <svg
                 aria-hidden="true"
@@ -2687,7 +2649,7 @@ export function AdminDashboardClient() {
             {userFormError !== null && (
               <div
                 role="alert"
-                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+                className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-900"
               >
                 {userFormError}
               </div>
@@ -2696,9 +2658,9 @@ export function AdminDashboardClient() {
             <div>
               <label
                 htmlFor="newUserFullName"
-                className="block text-[11px] font-semibold text-[#263547]"
+                className="block text-[11px] font-semibold text-neutral-900"
               >
-                Nome completo <span className="text-rose-600">*</span>
+                Nome completo <span className="text-danger-600">*</span>
               </label>
               <input
                 id="newUserFullName"
@@ -2709,7 +2671,7 @@ export function AdminDashboardClient() {
                 value={newUserFullName}
                 onChange={(e) => setNewUserFullName(e.target.value)}
                 placeholder="Ex.: Dra. Maria Oliveira"
-                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
               />
             </div>
 
@@ -2718,9 +2680,9 @@ export function AdminDashboardClient() {
                 <div>
                   <label
                     htmlFor="newUserIdentifier"
-                    className="block text-[11px] font-semibold text-[#263547]"
+                    className="block text-[11px] font-semibold text-neutral-900"
                   >
-                    Usuário ou E-mail <span className="text-rose-600">*</span>
+                    Usuário ou E-mail <span className="text-danger-600">*</span>
                   </label>
                   <input
                     id="newUserIdentifier"
@@ -2730,16 +2692,16 @@ export function AdminDashboardClient() {
                     value={newUserIdentifier}
                     onChange={(e) => setNewUserIdentifier(e.target.value)}
                     placeholder="ex: maria ou maria@clinicachang.cloud"
-                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="newUserPassword"
-                    className="block text-[11px] font-semibold text-[#263547]"
+                    className="block text-[11px] font-semibold text-neutral-900"
                   >
-                    Senha inicial <span className="text-rose-600">*</span>
+                    Senha inicial <span className="text-danger-600">*</span>
                   </label>
                   <input
                     id="newUserPassword"
@@ -2750,15 +2712,15 @@ export function AdminDashboardClient() {
                     value={newUserPassword}
                     onChange={(e) => setNewUserPassword(e.target.value)}
                     placeholder="Mínimo 10 caracteres"
-                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
                   />
                 </div>
               </div>
             )}
 
             <fieldset>
-              <legend className="block text-[11px] font-semibold text-[#263547]">
-                Perfis de acesso <span className="text-rose-600">*</span>
+              <legend className="block text-[11px] font-semibold text-neutral-900">
+                Perfis de acesso <span className="text-danger-600">*</span>
               </legend>
               <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {USER_ROLE_OPTIONS.map((roleOption) => {
@@ -2768,15 +2730,15 @@ export function AdminDashboardClient() {
                       key={roleOption.value}
                       className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                         checked
-                          ? "border-[#1E7A84] bg-[#E6F6F8]/70 text-[#263547]"
-                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                          ? "border-primary-600 bg-primary-50/70 text-neutral-900"
+                          : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50"
                       }`}
                     >
                       <input
                         type="checkbox"
                         checked={checked}
                         onChange={() => handleToggleRole(roleOption.value)}
-                        className="h-3.5 w-3.5 rounded border-slate-300 accent-[#1E7A84]"
+                        className="h-3.5 w-3.5 rounded border-neutral-300 accent-primary-600"
                       />
                       <span>{roleOption.label}</span>
                     </label>
@@ -2786,8 +2748,8 @@ export function AdminDashboardClient() {
             </fieldset>
 
             {isClinicalRoleSelected && (
-              <div className="space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3">
-                <p className="text-[11px] font-bold text-[#1E7A84]">
+              <div className="space-y-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+                <p className="text-[11px] font-bold text-primary-700">
                   Dados do profissional de saúde
                 </p>
 
@@ -2795,9 +2757,9 @@ export function AdminDashboardClient() {
                   <div>
                     <label
                       htmlFor="newUserCouncilType"
-                      className="block text-[11px] font-semibold text-[#263547]"
+                      className="block text-[11px] font-semibold text-neutral-900"
                     >
-                      Conselho <span className="text-rose-600">*</span>
+                      Conselho <span className="text-danger-600">*</span>
                     </label>
                     <select
                       id="newUserCouncilType"
@@ -2808,7 +2770,7 @@ export function AdminDashboardClient() {
                           setNewUserCouncilType(parsed.data);
                         }
                       }}
-                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                      className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
                     >
                       <option value="CRM">CRM</option>
                       <option value="CRP">CRP</option>
@@ -2818,9 +2780,9 @@ export function AdminDashboardClient() {
                   <div>
                     <label
                       htmlFor="newUserCouncilNumber"
-                      className="block text-[11px] font-semibold text-[#263547]"
+                      className="block text-[11px] font-semibold text-neutral-900"
                     >
-                      Número <span className="text-rose-600">*</span>
+                      Número <span className="text-danger-600">*</span>
                     </label>
                     <input
                       id="newUserCouncilNumber"
@@ -2829,16 +2791,16 @@ export function AdminDashboardClient() {
                       value={newUserCouncilNumber}
                       onChange={(e) => setNewUserCouncilNumber(e.target.value)}
                       placeholder="Ex.: 12345"
-                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                      className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="newUserCouncilUf"
-                      className="block text-[11px] font-semibold text-[#263547]"
+                      className="block text-[11px] font-semibold text-neutral-900"
                     >
-                      UF <span className="text-rose-600">*</span>
+                      UF <span className="text-danger-600">*</span>
                     </label>
                     <input
                       id="newUserCouncilUf"
@@ -2849,7 +2811,7 @@ export function AdminDashboardClient() {
                       value={newUserCouncilUf}
                       onChange={(e) => setNewUserCouncilUf(e.target.value.toUpperCase())}
                       placeholder="BA"
-                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs uppercase text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                      className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs uppercase text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
                     />
                   </div>
                 </div>
@@ -2858,7 +2820,7 @@ export function AdminDashboardClient() {
                   <div>
                     <label
                       htmlFor="newUserRqe"
-                      className="block text-[11px] font-semibold text-[#263547]"
+                      className="block text-[11px] font-semibold text-neutral-900"
                     >
                       RQE (opcional)
                     </label>
@@ -2868,14 +2830,14 @@ export function AdminDashboardClient() {
                       value={newUserRqe}
                       onChange={(e) => setNewUserRqe(e.target.value)}
                       placeholder="Ex.: 9876"
-                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                      className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="newUserDefaultRoom"
-                      className="block text-[11px] font-semibold text-[#263547]"
+                      className="block text-[11px] font-semibold text-neutral-900"
                     >
                       Consultório padrão
                     </label>
@@ -2883,7 +2845,7 @@ export function AdminDashboardClient() {
                       id="newUserDefaultRoom"
                       value={newUserDefaultRoomId}
                       onChange={(e) => setNewUserDefaultRoomId(e.target.value)}
-                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                      className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
                     >
                       <option value="">Sem consultório padrão</option>
                       {(overview?.rooms ?? []).map((room) => (
@@ -2898,7 +2860,7 @@ export function AdminDashboardClient() {
                 <div>
                   <label
                     htmlFor="newUserSignatureTitle"
-                    className="block text-[11px] font-semibold text-[#263547]"
+                    className="block text-[11px] font-semibold text-neutral-900"
                   >
                     Título na assinatura (opcional)
                   </label>
@@ -2909,13 +2871,13 @@ export function AdminDashboardClient() {
                     value={newUserSignatureTitle}
                     onChange={(e) => setNewUserSignatureTitle(e.target.value)}
                     placeholder="Ex.: Médica Ginecologista / Psicóloga Clínica"
-                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
                   />
                 </div>
 
                 {overview !== null && overview.specialties.length > 0 && (
                   <fieldset>
-                    <legend className="block text-[11px] font-semibold text-[#263547]">
+                    <legend className="block text-[11px] font-semibold text-neutral-900">
                       Especialidades
                     </legend>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -2926,15 +2888,15 @@ export function AdminDashboardClient() {
                             key={spec.id}
                             className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                               checked
-                                ? "border-[#1E7A84] bg-[#E6F6F8] text-[#1E7A84]"
-                                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                                ? "border-primary-600 bg-primary-50 text-primary-700"
+                                : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50"
                             }`}
                           >
                             <input
                               type="checkbox"
                               checked={checked}
                               onChange={() => handleToggleSpecialty(spec.id)}
-                              className="h-3 w-3 rounded border-slate-300 accent-[#1E7A84]"
+                              className="h-3 w-3 rounded border-neutral-300 accent-primary-600"
                             />
                             <span>{spec.namePt}</span>
                           </label>
@@ -2946,20 +2908,20 @@ export function AdminDashboardClient() {
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+            <div className="flex items-center justify-end gap-2 border-t border-neutral-100 pt-3">
               <button
                 data-dialog-dismiss
                 type="button"
                 disabled={isSavingUser}
                 onClick={closeUserModal}
-                className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-slate-50 disabled:opacity-60"
+                className="inline-flex min-h-8 items-center rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-900 transition-colors hover:bg-neutral-50 disabled:opacity-60"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={isSavingUser}
-                className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] disabled:opacity-60"
+                className="inline-flex min-h-8 items-center rounded-lg bg-primary-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700 disabled:opacity-60"
               >
                 {isSavingUser
                   ? editingUser !== null
@@ -2996,10 +2958,10 @@ export function AdminDashboardClient() {
           onClose={closeDeleteDialog}
           busy={isDeletingResource || isDeactivatingFallback}
           dismissOnBackdrop
-          className="max-w-md rounded-2xl border-rose-200 p-5"
+          className="max-w-md rounded-2xl border-danger-200 p-5"
         >
-          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-            <h3 id="delete-confirm-modal-title" className="text-base font-bold text-[#263547]">
+          <div className="flex items-center justify-between gap-2 border-b border-neutral-100 pb-3">
+            <h3 id="delete-confirm-modal-title" className="text-base font-bold text-neutral-900">
               Confirmar Exclusão
             </h3>
             <button
@@ -3008,7 +2970,7 @@ export function AdminDashboardClient() {
               disabled={isDeletingResource || isDeactivatingFallback}
               onClick={closeDeleteDialog}
               aria-label="Fechar janela de confirmação de exclusão"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#263547] disabled:opacity-50"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-50"
             >
               <svg
                 aria-hidden="true"
@@ -3027,11 +2989,11 @@ export function AdminDashboardClient() {
           </div>
 
           <div className="mt-3 space-y-3">
-            <p className="text-xs leading-relaxed text-slate-700">
+            <p className="text-xs leading-relaxed text-neutral-700">
               {deleteTarget.kind === "room" ? (
                 <>
                   Tem certeza que deseja excluir permanentemente o consultório{" "}
-                  <strong className="text-[#263547]">
+                  <strong className="text-neutral-900">
                     {deleteTarget.room.code} — {deleteTarget.room.namePt}
                   </strong>
                   ? Esta ação não poderá ser desfeita.
@@ -3039,13 +3001,13 @@ export function AdminDashboardClient() {
               ) : deleteTarget.kind === "specialty" ? (
                 <>
                   Tem certeza que deseja excluir permanentemente a especialidade{" "}
-                  <strong className="text-[#263547]">{deleteTarget.specialty.namePt}</strong>? Esta
-                  ação não poderá ser desfeita.
+                  <strong className="text-neutral-900">{deleteTarget.specialty.namePt}</strong>?
+                  Esta ação não poderá ser desfeita.
                 </>
               ) : (
                 <>
                   Tem certeza que deseja excluir permanentemente o usuário{" "}
-                  <strong className="text-[#263547]">{deleteTarget.user.fullName}</strong> (
+                  <strong className="text-neutral-900">{deleteTarget.user.fullName}</strong> (
                   {deleteTarget.user.email})? Esta ação não poderá ser desfeita.
                 </>
               )}
@@ -3056,8 +3018,8 @@ export function AdminDashboardClient() {
                 role="alert"
                 className={`rounded-xl border px-3 py-2.5 text-xs leading-relaxed ${
                   deleteError.isInUseConflict
-                    ? "border-amber-200 bg-amber-50 text-amber-950"
-                    : "border-rose-200 bg-rose-50 text-rose-900"
+                    ? "border-warning-200 bg-warning-50 text-warning-950"
+                    : "border-danger-200 bg-danger-50 text-danger-900"
                 }`}
               >
                 <p className="font-semibold">
@@ -3069,13 +3031,13 @@ export function AdminDashboardClient() {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3">
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-neutral-100 pt-3">
               <button
                 data-dialog-dismiss
                 type="button"
                 disabled={isDeletingResource || isDeactivatingFallback}
                 onClick={closeDeleteDialog}
-                className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-slate-50 disabled:opacity-60"
+                className="inline-flex min-h-8 items-center rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-900 transition-colors hover:bg-neutral-50 disabled:opacity-60"
               >
                 {deleteError?.isInUseConflict === true ? "Fechar" : "Cancelar"}
               </button>
@@ -3090,7 +3052,7 @@ export function AdminDashboardClient() {
                     onClick={() => {
                       void handleFallbackDeactivate();
                     }}
-                    className="inline-flex min-h-8 items-center rounded-lg bg-[#1E7A84] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#176169] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF] disabled:opacity-60"
+                    className="inline-flex min-h-8 items-center rounded-lg bg-primary-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
                   >
                     {isDeactivatingFallback
                       ? "Atualizando..."
@@ -3106,7 +3068,7 @@ export function AdminDashboardClient() {
                   onClick={() => {
                     void handleConfirmDelete();
                   }}
-                  className="inline-flex min-h-8 items-center rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 disabled:opacity-60"
+                  className="inline-flex min-h-8 items-center rounded-lg bg-danger-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-danger-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-300 disabled:opacity-60"
                 >
                   {isDeletingResource ? "Excluindo..." : "Excluir permanentemente"}
                 </button>

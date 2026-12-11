@@ -58,7 +58,7 @@ export function InboxCountBadge() {
     return null;
   }
   return (
-    <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-bold tabular-nums text-white">
+    <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-warning-500 px-1.5 text-[11px] font-bold tabular-nums text-white">
       <span aria-hidden="true">{total}</span>
       <span className="sr-only">{total === 1 ? ", 1 pendência" : `, ${total} pendências`}</span>
     </span>

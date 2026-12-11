@@ -65,8 +65,8 @@ export function ExternalExamResultEditor({
 
   if (entry !== null) {
     return (
-      <div className="rounded-xl border border-[#C3E7EC] bg-white p-2.5">
-        <p className="text-xs font-bold text-[#263547]">Resultado externo — {examName.trim()}</p>
+      <div className="rounded-xl border border-neutral-200 bg-white p-2.5">
+        <p className="text-xs font-bold text-neutral-900">Resultado externo — {examName.trim()}</p>
         <ExamResultValuesTable
           entry={entry}
           isSaving={isBusy}
@@ -81,15 +81,15 @@ export function ExternalExamResultEditor({
     <form
       onSubmit={(event) => void loadTable(event)}
       aria-labelledby={`${idPrefix}-title`}
-      className="space-y-2 rounded-xl border border-[#C3E7EC] bg-[#F8FCFD] p-2.5"
+      className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50 p-2.5"
     >
-      <h4 id={`${idPrefix}-title`} className="text-[11px] font-bold text-[#263547]">
+      <h4 id={`${idPrefix}-title`} className="text-[11px] font-bold text-neutral-900">
         Registrar resultado externo
       </h4>
       <div>
         <label
           htmlFor={`${idPrefix}-exam`}
-          className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
+          className="mb-0.5 block text-[11px] font-semibold text-neutral-900"
         >
           Exame trazido pelo paciente *
         </label>
@@ -106,16 +106,16 @@ export function ExternalExamResultEditor({
           placeholder="Ex.: Hemograma Completo, Perfil lipídico..."
           ariaLabel="Exame trazido pelo paciente"
           emptyMessage="Exame fora do catálogo: adicione os analitos um a um."
-          className="!rounded-lg !border-[#C3E7EC] !px-2.5 !py-1.5 !pr-8 !text-xs !text-[#263547]"
+          className="!rounded-lg !border-neutral-200 !px-2.5 !py-1.5 !pr-8 !text-xs !text-neutral-900"
           renderOption={(item) => (
-            <span className="truncate text-xs font-semibold text-[#263547]">{item.name}</span>
+            <span className="truncate text-xs font-semibold text-neutral-900">{item.name}</span>
           )}
         />
       </div>
       {errorMessage !== null && (
         <p
           role="alert"
-          className="rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-900"
+          className="rounded-lg border border-danger-300 bg-danger-50 px-2.5 py-1.5 text-xs font-medium text-danger-900"
         >
           {errorMessage}
         </p>
@@ -124,14 +124,14 @@ export function ExternalExamResultEditor({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#263547] hover:bg-slate-50"
+          className="rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-xs font-semibold text-neutral-900 hover:bg-neutral-50"
         >
           Cancelar
         </button>
         <button
           type="submit"
           disabled={isBusy}
-          className="rounded-lg bg-[#1E7A84] px-3 py-1 text-xs font-semibold text-white hover:bg-[#17626A] disabled:opacity-60"
+          className="rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
         >
           {isBusy ? "Carregando..." : "Lançar valores"}
         </button>

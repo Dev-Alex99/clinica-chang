@@ -47,7 +47,7 @@ export function EncounterActions({
             type="button"
             disabled={isBusy}
             onClick={onSave}
-            className={`${HEADER_ACTION_CLASS} border border-[#263547] bg-white text-[#263547] hover:bg-[#E6F6F8]`}
+            className={`${HEADER_ACTION_CLASS} border border-primary-600 bg-white text-neutral-900 hover:bg-primary-50`}
           >
             {isSaving ? "Salvando..." : "Salvar Rascunho"}
           </button>
@@ -55,7 +55,7 @@ export function EncounterActions({
             type="button"
             disabled={isBusy}
             onClick={onSign}
-            className={`${HEADER_ACTION_CLASS} bg-[#1E7A84] text-white shadow-2xs hover:bg-[#17626A]`}
+            className={`${HEADER_ACTION_CLASS} bg-primary-600 text-white shadow-2xs hover:bg-primary-700`}
           >
             Assinar Prontuário
           </button>
@@ -67,7 +67,7 @@ export function EncounterActions({
           type="button"
           disabled={isTransitioning}
           onClick={onStart}
-          className={`${HEADER_ACTION_CLASS} border border-[#1E7A84] bg-[#E6F6F8] text-[#1E7A84] hover:bg-[#9ED8DF]/40`}
+          className={`${HEADER_ACTION_CLASS} border border-primary-600 bg-primary-50 text-primary-700 hover:bg-primary-200/40`}
         >
           {isTransitioning ? "Atualizando..." : "Iniciar Atendimento"}
         </button>
@@ -78,7 +78,7 @@ export function EncounterActions({
           type="button"
           disabled={isTransitioning}
           onClick={onFinish}
-          className={`${HEADER_ACTION_CLASS} bg-[#263547] text-white shadow-2xs hover:bg-[#1B2735]`}
+          className={`${HEADER_ACTION_CLASS} bg-primary-600 text-white shadow-2xs hover:bg-primary-700`}
         >
           {isTransitioning ? "Finalizando..." : "Finalizar Atendimento"}
         </button>
@@ -92,7 +92,7 @@ export function EncounterActions({
             onClick={() => {
               onClose(false);
             }}
-            className={`${HEADER_ACTION_CLASS} border border-[#263547] bg-white text-[#263547] hover:bg-[#E6F6F8]`}
+            className={`${HEADER_ACTION_CLASS} border border-primary-600 bg-white text-neutral-900 hover:bg-primary-50`}
           >
             Assinar e finalizar
           </button>
@@ -104,7 +104,7 @@ export function EncounterActions({
             onClick={() => {
               onClose(true);
             }}
-            className={`${HEADER_ACTION_CLASS} bg-[#263547] text-white shadow-2xs hover:bg-[#1B2735]`}
+            className={`${HEADER_ACTION_CLASS} bg-primary-600 text-white shadow-2xs hover:bg-primary-700`}
           >
             Assinar, finalizar e chamar próximo
           </button>

@@ -41,17 +41,17 @@ export const CLASSIFICATION_OPTIONS: readonly {
   {
     value: "NORMAL",
     label: "Normal",
-    activeClasses: "border-emerald-600 bg-emerald-600 text-white",
+    activeClasses: "border-success-600 bg-success-600 text-white",
   },
   {
     value: "ABNORMAL",
     label: "Alterado",
-    activeClasses: "border-amber-600 bg-amber-600 text-white",
+    activeClasses: "border-warning-600 bg-warning-600 text-white",
   },
   {
     value: "INCONCLUSIVE",
     label: "Inconclusivo",
-    activeClasses: "border-slate-600 bg-slate-600 text-white",
+    activeClasses: "border-neutral-600 bg-neutral-600 text-white",
   },
 ];
 
@@ -62,7 +62,7 @@ export const CLASSIFICATION_LABELS: Readonly<Record<ExamResultClassification, st
 };
 
 export const CLASSIFICATION_BADGE_CLASSES: Readonly<Record<ExamResultClassification, string>> = {
-  NORMAL: "border-emerald-200 bg-emerald-50 text-emerald-800",
-  ABNORMAL: "border-amber-300 bg-amber-50 text-amber-900",
-  INCONCLUSIVE: "border-slate-300 bg-slate-100 text-slate-700",
+  NORMAL: "border-success-200 bg-success-50 text-success-800",
+  ABNORMAL: "border-warning-300 bg-warning-50 text-warning-900",
+  INCONCLUSIVE: "border-neutral-300 bg-neutral-100 text-neutral-700",
 };

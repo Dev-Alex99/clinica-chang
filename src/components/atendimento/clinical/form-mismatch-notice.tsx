@@ -68,7 +68,7 @@ export function FormMismatchNotice({
     <div
       role="alert"
       aria-labelledby={titleId}
-      className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+      className="rounded-2xl border border-warning-300 bg-warning-50 px-4 py-3 text-sm text-warning-950"
     >
       <p id={titleId} className="font-bold">
         Formulário clínico incompatível
@@ -79,7 +79,7 @@ export function FormMismatchNotice({
         depois da conversão.
       </p>
       {conversionError !== null && (
-        <p className="mt-1 text-xs font-semibold text-red-800">{conversionError}</p>
+        <p className="mt-1 text-xs font-semibold text-danger-800">{conversionError}</p>
       )}
       <button
         type="button"
@@ -87,7 +87,7 @@ export function FormMismatchNotice({
         onClick={() => {
           setIsConfirming(true);
         }}
-        className="mt-2 min-h-10 rounded-xl bg-[#263547] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1B2735] disabled:opacity-60"
+        className="mt-2 min-h-10 rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
       >
         {isConverting ? "Convertendo..." : convertLabel}
       </button>
