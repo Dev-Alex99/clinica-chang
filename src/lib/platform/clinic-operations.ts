@@ -4,7 +4,8 @@ import { platformTransaction } from "@/db";
 import type { AppDatabase, PlatformDb } from "@/db";
 import { isClinicId, parseClinicId } from "@/db/clinic-id";
 import type { ClinicId } from "@/db/clinic-id";
-import { CLINIC_STATUSES, clinics, sessions, users } from "@/db/schema";
+import { extractPgConstraint, extractPgErrorCode } from "@/db/pg-error";
+import { CLINIC_STATUSES, clinicInvitations, clinics, sessions, users } from "@/db/schema";
 import type { ClinicStatus, UserRole } from "@/db/schema";
 import { createTenantScope } from "@/db/tenant-scope";
 import { recordAuditEvent, recordPlatformAuditEvent } from "@/lib/audit/audit-service";
@@ -171,12 +172,21 @@ export async function setClinicStatus(
 const updatePlatformAccountSchema = z
   .object({
     email: emailSchema,
+    newEmail: emailSchema.optional(),
     fullName: z.string().trim().min(3, "Full name is too short.").max(200).optional(),
     resetPassword: z.boolean().default(false),
   })
-  .refine((value) => value.fullName !== undefined || value.resetPassword, {
-    message: "Give a new full name, a password reset, or both.",
-  });
+  .refine(
+    (value) => value.fullName !== undefined || value.newEmail !== undefined || value.resetPassword,
+    { message: "Give a new full name, a new e-mail, a password reset, or any of them." },
+  );
+
+/** The unique index on `users.email`: another account took the e-mail concurrently. */
+function emailTakenConflict(error: unknown): boolean {
+  return (
+    extractPgErrorCode(error) === "23505" && extractPgConstraint(error) === "users_email_unique"
+  );
+}
 
 export type UpdatePlatformAccountInput = z.input<typeof updatePlatformAccountSchema> & {
   readonly source: ProvisioningSource;
@@ -184,47 +194,83 @@ export type UpdatePlatformAccountInput = z.input<typeof updatePlatformAccountSch
 
 /**
  * Changes an account's global data, which no clinic's ADMIN may edit once the account belongs to
- * several clinics (D2): its full name and, on request, a temporary password that must be replaced
- * at the next login (every open session is revoked). Audited as a platform event (no clinic).
+ * several clinics (D2): its full name, its login e-mail and, on request, a temporary password that
+ * must be replaced at the next login. A new e-mail or password revokes every open session. An
+ * e-mail another account uses is refused (`EMAIL_TAKEN`), also when it is taken concurrently.
+ * Audited as a platform event (no clinic), with no e-mail in it.
  */
 export async function updatePlatformAccount(
   owner: PlatformDb,
   input: UpdatePlatformAccountInput,
 ): Promise<{ readonly userId: string; readonly temporaryPassword: string | null }> {
   const parsed = updatePlatformAccountSchema.parse(input);
+  const newEmail = parsed.newEmail;
   const temporaryPassword = parsed.resetPassword ? generateTemporaryPassword() : null;
   const passwordHash = temporaryPassword === null ? null : await hashPassword(temporaryPassword);
-  return platformTransaction(owner, async (tx) => {
-    const now = new Date();
-    const [updated] = await tx
-      .update(users)
-      .set({
-        updatedAt: now,
-        ...(parsed.fullName === undefined ? {} : { fullName: parsed.fullName }),
-        ...(passwordHash === null ? {} : { passwordHash, mustChangePassword: true }),
-      })
-      .where(sql`lower(${users.email}) = ${parsed.email}`)
-      .returning({ id: users.id });
-    if (updated === undefined) {
-      throw new ClinicProvisioningError("ACCOUNT_NOT_FOUND");
-    }
-    if (passwordHash !== null) {
-      await tx
-        .update(sessions)
-        .set({ revokedAt: now })
-        .where(and(eq(sessions.userId, updated.id), isNull(sessions.revokedAt)));
-    }
-    await recordPlatformAuditEvent(tx, {
-      actorRole: PLATFORM_ACTOR_ROLE,
-      action: "PLATFORM_ACCOUNT_UPDATED",
-      resourceType: "users",
-      resourceId: updated.id,
-      metadata: {
-        source: input.source,
-        nameChanged: parsed.fullName !== undefined,
-        passwordReset: parsed.resetPassword,
-      },
+  try {
+    return await platformTransaction(owner, async (tx) => {
+      if (newEmail !== undefined) {
+        const [holder] = await tx
+          .select({ id: users.id })
+          .from(users)
+          .where(
+            and(
+              sql`lower(${users.email}) = ${newEmail}`,
+              sql`lower(${users.email}) <> ${parsed.email}`,
+            ),
+          )
+          .limit(1);
+        if (holder !== undefined) {
+          throw new ClinicProvisioningError("EMAIL_TAKEN");
+        }
+      }
+      const now = new Date();
+      const [updated] = await tx
+        .update(users)
+        .set({
+          updatedAt: now,
+          ...(parsed.fullName === undefined ? {} : { fullName: parsed.fullName }),
+          ...(newEmail === undefined ? {} : { email: newEmail }),
+          ...(passwordHash === null ? {} : { passwordHash, mustChangePassword: true }),
+        })
+        .where(sql`lower(${users.email}) = ${parsed.email}`)
+        .returning({ id: users.id });
+      if (updated === undefined) {
+        throw new ClinicProvisioningError("ACCOUNT_NOT_FOUND");
+      }
+      if (passwordHash !== null || newEmail !== undefined) {
+        await tx
+          .update(sessions)
+          .set({ revokedAt: now })
+          .where(and(eq(sessions.userId, updated.id), isNull(sessions.revokedAt)));
+      }
+      if (newEmail !== undefined) {
+        // Pending invitations follow the account: its holder accepts them with the new e-mail.
+        await tx
+          .update(clinicInvitations)
+          .set({ email: newEmail })
+          .where(
+            and(eq(clinicInvitations.email, parsed.email), isNull(clinicInvitations.acceptedAt)),
+          );
+      }
+      await recordPlatformAuditEvent(tx, {
+        actorRole: PLATFORM_ACTOR_ROLE,
+        action: "PLATFORM_ACCOUNT_UPDATED",
+        resourceType: "users",
+        resourceId: updated.id,
+        metadata: {
+          source: input.source,
+          nameChanged: parsed.fullName !== undefined,
+          passwordReset: parsed.resetPassword,
+          ...(newEmail === undefined ? {} : { emailChanged: true }),
+        },
+      });
+      return { userId: updated.id, temporaryPassword };
     });
-    return { userId: updated.id, temporaryPassword };
-  });
+  } catch (error: unknown) {
+    if (emailTakenConflict(error)) {
+      throw new ClinicProvisioningError("EMAIL_TAKEN");
+    }
+    throw error;
+  }
 }

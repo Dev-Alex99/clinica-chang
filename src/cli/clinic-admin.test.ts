@@ -148,6 +148,43 @@ describe("clinic admin command", () => {
     expect(output).toContain("Account updated: name changed.");
   });
 
+  it("update-account --new-email changes the account's e-mail and refuses one another account uses", async () => {
+    const adminEmail = `admin.${suffix()}@clinica.local`;
+    const otherEmail = `outra.${suffix()}@clinica.local`;
+    await runClinicAdmin(createArgs(`cli-${suffix()}`, randomPrefix(), adminEmail), dependencies());
+    await runClinicAdmin(createArgs(`cli-${suffix()}`, randomPrefix(), otherEmail), dependencies());
+    const newEmail = `nova.${suffix()}@clinica.local`;
+    stdout = [];
+
+    expect(
+      await runClinicAdmin(
+        ["update-account", "--email", adminEmail, "--new-email", newEmail.toUpperCase()],
+        dependencies(),
+      ),
+    ).toBe(0);
+    expect(stdout.join("")).toContain(
+      "Account updated: e-mail changed.\nEvery open session of the account was revoked.\n",
+    );
+    expect(stdout.join("")).not.toContain("@");
+
+    expect(
+      await runClinicAdmin(
+        ["update-account", "--email", newEmail, "--new-email", otherEmail],
+        dependencies(),
+      ),
+    ).toBe(1);
+    expect(stderr.join("")).toBe("Another account already uses the new e-mail.\n");
+
+    stderr = [];
+    expect(
+      await runClinicAdmin(
+        ["update-account", "--email", newEmail, "--new-email", "nao-e-email"],
+        dependencies(),
+      ),
+    ).toBe(2);
+    expect(stderr.join("")).toContain("newEmail: Invalid e-mail.");
+  });
+
   it("rejects unknown commands, missing or invalid options with usage and exit code 2", async () => {
     expect(await runClinicAdmin(["drop-clinic"], dependencies())).toBe(2);
     expect(await runClinicAdmin(["suspend"], dependencies())).toBe(2);

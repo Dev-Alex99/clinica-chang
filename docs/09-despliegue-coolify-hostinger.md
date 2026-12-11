@@ -260,9 +260,12 @@ docker exec <contenedor-app> node /app/docker/clinic-admin.cjs add-member \
 docker exec <contenedor-app> node /app/docker/clinic-admin.cjs suspend --clinic clinica-exemplo
 docker exec <contenedor-app> node /app/docker/clinic-admin.cjs reactivate --clinic clinica-exemplo
 
-# 4. Datos globales de una cuenta compartida entre clínicas (nombre, contraseña temporal).
+# 4. Datos globales de una cuenta compartida entre clínicas (nombre, correo de acceso,
+#    contraseña temporal).
 docker exec <contenedor-app> node /app/docker/clinic-admin.cjs update-account \
   --email medica@exemplo.com.br --name "Dra. Nome Correto" --reset-password
+docker exec <contenedor-app> node /app/docker/clinic-admin.cjs update-account \
+  --email medica@exemplo.com.br --new-email dra.nome@exemplo.com.br
 
 # 5. Reinicio de la verificación en dos etapas de una cuenta compartida entre clínicas.
 docker exec <contenedor-app> node /app/docker/clinic-admin.cjs reset-mfa --email medica@exemplo.com.br
@@ -278,6 +281,7 @@ docker exec <contenedor-app> node /app/docker/clinic-admin.cjs list
 - **MFA de cuentas compartidas.** La ADMIN de una clínica solo puede redefinir la verificación en dos etapas de una cuenta que pertenece únicamente a su clínica; para una cuenta compartida el panel responde que lo haga el soporte. `reset-mfa` borra el segundo factor y los códigos de recuperación y revoca todas las sesiones de la cuenta.
 - **Suspensión.** Mientras una clínica está suspendida, las sesiones de sus miembros se quedan sin clínica: la API responde `409` y las páginas llevan al selector de clínica. Sus enlaces públicos (pre-cadastro, TCLE, documentos compartidos) responden como inválidos y sus TV dejan de mostrar el panel. `reactivate` lo revierte sin que nadie tenga que volver a iniciar sesión ni emparejar las TV. Ningún dato se borra.
 - **Cuentas compartidas.** La ADMIN de una clínica no puede cambiar el nombre ni la contraseña de una cuenta que también pertenece a otra clínica. El usuario cambia su contraseña en "Trocar senha"; para el nombre, o si olvidó la contraseña, se usa `update-account`. `--reset-password` imprime una contraseña temporal una sola vez y revoca todas las sesiones abiertas de la cuenta.
+- **Cambio de correo.** Las cuentas son globales, así que su correo de acceso solo lo cambia la plataforma: `update-account --email <actual> --new-email <nuevo>`. El correo nuevo se normaliza (minúsculas, sin espacios) y se valida (un correo inválido termina con `2`). Si otra cuenta ya lo usa, incluso si lo toma a la vez que el cambio, se rechaza con código `1` sin cambiar nada. Como cambió el identificador de acceso, se revocan todas las sesiones abiertas de la cuenta, y sus invitaciones pendientes pasan al correo nuevo. La auditoría (`PLATFORM_ACCOUNT_UPDATED` con `emailChanged: true`) guarda solo el id de la cuenta, nunca los correos.
 - **Auditoría.** Cada operación queda en `audit_logs` con una acción `PLATFORM_*` (`PLATFORM_CLINIC_CREATED`, `PLATFORM_CLINIC_MEMBER_INVITED`, `PLATFORM_CLINIC_MEMBER_FORCE_LINKED`, `PLATFORM_CLINIC_SUSPENDED`, `PLATFORM_CLINIC_REACTIVATED`) y el `clinic_id` de la clínica afectada, así que su ADMIN la ve en la consola de auditoría. `PLATFORM_ACCOUNT_MFA_RESET` se registra en cada una de las clínicas de la cuenta. `PLATFORM_ACCOUNT_UPDATED` es un evento de plataforma (`clinic_id` nulo), porque la cuenta no es de una sola clínica.
 - **Códigos de salida.** `0` correcto, `1` rechazado (contract no aplicado, duplicado, miembro actual, clínica o cuenta inexistente, cuenta sin clínica, falta `MIGRATION_DATABASE_URL`), `2` comando, opción o dato inválidos.
 - **Zona horaria.** Toda la lógica usa todavía `APP_TIMEZONE` (UTC−03), así que por ahora solo se dan de alta clínicas en UTC−03 (Bahía, São Paulo).

@@ -3,7 +3,13 @@ import { and, eq, inArray } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ClinicId } from "@/db/clinic-id";
-import { auditLogs, patientOnboardingLinks, tvDisplayDevices, users } from "@/db/schema";
+import {
+  auditLogs,
+  clinicInvitations,
+  patientOnboardingLinks,
+  tvDisplayDevices,
+  users,
+} from "@/db/schema";
 import { createTenantScope } from "@/db/tenant-scope";
 import { loginWithPassword } from "@/lib/auth/login-service";
 import { createMfaTestDependencies, createTestClock } from "@/lib/auth/mfa/test-fixtures";
@@ -16,6 +22,7 @@ import { getTvDeviceByToken, hashTvDeviceToken } from "@/lib/painel/tv-device-se
 import { openTestDatabases, verificationPrefixPicker } from "@/test/test-clinic";
 import type { TestDatabases } from "@/test/test-clinic";
 import { addClinicMember, setClinicStatus, updatePlatformAccount } from "./clinic-operations";
+import { inviteClinicMemberAsOperator } from "./clinic-member-operations";
 import { provisionClinic } from "./clinic-provisioning";
 
 const clientMeta: RequestClientMetadata = {
@@ -301,5 +308,148 @@ describe("clinic operations", () => {
         ),
       );
     expect(audits).toEqual([{ clinicId: null }]);
+  });
+
+  async function accountEmail(userId: string): Promise<string> {
+    const [account] = await databases.owner
+      .select({ email: users.email })
+      .from(users)
+      .where(eq(users.id, userId));
+    if (account === undefined) {
+      throw new Error("Expected the account to exist");
+    }
+    return account.email;
+  }
+
+  async function signIn(identifier: string, password: string) {
+    return loginWithPassword(
+      { identifier, password, unlockCurrentSession: false },
+      { currentSessionToken: "", clientMeta },
+      createMfaTestDependencies(databases.app, clock),
+    );
+  }
+
+  it("changes an account's e-mail, normalised, revoking its sessions and auditing ids only", async () => {
+    const clinicId = await newClinic();
+    const secretary = await signedInSecretary(clinicId);
+    const oldEmail = await accountEmail(secretary.userId);
+    const newEmail = `nova.${suffix()}@clinica.local`;
+    const pending = await inviteClinicMemberAsOperator(databases.owner, {
+      clinic: await newClinic(),
+      email: oldEmail,
+      roles: ["SECRETARY"],
+      source: "test",
+    });
+
+    const updated = await updatePlatformAccount(databases.owner, {
+      email: oldEmail,
+      newEmail: `  ${newEmail.toUpperCase()} `,
+      source: "test",
+    });
+
+    expect(updated).toEqual({ userId: secretary.userId, temporaryPassword: null });
+    expect(await accountEmail(secretary.userId)).toBe(newEmail);
+    expect(await getSessionActor(secretary.token, { db: databases.app })).toBeNull();
+    expect(await signIn(newEmail, "Secretaria!2026")).toMatchObject({ kind: "SUCCESS" });
+    expect(await signIn(oldEmail, "Secretaria!2026")).not.toMatchObject({ kind: "SUCCESS" });
+    const invitations = await databases.owner
+      .select({ email: clinicInvitations.email })
+      .from(clinicInvitations)
+      .where(eq(clinicInvitations.clinicId, pending.clinicId));
+    expect(invitations).toEqual([{ email: newEmail }]);
+    const audits = await databases.owner
+      .select({ clinicId: auditLogs.clinicId, metadata: auditLogs.metadata })
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.resourceId, secretary.userId),
+          eq(auditLogs.action, "PLATFORM_ACCOUNT_UPDATED"),
+        ),
+      );
+    expect(audits).toEqual([
+      {
+        clinicId: null,
+        metadata: { source: "test", nameChanged: false, passwordReset: false, emailChanged: true },
+      },
+    ]);
+    expect(JSON.stringify(audits)).not.toContain("@");
+  });
+
+  it("refuses an e-mail another account uses, changing nothing", async () => {
+    const clinicId = await newClinic();
+    const first = await signedInSecretary(clinicId);
+    const second = await signedInSecretary(clinicId);
+    const firstEmail = await accountEmail(first.userId);
+    const secondEmail = await accountEmail(second.userId);
+
+    await expect(
+      updatePlatformAccount(databases.owner, {
+        email: firstEmail,
+        newEmail: secondEmail.toUpperCase(),
+        fullName: "Nome Que Não Fica",
+        source: "test",
+      }),
+    ).rejects.toMatchObject({ code: "EMAIL_TAKEN" });
+
+    expect(await accountEmail(first.userId)).toBe(firstEmail);
+    expect(await getSessionActor(first.token, { db: databases.app })).not.toBeNull();
+  });
+
+  it("lets only one of two accounts racing to the same new e-mail take it; the other is refused", async () => {
+    const clinicId = await newClinic();
+    const first = await signedInSecretary(clinicId);
+    const second = await signedInSecretary(clinicId);
+    const newEmail = `disputada.${suffix()}@clinica.local`;
+    const currentEmails = [await accountEmail(first.userId), await accountEmail(second.userId)];
+
+    const results = await Promise.allSettled(
+      currentEmails.map((email) =>
+        updatePlatformAccount(databases.owner, { email, newEmail, source: "test" }),
+      ),
+    );
+
+    const fulfilled = results.filter((result) => result.status === "fulfilled");
+    const rejected = results.filter((result) => result.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0]?.reason).toMatchObject({ code: "EMAIL_TAKEN" });
+    const emails = [await accountEmail(first.userId), await accountEmail(second.userId)];
+    expect(emails.filter((email) => email === newEmail)).toHaveLength(1);
+  });
+
+  it("refuses the change when another account takes the e-mail after it was checked", async () => {
+    const clinicId = await newClinic();
+    const first = await signedInSecretary(clinicId);
+    const second = await signedInSecretary(clinicId);
+    const firstEmail = await accountEmail(first.userId);
+    const newEmail = `tomada.${suffix()}@clinica.local`;
+
+    let change: Promise<unknown> = Promise.resolve(null);
+    await databases.owner.transaction(async (tx) => {
+      // The other account holds the e-mail uncommitted, so the change's check cannot see it
+      // and its update waits on the unique index until this commits.
+      await tx.update(users).set({ email: newEmail }).where(eq(users.id, second.userId));
+      change = updatePlatformAccount(databases.owner, {
+        email: firstEmail,
+        newEmail,
+        source: "test",
+      }).catch((error: unknown) => error);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+
+    expect(await change).toMatchObject({ code: "EMAIL_TAKEN" });
+    expect(await accountEmail(first.userId)).toBe(firstEmail);
+    expect(await accountEmail(second.userId)).toBe(newEmail);
+    expect(await getSessionActor(first.token, { db: databases.app })).not.toBeNull();
+  });
+
+  it("refuses an e-mail change for an e-mail nobody has", async () => {
+    await expect(
+      updatePlatformAccount(databases.owner, {
+        email: `ninguem.${suffix()}@clinica.local`,
+        newEmail: `outra.${suffix()}@clinica.local`,
+        source: "test",
+      }),
+    ).rejects.toMatchObject({ code: "ACCOUNT_NOT_FOUND" });
   });
 });

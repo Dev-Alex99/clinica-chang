@@ -42,9 +42,11 @@ export const CLINIC_ADMIN_USAGE = `Usage:
   clinic-admin suspend --clinic <id|slug>
   clinic-admin reactivate --clinic <id|slug>
       A suspended clinic has no working sessions, public links or TVs until reactivated.
-  clinic-admin update-account --email <e-mail> [--name <full name>] [--reset-password]
-      Renames an account or gives it a temporary password (revoking its sessions):
-      the global data no clinic's ADMIN may edit on an account shared between clinics.
+  clinic-admin update-account --email <e-mail> [--name <full name>] [--new-email <e-mail>]
+                             [--reset-password]
+      Renames an account, changes its login e-mail or gives it a temporary password (a new
+      e-mail or password revokes its sessions): the global data no clinic's ADMIN may edit on
+      an account shared between clinics. An e-mail another account uses is refused.
   clinic-admin reset-mfa --email <e-mail>
       Clears an account's second factor and recovery codes and revokes its sessions: the
       only way for an account shared between clinics, whose factor no clinic's ADMIN may reset.
@@ -68,6 +70,7 @@ const OPTIONS = {
   "admin-name": { type: "string" },
   clinic: { type: "string" },
   email: { type: "string" },
+  "new-email": { type: "string" },
   name: { type: "string" },
   role: { type: "string", multiple: true },
   "reset-password": { type: "boolean" },
@@ -91,7 +94,7 @@ const COMMAND_OPTIONS: Readonly<Record<string, readonly OptionName[]>> = {
   "add-member": ["clinic", "email", "name", "role", "force-link"],
   suspend: ["clinic"],
   reactivate: ["clinic"],
-  "update-account": ["email", "name", "reset-password"],
+  "update-account": ["email", "name", "new-email", "reset-password"],
   "reset-mfa": ["email"],
   list: [],
 };
@@ -225,23 +228,27 @@ async function runUpdateAccount(
   deps: ClinicAdminDependencies,
 ): Promise<number> {
   const resetPassword = values["reset-password"] === true;
+  const newEmail = values["new-email"];
   const result = await updatePlatformAccount(deps.owner, {
     email: required(values, "email"),
     ...(values.name === undefined ? {} : { fullName: values.name }),
+    ...(newEmail === undefined ? {} : { newEmail }),
     resetPassword,
     source: "cli",
   });
   const changes = [
     values.name === undefined ? null : "name changed",
+    newEmail === undefined ? null : "e-mail changed",
     resetPassword ? "password reset" : null,
   ];
   deps.stdout.write(
     `Account updated: ${changes.filter((change) => change !== null).join(", ")}.\n`,
   );
   if (result.temporaryPassword !== null) {
-    deps.stdout.write(
-      `Temporary password (shown once): ${result.temporaryPassword}\nEvery open session of the account was revoked.\n`,
-    );
+    deps.stdout.write(`Temporary password (shown once): ${result.temporaryPassword}\n`);
+  }
+  if (result.temporaryPassword !== null || newEmail !== undefined) {
+    deps.stdout.write("Every open session of the account was revoked.\n");
   }
   return EXIT_OK;
 }
