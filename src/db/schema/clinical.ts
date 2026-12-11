@@ -69,6 +69,8 @@ export const clinicalRecords = pgTable(
     contentHash: char("content_hash", { length: 64 }),
     /** Editor instance that last saved the draft, so its own retries are not seen as conflicts. */
     lastEditorId: uuid("last_editor_id"),
+    /** Copy-forward provenance (spec 03, D7), validated with `copyForwardProvenanceSchema`; frozen on signature. */
+    copyForward: jsonb("copy_forward").$type<Record<string, unknown> | null>(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },

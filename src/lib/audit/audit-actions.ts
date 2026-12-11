@@ -50,6 +50,7 @@ export const AUDIT_ACTIONS = {
   CLINICAL_RECORD_UPDATED: "Prontuário médico atualizado",
   CLINICAL_RECORD_SIGNED: "Prontuário médico assinado",
   CLINICAL_RECORD_FORM_CONVERTED: "Formulário clínico do prontuário convertido",
+  CLINICAL_RECORD_COPY_FORWARDED: "Seções copiadas da última consulta para o prontuário",
   CLINICAL_ADDENDUM_CREATED: "Adendo ao prontuário médico registrado",
   PATIENT_ALLERGIES_VIEWED: "Alergias do paciente consultadas",
   PATIENT_ALLERGY_CREATED: "Alergia registrada",

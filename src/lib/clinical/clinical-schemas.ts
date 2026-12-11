@@ -5,6 +5,7 @@ import {
   ALLERGY_STATUSES,
   CONDITION_STATUSES,
 } from "@/db/schema/enums";
+import { copyForwardProvenanceSchema } from "./copy-forward";
 import { VITAL_SIGN_DEFINITIONS } from "./vital-sign-codes";
 import type { VitalSignCode } from "./vital-sign-codes";
 
@@ -189,6 +190,8 @@ export const updateClinicalRecordSchema = z
     secondaryCid10Codes: z.array(clinicalCodeSchema).max(20).optional(),
     ciap2Codes: z.array(clinicalCodeSchema).max(20).optional(),
     specialtyPayload: specialtyPayloadSchema.optional(),
+    /** Copy-forward provenance (spec 03, D7), written by the autosave. */
+    copyForward: copyForwardProvenanceSchema.nullable().optional(),
   })
   .refine(
     (data) =>
@@ -200,7 +203,8 @@ export const updateClinicalRecordSchema = z
       data.primaryCid10Code !== undefined ||
       data.secondaryCid10Codes !== undefined ||
       data.ciap2Codes !== undefined ||
-      data.specialtyPayload !== undefined,
+      data.specialtyPayload !== undefined ||
+      data.copyForward !== undefined,
     {
       message: "Informe ao menos um campo para atualização do prontuário.",
     },

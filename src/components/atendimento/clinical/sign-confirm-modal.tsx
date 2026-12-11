@@ -1,9 +1,13 @@
 "use client";
 
 import { ModalDialog } from "@/components/shared/modal-dialog";
+import type { CopyForwardSectionKey } from "@/lib/clinical/copy-forward";
+import { CopiedSectionsWarning } from "./copied-sections-warning";
 
 export interface SignConfirmModalProps {
   readonly isSigning: boolean;
+  /** Sections copied from the last consultation and not edited since: a warning, never a block. */
+  readonly uneditedCopiedSections?: readonly CopyForwardSectionKey[];
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
 }
@@ -11,6 +15,7 @@ export interface SignConfirmModalProps {
 /** CFM immutability confirmation shown before a prontuário is signed. */
 export function SignConfirmModal({
   isSigning,
+  uneditedCopiedSections = [],
   onCancel,
   onConfirm,
 }: SignConfirmModalProps) {
@@ -32,6 +37,11 @@ export function SignConfirmModal({
         Qualquer correção ou complementação futura poderá ser registrada como um{" "}
         <strong>Adendo</strong>.
       </p>
+      {uneditedCopiedSections.length > 0 && (
+        <div className="mt-3">
+          <CopiedSectionsWarning sections={uneditedCopiedSections} />
+        </div>
+      )}
 
       <div className="mt-5 flex justify-end gap-2.5">
         <button

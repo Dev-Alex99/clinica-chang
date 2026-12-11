@@ -1,4 +1,5 @@
 import type { SpecialtyPayload, VitalsInput } from "@/lib/clinical/clinical-schemas";
+import type { CopyForwardProvenance } from "@/lib/clinical/copy-forward";
 import { createDefaultSpecialtyPayload } from "@/lib/clinical/specialty-form-key";
 import type { MedicalFormKey } from "@/lib/clinical/specialty-form-key";
 import { VITAL_SIGN_CODES, VITAL_SIGN_DEFINITIONS } from "@/lib/clinical/vital-sign-codes";
@@ -17,6 +18,8 @@ export interface SoapDraft {
   /** The "Sinais vitais" section of O, common to every medical specialty. */
   readonly vitalSigns: VitalsInput;
   readonly specialtyPayload: SpecialtyPayload;
+  /** Sections copied from the last consultation (spec 03, D7); saved with the next PATCH. */
+  readonly copyForward: CopyForwardProvenance | null;
 }
 
 /** The numeric vital signs of a stored snapshot; anything else in it is left behind. */
@@ -60,6 +63,7 @@ export function draftFromRecord(record: ClinicalRecordDto): SoapDraft {
         (record.specialtyPayload.specialty === "CLINICA_GERAL" ? record.specialtyPayload.vitals : null),
     ),
     specialtyPayload: withoutLegacyVitals(record.specialtyPayload),
+    copyForward: record.copyForward ?? null,
   };
 }
 
@@ -80,6 +84,7 @@ export function emptyDraft(formKey: MedicalFormKey): SoapDraft {
     ciap2Codes: [],
     vitalSigns: {},
     specialtyPayload: createDefaultSpecialtyPayload(formKey),
+    copyForward: null,
   };
 }
 

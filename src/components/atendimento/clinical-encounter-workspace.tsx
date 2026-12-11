@@ -25,12 +25,15 @@ import {
   UNEXPECTED_RESPONSE_MESSAGE,
 } from "./clinical/api-schemas";
 import { ContextSidebar } from "./clinical/context-sidebar";
+import { SpecialtyCopyForwardStrip } from "./clinical/copy-forward-controls";
+import { uneditedCopiedSections } from "./clinical/copy-forward-draft";
 import type { ContextSidebarHandle } from "./clinical/context-sidebar";
 import { DraftAutosave } from "./clinical/draft-autosave";
 import type { DraftAutosaveHandle } from "./clinical/draft-autosave";
 import { createDraftStore } from "./clinical/draft-store";
 import { EncounterActions, HEADER_ACTION_CLASS } from "./clinical/encounter-actions";
 import { EncounterHeader } from "./clinical/encounter-header";
+import { FeedbackMessage } from "./clinical/feedback-message";
 import { FormMismatchNotice } from "./clinical/form-mismatch-notice";
 import { usePromoteCode } from "./clinical/promote-code";
 import { ReferralPopover, ScheduleReturnButton } from "./clinical/referral-popover";
@@ -41,9 +44,9 @@ import { SpecialtySection } from "./clinical/specialty-section";
 import { proposedFollowUpDays } from "./clinical/close-encounter-dialog";
 import { useCloseEncounter } from "./clinical/use-close-encounter";
 import { appendObjectiveLine } from "./clinical/text-append";
-import { FeedbackMessage } from "./clinical/feedback-message";
 import { extractApiErrorMessage } from "./clinical/types";
 import type { ClinicalRecordDto, EncounterWorkspaceData } from "./clinical/types";
+import { useCopyForwardSource } from "./clinical/use-copy-forward-source";
 import { useWorkspaceShortcuts } from "./clinical/workspace-shortcuts";
 
 interface ClinicalEncounterWorkspaceProps {
@@ -142,6 +145,7 @@ function EncounterWorkspace({
 
   const isSigned = record?.status === "SIGNED";
   const canEditDraft = !isSigned && !isLoadingRecord && recordLoadError === null;
+  const copySource = useCopyForwardSource(record?.id ?? null, canEditDraft);
 
   const hydrateFromRecord = useCallback(
     (loaded: ClinicalRecordDto): void => {
@@ -221,13 +225,13 @@ function EncounterWorkspace({
     }
 
     try {
-      const bodyPayload = recordPayloadFromDraft(store.getSnapshot());
-      const url =
-        current === null ? "/api/v1/clinical-records" : `/api/v1/clinical-records/${current.id}`;
+      const draft = store.getSnapshot();
+      const bodyPayload = recordPayloadFromDraft(draft);
+      const url = current === null ? "/api/v1/clinical-records" : `/api/v1/clinical-records/${current.id}`;
       const requestBody =
         current === null
           ? { encounterId: encounter.id, patientId: encounter.patient.id, ...bodyPayload }
-          : { ...bodyPayload, expectedUpdatedAt: current.updatedAt, editorId };
+          : { ...bodyPayload, copyForward: draft.copyForward ?? undefined, expectedUpdatedAt: current.updatedAt, editorId };
 
       const response = await apiFetch(url, {
         method: current === null ? "POST" : "PATCH",
@@ -240,24 +244,17 @@ function EncounterWorkspace({
       if (!response.ok) {
         const mismatch = specialtyFormMismatchResponseSchema.safeParse(json);
         if (mismatch.success) setFormMismatch(mismatch.data.error.message);
-        return fail(
-          extractApiErrorMessage(json, "Não foi possível salvar o rascunho."),
-          outcomeForStatus(response.status),
-        );
+        return fail(extractApiErrorMessage(json, "Não foi possível salvar o rascunho."), outcomeForStatus(response.status));
       }
 
       const parsed = clinicalRecordResponseSchema.safeParse(json);
-      if (!parsed.success) {
-        return fail(UNEXPECTED_RESPONSE_MESSAGE, "rejected");
-      }
+      if (!parsed.success) return fail(UNEXPECTED_RESPONSE_MESSAGE, "rejected");
 
       const saved = parsed.data.data;
       recordRef.current = saved;
       setRecord(saved);
       setSaveProblem(null);
-      if (isManual) {
-        setFeedbackSuccess("Rascunho do prontuário salvo com sucesso.");
-      }
+      if (isManual) setFeedbackSuccess("Rascunho do prontuário salvo com sucesso.");
       return "saved";
     } catch {
       return fail("Erro de comunicação ao salvar o rascunho do prontuário.", "retry");
@@ -304,6 +301,7 @@ function EncounterWorkspace({
     encounterVersion,
     saveForSignature,
     draftFollowUpDays: () => draftFollowUpDays(store.getSnapshot()),
+    uneditedCopiedSections: () => uneditedCopiedSections(store.getSnapshot()),
     onError: (message) => showFeedback(message, null),
     onClosed: (result, callNext) => {
       if (callNext) {
@@ -540,7 +538,9 @@ function EncounterWorkspace({
                 isSigned={isSigned}
                 draftUpdatedAt={record !== null && !isSigned ? record.updatedAt : null}
                 onPromoteCode={promoteCode}
+                copySource={copySource}
               />
+              <SpecialtyCopyForwardStrip store={store} formKey={formKey} source={copySource} disabled={isSigned} />
               <SpecialtySection
                 store={store}
                 patientId={encounter.patient.id}
@@ -571,6 +571,7 @@ function EncounterWorkspace({
       {showSignConfirmModal && (
         <SignConfirmModal
           isSigning={isSigning}
+          uneditedCopiedSections={uneditedCopiedSections(store.getSnapshot())}
           onCancel={() => setShowSignConfirmModal(false)}
           onConfirm={() => void handleConfirmSign()}
         />

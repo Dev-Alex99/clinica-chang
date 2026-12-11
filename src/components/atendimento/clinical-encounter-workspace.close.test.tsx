@@ -13,6 +13,7 @@ import {
   serverDraftRecord,
   SUMMARY_URL,
 } from "@/test/fixtures/clinical-workspace";
+import type { CopyForwardProvenance } from "@/lib/clinical/copy-forward";
 import { renderInClinic } from "@/test/render-in-clinic";
 import { ClinicalEncounterWorkspace } from "./clinical-encounter-workspace";
 import type { EncounterWorkspaceData } from "./clinical/types";
@@ -42,17 +43,20 @@ function issuedPrescription() {
 }
 
 /** The workspace API plus the close endpoint; returns the bodies the close received. */
-function fakeApi(options: { readonly activeProblemCodes?: readonly string[] } = {}): unknown[] {
+function fakeApi(
+  options: { readonly activeProblemCodes?: readonly string[]; readonly copyForward?: CopyForwardProvenance } = {},
+): unknown[] {
   const closes: unknown[] = [];
+  const record = { ...serverDraftRecord(), copyForward: options.copyForward ?? null };
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof fetch>(async (input, init) => {
       const url = String(input);
       if (url === RECORD_URL) {
-        return jsonResponse({ data: [serverDraftRecord()] });
+        return jsonResponse({ data: [record] });
       }
       if (url === SAVE_URL && init?.method === "PATCH") {
-        return jsonResponse({ data: serverDraftRecord() });
+        return jsonResponse({ data: record });
       }
       if (url === DOCUMENTS_URL) {
         return jsonResponse({ data: [issuedPrescription()] });
@@ -153,5 +157,38 @@ describe("Assinar, finalizar e chamar próximo (spec 03, D10)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
 
     expect(within(dialog).queryByRole("checkbox", { name: /aos problemas ativos/ })).toBeNull();
+  });
+
+  it("warns about the copied sections not yet reviewed, as the sign modal does, without blocking the close", async () => {
+    const closes = fakeApi({
+      copyForward: {
+        sourceRecordId: "0193a1b2-0000-7000-8000-0000000000c1",
+        sections: [
+          { key: "subjective", copiedAt: "2026-12-10T12:05:30.000Z", editedAfterCopy: false },
+          { key: "assessment", copiedAt: "2026-12-10T12:05:30.000Z", editedAfterCopy: true },
+        ],
+      },
+    });
+    const user = await openWorkspace();
+
+    await user.click(screen.getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
+    const dialog = await screen.findByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
+    const warning = within(dialog).getByRole("note", { name: "Seções copiadas da última consulta sem revisão" });
+    expect(within(warning).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["S — Subjetivo"]);
+    await user.click(within(dialog).getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
+
+    await vi.waitFor(() => {
+      expect(closes).toHaveLength(1);
+    });
+  });
+
+  it("shows no copy warning when nothing was copied", async () => {
+    fakeApi();
+    const user = await openWorkspace();
+
+    await user.click(screen.getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
+    const dialog = await screen.findByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
+
+    expect(within(dialog).queryByRole("note")).toBeNull();
   });
 });

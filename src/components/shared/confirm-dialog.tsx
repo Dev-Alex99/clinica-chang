@@ -11,6 +11,8 @@ export interface ConfirmDialogProps {
   readonly onCancel: () => void;
   /** `danger` (default) for destructive actions; `primary` for a confirmation that loses nothing. */
   readonly tone?: "danger" | "primary";
+  /** An alternative to the confirmation, e.g. "Acrescentar ao final" beside "Substituir". */
+  readonly secondaryAction?: { readonly label: string; readonly onSelect: () => void } | undefined;
 }
 
 const CONFIRM_TONE_CLASS = {
@@ -25,6 +27,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   tone = "danger",
+  secondaryAction,
 }: ConfirmDialogProps) {
   const titleId = useId();
   return (
@@ -46,6 +49,15 @@ export function ConfirmDialog({
         >
           Cancelar
         </button>
+        {secondaryAction !== undefined && (
+          <button
+            type="button"
+            onClick={secondaryAction.onSelect}
+            className="min-h-10 rounded-xl border border-[#1E7A84] bg-white px-4 py-2 text-sm font-semibold text-[#1E7A84] hover:bg-[#E6F6F8]"
+          >
+            {secondaryAction.label}
+          </button>
+        )}
         <button
           type="button"
           onClick={onConfirm}

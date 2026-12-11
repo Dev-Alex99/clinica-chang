@@ -3,6 +3,8 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { ModalDialog } from "@/components/shared/modal-dialog";
+import type { CopyForwardSectionKey } from "@/lib/clinical/copy-forward";
+import { CopiedSectionsWarning } from "./copied-sections-warning";
 
 export interface CloseEncounterChoice {
   readonly followUp: { readonly days: number } | null;
@@ -18,8 +20,8 @@ export interface CloseEncounterContext {
   readonly documents: readonly string[] | null;
   /** Return proposed by default: the prontuário's "Retorno em" or the specialty's default. */
   readonly defaultFollowUpDays: number | null;
-  /** SOAP sections copied from a previous consultation and not edited since (copy-forward, D7). */
-  readonly uncheckedCopiedSections: readonly string[];
+  /** Sections copied from the last consultation and not edited since (copy-forward, D7). */
+  readonly uneditedCopiedSections: readonly CopyForwardSectionKey[];
 }
 
 export interface CloseEncounterDialogProps {
@@ -105,11 +107,7 @@ export function CloseEncounterDialog({ context, callNext, isClosing, onCancel, o
           </dd>
         </dl>
 
-        {context.uncheckedCopiedSections.length > 0 && (
-          <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-            Seções copiadas da consulta anterior e não revisadas: {context.uncheckedCopiedSections.join(", ")}.
-          </p>
-        )}
+        <CopiedSectionsWarning sections={context.uneditedCopiedSections} />
 
         <fieldset className="space-y-2 rounded-xl border border-[#C3E7EC] p-3">
           <legend className="px-1 text-xs font-semibold text-[#263547]">Retorno</legend>

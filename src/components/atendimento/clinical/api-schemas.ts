@@ -16,6 +16,7 @@ import {
   controlledClassificationSchema,
 } from "@/lib/catalogs/controlled-substances";
 import { specialtyPayloadSchema } from "@/lib/clinical/clinical-schemas";
+import { copyForwardProvenanceSchema, copyForwardSourceSchema } from "@/lib/clinical/copy-forward";
 import { MEDICAL_FORM_KEYS } from "@/lib/clinical/specialty-form-key";
 import { CONSENT_TERM_LIST_STATUSES } from "@/lib/consents/consent-term-status";
 import { PRESCRIPTION_CATEGORIES } from "@/lib/documents/prescription-issuance-policy";
@@ -75,6 +76,7 @@ export const clinicalRecordDtoSchema = z.object({
   vitalSigns: z.record(z.unknown()).nullable(),
   schemaVersion: z.string(),
   specialtyPayload: specialtyPayloadSchema,
+  copyForward: copyForwardProvenanceSchema.nullish(),
   status: z.enum(CLINICAL_RECORD_STATUSES),
   signedAt: z.string().nullable(),
   contentHash: z.string().nullable(),
@@ -92,6 +94,11 @@ export const clinicalRecordListResponseSchema = z.object({
 
 export const clinicalRecordResponseSchema = z.object({
   data: clinicalRecordDtoSchema,
+});
+
+/** `GET /clinical-records/:id/copy-forward-source`: `null` when the patient has no signed consultation. */
+export const copyForwardSourceResponseSchema = z.object({
+  data: copyForwardSourceSchema.nullable(),
 });
 
 /** `POST /clinical-records/:id/convert-form`: the old form's fields, as appended to the Objetivo. */

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { z } from "zod";
 import { CLINICAL_DOCUMENT_TYPE_LABELS } from "@/components/recepcao/types";
 import { apiFetch } from "@/lib/client/api-fetch";
+import type { CopyForwardSectionKey } from "@/lib/clinical/copy-forward";
 import { clinicalDocumentListResponseSchema, UNEXPECTED_RESPONSE_MESSAGE } from "./api-schemas";
 import { CloseEncounterDialog, proposedFollowUpDays } from "./close-encounter-dialog";
 import type { CloseEncounterChoice, CloseEncounterContext } from "./close-encounter-dialog";
@@ -32,6 +33,8 @@ export interface UseCloseEncounterOptions {
   readonly saveForSignature: () => Promise<ClinicalRecordDto | null>;
   /** The "Retorno em" of the draft's clinical form, when it has one. */
   readonly draftFollowUpDays: () => number | null;
+  /** The draft's copied sections not edited since the copy, warned about in the confirmation. */
+  readonly uneditedCopiedSections: () => readonly CopyForwardSectionKey[];
   readonly onError: (message: string) => void;
   readonly onClosed: (result: CloseEncounterResultDto, callNext: boolean) => void;
 }
@@ -76,8 +79,7 @@ async function loadContext(
             .map((document) => document.payload.title ?? CLINICAL_DOCUMENT_TYPE_LABELS[document.documentType])
         : null,
     defaultFollowUpDays: proposedFollowUpDays(options.draftFollowUpDays(), options.specialtyFollowUpDays),
-    // Copy-forward provenance arrives with ticket 11; until then no section is a copy.
-    uncheckedCopiedSections: [],
+    uneditedCopiedSections: options.uneditedCopiedSections(),
   };
 }
 

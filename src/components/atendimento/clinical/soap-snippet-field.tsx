@@ -24,6 +24,8 @@ interface SoapSnippetFieldProps {
   readonly onSnippetSaved: () => void;
   /** Structured fields of the section, under its text (the vital signs of O). */
   readonly children?: ReactNode;
+  /** Shown beside the label: the copy-forward button and badge. */
+  readonly labelAccessory?: ReactNode;
 }
 
 interface Range {
@@ -47,6 +49,7 @@ export function SoapSnippetField({
   snippets,
   onSnippetSaved,
   children,
+  labelAccessory,
 }: SoapSnippetFieldProps) {
   const value = useDraftField(store, field);
   const inputId = `soap-${field}`;
@@ -112,10 +115,11 @@ export function SoapSnippetField({
 
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between gap-2">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
         <label htmlFor={inputId} className="block text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
           {label}
         </label>
+        {labelAccessory}
         {!disabled && (
           <span className="flex items-center gap-1">
             <button

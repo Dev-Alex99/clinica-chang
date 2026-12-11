@@ -41,6 +41,7 @@ import {
 } from "./clinical-errors";
 import { computeAddendumContentHash } from "./clinical-content-hash";
 import { signClinicalRecordInTx } from "./clinical-sign";
+import { prepareCopyForwardProvenance } from "./copy-forward-service";
 import { assertPayloadMatchesEncounterForm, parsePersistedSpecialtyPayload } from "./specialty-form-guard";
 import { schemaVersionKeyFor } from "./specialty-form-key";
 
@@ -556,11 +557,7 @@ export async function updateClinicalRecord(
       await assertPayloadMatchesEncounterForm(tx, existing.encounterId, parsed.specialtyPayload);
     }
 
-    await validateCid10CodesExist(
-      tx,
-      parsed.primaryCid10Code,
-      parsed.secondaryCid10Codes,
-    );
+    await validateCid10CodesExist(tx, parsed.primaryCid10Code, parsed.secondaryCid10Codes);
     await validateCiap2CodesExist(tx, parsed.ciap2Codes);
 
     const updateValues: Partial<typeof clinicalRecords.$inferInsert> = {
@@ -589,6 +586,9 @@ export async function updateClinicalRecord(
       assign("secondaryCid10Codes", parsed.secondaryCid10Codes);
     }
     if (parsed.ciap2Codes !== undefined) assign("ciap2Codes", parsed.ciap2Codes);
+    if (parsed.copyForward !== undefined) {
+      assign("copyForward", await prepareCopyForwardProvenance(tx, actor, existing, parsed.copyForward, clientMeta));
+    }
     if (parsed.specialtyPayload !== undefined) {
       assign("specialtyPayload", parsed.specialtyPayload);
       assign("schemaVersion", schemaVersionKeyFor(parsed.specialtyPayload));
@@ -601,10 +601,7 @@ export async function updateClinicalRecord(
       }
     }
 
-    await tx
-      .update(clinicalRecords)
-      .set(updateValues)
-      .where(eq(clinicalRecords.id, recordId));
+    await tx.update(clinicalRecords).set(updateValues).where(eq(clinicalRecords.id, recordId));
 
     await recordAuditEvent(tx, {
       actorId: actor.userId,
