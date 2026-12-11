@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { EncounterStatus } from "@/db/schema/enums";
 import { MEDICAL_FORM_KEY_LABELS } from "@/lib/clinical/specialty-form-key";
 import type { MedicalFormKey } from "@/lib/clinical/specialty-form-key";
@@ -32,6 +32,7 @@ import { createDraftStore } from "./clinical/draft-store";
 import { EncounterActions, HEADER_ACTION_CLASS } from "./clinical/encounter-actions";
 import { EncounterHeader } from "./clinical/encounter-header";
 import { FormMismatchNotice } from "./clinical/form-mismatch-notice";
+import { usePromoteCode } from "./clinical/promote-code";
 import { ReferralPopover, ScheduleReturnButton } from "./clinical/referral-popover";
 import { SignConfirmModal } from "./clinical/sign-confirm-modal";
 import { draftFromRecord, emptyDraft, recordPayloadFromDraft, serializeDraft } from "./clinical/soap-draft";
@@ -123,6 +124,13 @@ function EncounterWorkspace({
     );
     setShowQuickScheduleModal(true);
   }
+
+  const [summaryRefreshKey, refreshSummary] = useReducer((count: number) => count + 1, 0);
+  const promoteCode = usePromoteCode({
+    ensureRecordId: async () =>
+      recordRef.current?.id ?? ((await saveDraft("auto", true)) ? (recordRef.current?.id ?? null) : null),
+    onPromoted: refreshSummary,
+  });
 
   const isSigned = record?.status === "SIGNED";
   const canEditDraft = !isSigned && !isLoadingRecord && recordLoadError === null;
@@ -383,7 +391,12 @@ function EncounterWorkspace({
 
   return (
     <div className="space-y-4">
-      <EncounterHeader encounter={encounter} encounterStatus={encounterStatus} isSigned={isSigned}>
+      <EncounterHeader
+        encounter={encounter}
+        encounterStatus={encounterStatus}
+        isSigned={isSigned}
+        summaryRefreshKey={summaryRefreshKey}
+      >
         <ScheduleReturnButton
           onClick={() => {
             openQuickReturnSchedule(30, encounter.specialty.id);
@@ -495,6 +508,7 @@ function EncounterWorkspace({
                 patientBirthDate={encounter.patient.birthDate}
                 isSigned={isSigned}
                 draftUpdatedAt={record !== null && !isSigned ? record.updatedAt : null}
+                onPromoteCode={promoteCode}
               />
               <SpecialtySection
                 store={store}

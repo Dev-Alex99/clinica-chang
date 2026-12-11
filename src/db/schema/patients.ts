@@ -18,6 +18,9 @@ import { generateUuidV7 } from "../uuid";
 import { users } from "./auth";
 import { ciap2Codes, cid10Codes } from "./catalogs";
 import { professionals } from "./clinic";
+// Cycle with ./clinical (which references patients): both sides read the other only inside the
+// lazy foreign-key callbacks, never while the module is being evaluated.
+import { clinicalRecords } from "./clinical";
 import {
   allergyCategoryEnum,
   allergySeverityEnum,
@@ -152,10 +155,17 @@ export const patientConditions = pgTable(
     notes: text("notes"),
     recordedBy: uuid("recorded_by")
       .notNull(),
+    /** The prontuário whose CID or CIAP code was promoted to this problem (spec 03, D4). */
+    sourceClinicalRecordId: uuid("source_clinical_record_id"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "fk_patient_conditions_source_clinical_record_id",
+      columns: [table.clinicId, table.sourceClinicalRecordId],
+      foreignColumns: [clinicalRecords.clinicId, clinicalRecords.id],
+    }),
     foreignKey({
       name: "fk_patient_conditions_patient_id",
       columns: [table.clinicId, table.patientId],

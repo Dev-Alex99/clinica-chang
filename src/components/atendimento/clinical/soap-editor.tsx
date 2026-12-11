@@ -3,6 +3,7 @@
 import { memo, useCallback } from "react";
 import { CodeAutocomplete } from "./code-autocomplete";
 import type { ClinicalCodes } from "./clinical-codes";
+import type { PromoteCode } from "./promote-code";
 import { useDraftField } from "./draft-store";
 import type { DraftStore } from "./draft-store";
 import { SoapSnippetField } from "./soap-snippet-field";
@@ -50,6 +51,8 @@ interface SoapEditorProps {
   readonly isSigned: boolean;
   /** `updatedAt` of the saved draft, or `null` before the first save and once signed. */
   readonly draftUpdatedAt: string | null;
+  /** Promotes a code chip to an active problem of the patient (spec 03, D4). */
+  readonly onPromoteCode?: PromoteCode;
 }
 
 /** The SOAP sections and their codes. Each section re-renders only when its own text changes. */
@@ -58,6 +61,7 @@ export const SoapEditor = memo(function SoapEditor({
   patientBirthDate,
   isSigned,
   draftUpdatedAt,
+  onPromoteCode,
 }: SoapEditorProps) {
   const { snippets, reload } = useSoapSnippets(!isSigned);
   return (
@@ -113,7 +117,7 @@ export const SoapEditor = memo(function SoapEditor({
         ))}
       </div>
 
-      <SoapCodes store={store} disabled={isSigned} />
+      <SoapCodes store={store} disabled={isSigned} onPromote={onPromoteCode} />
     </section>
   );
 });
@@ -121,10 +125,11 @@ export const SoapEditor = memo(function SoapEditor({
 interface SoapCodesProps {
   readonly store: DraftStore;
   readonly disabled: boolean;
+  readonly onPromote: PromoteCode | undefined;
 }
 
 /** CID-10 and CIAP-2 codes of the draft. */
-function SoapCodes({ store, disabled }: SoapCodesProps) {
+function SoapCodes({ store, disabled, onPromote }: SoapCodesProps) {
   const primaryCid10Code = useDraftField(store, "primaryCid10Code");
   const secondaryCid10Codes = useDraftField(store, "secondaryCid10Codes");
   const ciap2Codes = useDraftField(store, "ciap2Codes");
@@ -141,7 +146,7 @@ function SoapCodes({ store, disabled }: SoapCodesProps) {
 
   return (
     <div className="mt-4 border-t border-[#E6F6F8] pt-3">
-      <CodeAutocomplete codes={codes} disabled={disabled} onChange={handleChange} />
+      <CodeAutocomplete codes={codes} disabled={disabled} onChange={handleChange} onPromote={onPromote} />
     </div>
   );
 }

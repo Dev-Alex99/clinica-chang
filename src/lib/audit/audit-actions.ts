@@ -61,6 +61,7 @@ export const AUDIT_ACTIONS = {
   PATIENT_SUMMARY_VIEWED: "Resumo do paciente consultado",
   PATIENT_CONDITION_CREATED: "Problema de saúde registrado",
   PATIENT_CONDITION_UPDATED: "Problema de saúde atualizado",
+  PATIENT_CONDITION_PROMOTED_FROM_RECORD: "Problema de saúde adicionado a partir do prontuário",
   PATIENT_MEDICATIONS_VIEWED: "Medicamentos em uso consultados",
   PATIENT_MEDICATION_CREATED: "Medicamento em uso registrado",
   PATIENT_MEDICATION_UPDATED: "Medicamento em uso atualizado",
