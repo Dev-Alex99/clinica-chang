@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { LEGACY_CLINIC_ID } from "../src/db/clinic-id";
 import { DEMO_IDS } from "../src/db/seed-demo-ids";
 import { expectNoSeriousAccessibilityViolations } from "./support/accessibility";
 import { ActionCounter, type CountableTarget } from "./support/action-counter";
@@ -11,7 +12,7 @@ const SECRETARY = { email: "secretaria@clinicachang.local", password: "DevOnly!S
 const DOCTOR = { email: "medico.usg@clinicachang.local", password: "DevOnly!Doctor2026" };
 const DOCTOR_NAME = "Dra. Mariana Oliveira";
 // A seeded adult whose only encounter today is finished, so reception checks him in without an
-// appointment. The keyboard scenario checks him in again once the first consult is finished.
+// appointment. Each scenario finishes his consult, so the other one can check him in again.
 const PATIENT_NAME = "Marcos Vinícius Santana";
 const PATIENT_ID = DEMO_IDS.patients.marcosVinicius;
 const NORMAL_EXAM = "BEG, corado, hidratado. Exame neurológico sem alterações.";
@@ -22,8 +23,14 @@ const SUBJECTIVE = "Cefaleia tensional há 3 dias, sem sinais de alarme.";
 const MAX_ACTIONS = 10;
 const MAX_CLICKS = 8;
 
+interface CheckInOptions {
+  readonly checksAccessibility: boolean;
+  /** "Urgência" puts the patient at the head of the doctor's queue, whatever else waits there. */
+  readonly priority?: "Normal" | "Urgência";
+}
+
 /** The reception part of both scenarios: walk-in check-in and triage from the queue row. */
-async function checkInWithTriage(browser: Browser, options: { readonly checksAccessibility: boolean }): Promise<void> {
+async function checkInWithTriage(browser: Browser, options: CheckInOptions): Promise<void> {
   const reception = await signIn(browser, SECRETARY);
   await test.step("the secretary checks the patient in for Clínica Geral", async () => {
     await reception.getByRole("button", { name: "Check-in Avulso" }).click();
@@ -33,6 +40,7 @@ async function checkInWithTriage(browser: Browser, options: { readonly checksAcc
     await walkIn.getByLabel("Profissional *").selectOption({ label: DOCTOR_NAME });
     await walkIn.getByLabel("Especialidade *").selectOption({ label: "Clínica Geral" });
     await walkIn.getByLabel("Consultório / Sala *").selectOption({ label: "Consultório 2" });
+    await walkIn.getByLabel("Prioridade *").selectOption({ label: options.priority ?? "Normal" });
     await walkIn.getByRole("button", { name: "Confirmar Check-in" }).click();
     await expect(walkIn).toBeHidden();
   });
@@ -56,6 +64,23 @@ async function checkInWithTriage(browser: Browser, options: { readonly checksAcc
     await expect(reception.getByRole("article", { name: new RegExp(PATIENT_NAME) }).first()).toContainText("Triagem ✓");
     await reception.context().close();
   });
+}
+
+/**
+ * The keyboard scenario's own normal-exam snippet, created through the API before the consult, so
+ * the scenario never relies on the one the mouse scenario creates in "Meus modelos".
+ */
+async function createSnippet(doctor: Page, trigger: string): Promise<void> {
+  const response = await doctor.request.post("/api/v1/templates", {
+    headers: { "X-Clinic-Id": LEGACY_CLINIC_ID },
+    data: {
+      category: "SOAP_SNIPPET",
+      title: `Exame físico normal (.${trigger})`,
+      trigger,
+      content: { section: "O", text: NORMAL_EXAM },
+    },
+  });
+  expect(response.status(), await response.text()).toBe(201);
 }
 
 /** The doctor's keyboard as a counted target: keys and typing, never a click. */
@@ -89,10 +114,10 @@ function report(actions: ActionCounter, scenario: string): void {
 /**
  * Doctor-first success metric (spec 03, "Métricas de éxito"; ceiling set by ticket 18): the
  * doctor's actions in a typical Clínica Geral consult, counted from "Chamar" to signing. Clicks
- * and key presses count; typing text does not. The keyboard scenario runs on the snippet the
- * first one creates and once its patient is finished, so the two run in order.
+ * and key presses count; typing text does not. Each scenario brings its own snippet and checks the
+ * patient in itself, so the keyboard one also runs alone (`--grep keyboard`).
  */
-test.describe.serial("typical Clínica Geral consult", () => {
+test.describe("typical Clínica Geral consult", () => {
   test("the doctor's action count from call to signature stays within the ceiling", async ({ browser }) => {
     await checkInWithTriage(browser, { checksAccessibility: false });
     const doctor = await signIn(browser, DOCTOR, { landsOn: /\/atendimento$/ });
@@ -140,7 +165,7 @@ test.describe.serial("typical Clínica Geral consult", () => {
 
     await test.step("the doctor writes S and expands the normal-exam snippet in O", async () => {
       await actions.fill(doctor.getByLabel("S — Subjetivo"), SUBJECTIVE);
-      await expect(doctor.getByText("1 trecho SOAP disponível")).toBeVisible();
+      await expect(doctor.getByText(/^\d+ trechos? SOAP disponíve(l|is)$/)).toBeVisible();
       const objective = doctor.getByLabel("O — Objetivo");
       await actions.fill(objective, ".exn");
       await actions.press(objective, "Tab", "expand the .exn snippet");
@@ -210,8 +235,9 @@ test.describe.serial("typical Clínica Geral consult", () => {
   });
 
   test("the same consult with the keyboard alone: no click after login, and no serious axe violation", async ({ browser }) => {
-    await checkInWithTriage(browser, { checksAccessibility: true });
+    await checkInWithTriage(browser, { checksAccessibility: true, priority: "Urgência" });
     const doctor = await signIn(browser, DOCTOR, { landsOn: /\/atendimento$/ });
+    await createSnippet(doctor, "exk");
     const actions = new ActionCounter();
     const keyboard = keyboardOf(doctor);
     const current = doctor.getByRole("region", { name: "Atendimento Atual" });
@@ -231,15 +257,15 @@ test.describe.serial("typical Clínica Geral consult", () => {
       await expectNoSeriousAccessibilityViolations(doctor, "the clinical workspace");
     });
 
-    await test.step("Alt+1 and Alt+2 reach S and O; .exn + Tab expands the snippet", async () => {
+    await test.step("Alt+1 and Alt+2 reach S and O; .exk + Tab expands the snippet", async () => {
       await actions.press(keyboard, "Alt+1", "S — Subjetivo");
       await expect(doctor.getByLabel("S — Subjetivo")).toBeFocused();
       await actions.fill(keyboard, SUBJECTIVE);
       await actions.press(keyboard, "Alt+2", "O — Objetivo");
       const objective = doctor.getByLabel("O — Objetivo");
       await expect(objective).toBeFocused();
-      await actions.fill(keyboard, ".exn");
-      await actions.press(keyboard, "Tab", "expand the .exn snippet");
+      await actions.fill(keyboard, ".exk");
+      await actions.press(keyboard, "Tab", "expand the .exk snippet");
       await expect(objective).toHaveValue(NORMAL_EXAM);
     });
 
