@@ -1,0 +1,1 @@
+ALTER TABLE "clinical_records" ADD COLUMN "copy_forward" jsonb;

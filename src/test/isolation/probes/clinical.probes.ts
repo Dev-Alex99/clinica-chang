@@ -23,6 +23,7 @@ import {
   updatePatientMedication,
 } from "@/lib/clinical/medications-service";
 import { getChartAccessStatus, grantChartAccess } from "@/lib/clinical/chart-access-service";
+import { getCopyForwardSource } from "@/lib/clinical/copy-forward-service";
 import { getPatientSummary } from "@/lib/clinical/patient-summary-service";
 import { promoteRecordCodeToProblem } from "@/lib/clinical/promote-condition-service";
 import { listLatestVitalSigns } from "@/lib/clinical/vital-signs-service";
@@ -219,6 +220,12 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
     scenario: "records a condition for the other clinic's patient",
     expect: "notFound",
     run: (w) => createPatientCondition(w.scope, w.actors.doctor, w.target.patientId, { description: unique("Sonda") }, META),
+  },
+  {
+    operation: getCopyForwardSource,
+    scenario: "reads the copy-forward source of the other clinic's prontuário",
+    expect: "notFound",
+    run: (w) => getCopyForwardSource(w.scope, w.actors.doctor, w.target.clinicalRecordId, META),
   },
   {
     operation: promoteRecordCodeToProblem,

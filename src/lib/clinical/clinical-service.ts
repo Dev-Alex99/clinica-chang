@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import {
@@ -40,11 +39,14 @@ import {
   ClinicalRecordStaleError,
   ClinicalValidationError,
 } from "./clinical-errors";
+import { computeAddendumContentHash, computeClinicalRecordContentHash } from "./clinical-content-hash";
+import { prepareCopyForwardProvenance } from "./copy-forward-service";
 import { assertPayloadMatchesEncounterForm, parsePersistedSpecialtyPayload } from "./specialty-form-guard";
 import { schemaVersionKeyFor } from "./specialty-form-key";
 import { recordConsultationVitalSigns } from "./vital-signs-service";
 
 export { ClinicalRecordImmutableError, ClinicalRecordNotFoundError, ClinicalRecordStaleError, ClinicalValidationError };
+export { computeClinicalRecordContentHash };
 
 export interface ProfessionalSummary {
   readonly id: string;
@@ -85,87 +87,6 @@ function requireActorProfessionalId(
     });
   }
   return actor.professionalId;
-}
-
-/**
- * Recursively produces a deterministic JSON representation with sorted object keys
- * so SHA-256 content hashes are invariant to property insertion order.
- */
-function canonicalizeValue(value: unknown): unknown {
-  if (value === null || typeof value !== "object") {
-    return value;
-  }
-
-  if (Array.isArray(value)) {
-    return value.map((item) => canonicalizeValue(item));
-  }
-
-  const entries = Object.entries(value).sort(([keyA], [keyB]) => keyA.localeCompare(keyB));
-  const normalized: Record<string, unknown> = {};
-  for (const [key, entry] of entries) {
-    if (entry !== undefined) {
-      normalized[key] = canonicalizeValue(entry);
-    }
-  }
-  return normalized;
-}
-
-function computeSha256Hex(payload: unknown): string {
-  const canonicalJson = JSON.stringify(canonicalizeValue(payload));
-  return createHash("sha256").update(canonicalJson, "utf8").digest("hex");
-}
-
-/**
- * Computes the deterministic SHA-256 content hash for a clinical record prior to signing.
- */
-export function computeClinicalRecordContentHash(record: {
-  readonly id: string;
-  readonly encounterId: string;
-  readonly patientId: string;
-  readonly professionalId: string;
-  readonly specialtyId: string;
-  readonly subjective: string | null;
-  readonly objective: string | null;
-  readonly assessment: string | null;
-  readonly plan: string | null;
-  readonly vitalSigns: Record<string, unknown> | null;
-  readonly primaryCid10Code: string | null;
-  readonly secondaryCid10Codes: readonly string[];
-  readonly ciap2Codes: readonly string[];
-  readonly schemaVersion: string;
-  readonly specialtyPayload: SpecialtyPayload;
-}): string {
-  return computeSha256Hex({
-    id: record.id,
-    encounterId: record.encounterId,
-    patientId: record.patientId,
-    professionalId: record.professionalId,
-    specialtyId: record.specialtyId,
-    subjective: record.subjective,
-    objective: record.objective,
-    assessment: record.assessment,
-    plan: record.plan,
-    vitalSigns: record.vitalSigns,
-    primaryCid10Code: record.primaryCid10Code,
-    secondaryCid10Codes: record.secondaryCid10Codes,
-    ciap2Codes: record.ciap2Codes,
-    schemaVersion: record.schemaVersion,
-    specialtyPayload: record.specialtyPayload,
-  });
-}
-
-function computeAddendumContentHash(addendum: {
-  readonly clinicalRecordId: string;
-  readonly authorProfessionalId: string;
-  readonly reason: string;
-  readonly content: string;
-}): string {
-  return computeSha256Hex({
-    clinicalRecordId: addendum.clinicalRecordId,
-    authorProfessionalId: addendum.authorProfessionalId,
-    reason: addendum.reason,
-    content: addendum.content,
-  });
 }
 
 interface PgErrorDetails {
@@ -668,6 +589,9 @@ export async function updateClinicalRecord(
       assign("secondaryCid10Codes", parsed.secondaryCid10Codes);
     }
     if (parsed.ciap2Codes !== undefined) assign("ciap2Codes", parsed.ciap2Codes);
+    if (parsed.copyForward !== undefined) {
+      assign("copyForward", await prepareCopyForwardProvenance(tx, actor, existing, parsed.copyForward, clientMeta));
+    }
     if (parsed.specialtyPayload !== undefined) {
       assign("specialtyPayload", parsed.specialtyPayload);
       assign("schemaVersion", schemaVersionKeyFor(parsed.specialtyPayload));

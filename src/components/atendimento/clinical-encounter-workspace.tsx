@@ -25,12 +25,15 @@ import {
   UNEXPECTED_RESPONSE_MESSAGE,
 } from "./clinical/api-schemas";
 import { ContextSidebar } from "./clinical/context-sidebar";
+import { SpecialtyCopyForwardStrip } from "./clinical/copy-forward-controls";
+import { uneditedCopiedSections } from "./clinical/copy-forward-draft";
 import type { ContextSidebarHandle } from "./clinical/context-sidebar";
 import { DraftAutosave } from "./clinical/draft-autosave";
 import type { DraftAutosaveHandle } from "./clinical/draft-autosave";
 import { createDraftStore } from "./clinical/draft-store";
 import { EncounterActions, HEADER_ACTION_CLASS } from "./clinical/encounter-actions";
 import { EncounterHeader } from "./clinical/encounter-header";
+import { FeedbackMessage } from "./clinical/feedback-message";
 import { FormMismatchNotice } from "./clinical/form-mismatch-notice";
 import { usePromoteCode } from "./clinical/promote-code";
 import { ReferralPopover, ScheduleReturnButton } from "./clinical/referral-popover";
@@ -41,6 +44,7 @@ import { SpecialtySection } from "./clinical/specialty-section";
 import { appendObjectiveLine } from "./clinical/text-append";
 import { extractApiErrorMessage } from "./clinical/types";
 import type { ClinicalRecordDto, EncounterWorkspaceData } from "./clinical/types";
+import { useCopyForwardSource } from "./clinical/use-copy-forward-source";
 import { useWorkspaceShortcuts } from "./clinical/workspace-shortcuts";
 
 interface ClinicalEncounterWorkspaceProps {
@@ -134,6 +138,7 @@ function EncounterWorkspace({
 
   const isSigned = record?.status === "SIGNED";
   const canEditDraft = !isSigned && !isLoadingRecord && recordLoadError === null;
+  const copySource = useCopyForwardSource(record?.id ?? null, canEditDraft);
 
   const hydrateFromRecord = useCallback(
     (loaded: ClinicalRecordDto): void => {
@@ -213,13 +218,14 @@ function EncounterWorkspace({
     }
 
     try {
-      const bodyPayload = recordPayloadFromDraft(store.getSnapshot());
+      const draft = store.getSnapshot();
+      const bodyPayload = recordPayloadFromDraft(draft);
       const url =
         current === null ? "/api/v1/clinical-records" : `/api/v1/clinical-records/${current.id}`;
       const requestBody =
         current === null
           ? { encounterId: encounter.id, patientId: encounter.patient.id, ...bodyPayload }
-          : { ...bodyPayload, expectedUpdatedAt: current.updatedAt, editorId };
+          : { ...bodyPayload, copyForward: draft.copyForward ?? undefined, expectedUpdatedAt: current.updatedAt, editorId };
 
       const response = await apiFetch(url, {
         method: current === null ? "POST" : "PATCH",
@@ -509,7 +515,9 @@ function EncounterWorkspace({
                 isSigned={isSigned}
                 draftUpdatedAt={record !== null && !isSigned ? record.updatedAt : null}
                 onPromoteCode={promoteCode}
+                copySource={copySource}
               />
+              <SpecialtyCopyForwardStrip store={store} formKey={formKey} source={copySource} disabled={isSigned} />
               <SpecialtySection
                 store={store}
                 patientId={encounter.patient.id}
@@ -541,6 +549,7 @@ function EncounterWorkspace({
         <SignConfirmModal
           isSigning={isSigning}
           finishAfterSign={finishAfterSign}
+          uneditedCopiedSections={uneditedCopiedSections(store.getSnapshot())}
           onCancel={() => setShowSignConfirmModal(false)}
           onConfirm={() => void handleConfirmSignDialog()}
         />
@@ -561,33 +570,6 @@ function EncounterWorkspace({
           );
         }}
       />
-    </div>
-  );
-}
-
-interface FeedbackMessageProps {
-  readonly tone: "error" | "success";
-  readonly message: string;
-  readonly onClose: () => void;
-}
-
-function FeedbackMessage({ tone, message, onClose }: FeedbackMessageProps) {
-  const colors =
-    tone === "error"
-      ? "border-red-300 bg-red-50 text-red-900"
-      : "border-emerald-300 bg-emerald-50 text-emerald-900";
-  return (
-    <div
-      className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs font-medium ${colors}`}
-    >
-      <span>{message}</span>
-      <button
-        type="button"
-        onClick={onClose}
-        className={`shrink-0 font-semibold hover:underline ${tone === "error" ? "text-red-800" : "text-emerald-800"}`}
-      >
-        Fechar
-      </button>
     </div>
   );
 }

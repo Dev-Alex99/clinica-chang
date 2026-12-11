@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import { markEditedSections } from "./copy-forward-draft";
 import type { SoapDraft } from "./soap-draft";
 
 type Listener = () => void;
@@ -22,7 +23,7 @@ export interface DraftStore {
     field: K,
     update: (previous: SoapDraft[K]) => SoapDraft[K],
   ) => void;
-  /** Replaces the whole draft, for example with the record loaded from the server. */
+  /** Replaces the whole draft (the record loaded from the server, a copied section); marks nothing reviewed. */
   readonly replace: (draft: SoapDraft) => void;
 }
 
@@ -36,6 +37,7 @@ const DRAFT_FIELDS: readonly DraftField[] = [
   "ciap2Codes",
   "vitalSigns",
   "specialtyPayload",
+  "copyForward",
 ];
 
 export function createDraftStore(initial: SoapDraft): DraftStore {
@@ -58,8 +60,10 @@ export function createDraftStore(initial: SoapDraft): DraftStore {
     if (Object.is(snapshot[field], value)) {
       return;
     }
-    snapshot = { ...snapshot, [field]: value };
-    notify([field]);
+    const previous = snapshot;
+    // An edit of a copied section marks it reviewed ("Copiado — revise" goes away).
+    snapshot = field === "copyForward" ? { ...previous, [field]: value } : markEditedSections(previous, { ...previous, [field]: value });
+    notify(snapshot.copyForward === previous.copyForward || field === "copyForward" ? [field] : [field, "copyForward"]);
   }
 
   return {

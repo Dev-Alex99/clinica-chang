@@ -1,7 +1,9 @@
 "use client";
 
 import { memo, useCallback } from "react";
+import type { CopyForwardSource } from "@/lib/clinical/copy-forward";
 import { CodeAutocomplete } from "./code-autocomplete";
+import { CopyForwardControl } from "./copy-forward-controls";
 import type { ClinicalCodes } from "./clinical-codes";
 import type { PromoteCode } from "./promote-code";
 import { useDraftField } from "./draft-store";
@@ -53,6 +55,8 @@ interface SoapEditorProps {
   readonly draftUpdatedAt: string | null;
   /** Promotes a code chip to an active problem of the patient (spec 03, D4). */
   readonly onPromoteCode?: PromoteCode;
+  /** The last signed consultation to copy sections from (spec 03, D7); `null` offers no copy. */
+  readonly copySource?: CopyForwardSource | null;
 }
 
 /** The SOAP sections and their codes. Each section re-renders only when its own text changes. */
@@ -62,6 +66,7 @@ export const SoapEditor = memo(function SoapEditor({
   isSigned,
   draftUpdatedAt,
   onPromoteCode,
+  copySource = null,
 }: SoapEditorProps) {
   const { snippets, reload } = useSoapSnippets(!isSigned);
   return (
@@ -105,6 +110,9 @@ export const SoapEditor = memo(function SoapEditor({
             disabled={isSigned}
             snippets={snippets}
             onSnippetSaved={reload}
+            labelAccessory={
+              <CopyForwardControl store={store} sectionKey={section.field} source={copySource} disabled={isSigned} />
+            }
           >
             {section.field === "objective" && (
               <VitalSignsSection
