@@ -41,8 +41,7 @@ const MODELOS: NavLinkEntry = {
   href: "/atendimento/modelos",
   currentFor: "/atendimento/modelos",
 };
-// Agenda and Pacientes become routes of their own with spec 05 ticket 03; until then they lead
-// to the reception, which holds both as tabs, and only Recepção is marked current there.
+// Recepção is the waiting room; Agenda and Pacientes are its sibling routes (spec 05 ticket 03).
 const RECEPCAO: NavLinkEntry = {
   kind: "link",
   label: "Recepção",
@@ -53,13 +52,13 @@ const RECEPCAO: NavLinkEntry = {
 const AGENDA: NavLinkEntry = {
   kind: "link",
   label: "Agenda",
-  href: "/recepcao",
+  href: "/recepcao/agenda",
   currentFor: "/recepcao/agenda",
 };
 const RECEPTION_PATIENTS: NavLinkEntry = {
   kind: "link",
   label: "Pacientes",
-  href: "/recepcao",
+  href: "/recepcao/pacientes",
   currentFor: "/recepcao/pacientes",
 };
 const CAIXA: NavLinkEntry = {

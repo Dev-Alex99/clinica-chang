@@ -27,7 +27,7 @@ function QueueTriageFacts({ triage }: { readonly triage: NonNullable<QueueTriage
   }
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-      <span className="rounded-full bg-success-50 px-2 py-0.5 text-[11px] font-semibold text-success-800 ring-1 ring-inset ring-success-200">
+      <span className="rounded-full bg-success-50 px-2 py-0.5 text-xs font-semibold text-success-800 ring-1 ring-inset ring-success-200">
         Triagem ✓
       </span>
       {triage.chiefComplaintPreview !== null && (
@@ -51,11 +51,14 @@ export function QueueVisitFacts({
     <div className="space-y-0.5">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-600">
         <span className="tabular-nums">{patientAgeLabel}</span>
-        <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200">
+        <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200">
           {QUEUE_VISIT_TYPE_LABELS[appointmentType]}
         </span>
         {receptionNote !== null && (
-          <span className="min-w-0 truncate italic text-neutral-600" title={receptionNote}>
+          <span
+            className="line-clamp-2 min-w-0 break-words italic text-neutral-600"
+            title={receptionNote}
+          >
             {receptionNote}
           </span>
         )}

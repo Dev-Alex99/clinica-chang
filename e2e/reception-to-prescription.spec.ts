@@ -12,7 +12,20 @@ test("reception checks a patient in and the doctor records a SOAP note and issue
 }) => {
   await test.step("the secretary checks the patient in from today's agenda", async () => {
     const reception = await signIn(browser, SECRETARY);
-    await reception.getByRole("tab", { name: "Agenda do Dia" }).click();
+    // The reception's sections are routes: reloading keeps the agenda and "Back" returns.
+    const sections = reception.getByRole("navigation", { name: "Seções da recepção" });
+    await sections.getByRole("link", { name: "Agenda" }).click();
+    await expect(reception).toHaveURL(/\/recepcao\/agenda$/);
+    await reception.reload();
+    await expect(sections.getByRole("link", { name: "Agenda" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await reception.goBack();
+    await expect(reception).toHaveURL(/\/recepcao$/);
+    await expect(reception.getByRole("heading", { name: "Aguardando" })).toBeVisible();
+    await reception.goForward();
+    await expect(reception).toHaveURL(/\/recepcao\/agenda$/);
     await reception
       .getByRole("region", { name: "Grade de Dr. Carlos Chang" })
       .getByRole("button", { name: "Check-in" })
