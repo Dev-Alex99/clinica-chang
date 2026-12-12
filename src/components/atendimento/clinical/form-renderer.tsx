@@ -428,7 +428,7 @@ function RepeatableControl({
       <legend className={LEGEND_CLASS}>{field.labelPt}</legend>
       {entries.map((entry, index) => (
         <fieldset key={index} className="space-y-2 rounded-xl border border-neutral-100 p-3">
-          <legend className="px-1 text-[11px] font-semibold text-neutral-900/80">{`${field.labelPt} ${index + 1}`}</legend>
+          <legend className="px-1 text-xs font-semibold text-neutral-900/80">{`${field.labelPt} ${index + 1}`}</legend>
           <FieldList
             fields={field.fields}
             values={entry}

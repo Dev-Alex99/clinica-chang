@@ -212,12 +212,13 @@ export function CodeAutocomplete({
 
   return (
     <div>
-      <span
+      <label
         id={`${CODE_SEARCH_INPUT_ID}-label`}
-        className="mb-1 block text-xs font-semibold text-neutral-900"
+        htmlFor={disabled ? undefined : CODE_SEARCH_INPUT_ID}
+        className="mb-1 block text-sm font-medium text-neutral-800"
       >
         CID-10 e CIAP-2
-      </span>
+      </label>
 
       {chips.length > 0 ? (
         <ul
@@ -244,12 +245,12 @@ export function CodeAutocomplete({
               }}
               className="inline-flex items-center gap-1 rounded-full border border-primary-300 bg-primary-50 px-2 py-0.5 text-xs font-semibold text-neutral-900"
             >
-              <span className="text-[10px] uppercase text-primary-700">
+              <span className="text-xs uppercase text-primary-700">
                 {CODE_SYSTEM_LABELS[chip.system]}
               </span>
-              <span className="font-mono text-[11px]">{chip.code}</span>
+              <span className="font-mono text-xs">{chip.code}</span>
               {chip.isPrimary && (
-                <span className="rounded bg-primary-600 px-1 text-[10px] font-bold uppercase text-white">
+                <span className="rounded bg-primary-600 px-1 text-xs font-bold uppercase text-white">
                   Principal
                 </span>
               )}
@@ -262,7 +263,7 @@ export function CodeAutocomplete({
                   onClick={() => {
                     void promote(chip);
                   }}
-                  className="rounded-full px-1 text-[10px] font-bold text-primary-700 transition-colors hover:bg-primary-200/40 hover:text-neutral-900 disabled:opacity-50"
+                  className="rounded-full px-1 text-xs font-bold text-primary-700 transition-colors hover:bg-primary-200/40 hover:text-neutral-900 disabled:opacity-50"
                 >
                   {promotingKey === `${chip.system}:${chip.code}` ? "…" : "+ Problema"}
                 </button>
@@ -285,14 +286,14 @@ export function CodeAutocomplete({
       ) : (
         disabled && <p className="text-xs text-neutral-500">Nenhum código registrado.</p>
       )}
-      <p role="status" className="mb-1 text-[11px] font-semibold text-primary-700 empty:hidden">
+      <p role="status" className="mb-1 text-sm font-medium text-primary-700 empty:hidden">
         {promoteMessage}
       </p>
       {sexWarnings.map(({ code, warning }) => (
         <p
           key={code}
           role="alert"
-          className="mb-1 rounded-lg border border-warning-300 bg-warning-50 px-2 py-1 text-[11px] font-semibold text-warning-800"
+          className="mb-1 rounded-lg border border-warning-300 bg-warning-50 px-2 py-1 text-xs font-semibold text-warning-800"
         >
           {warning}
         </p>
@@ -310,6 +311,7 @@ export function CodeAutocomplete({
             loading={isSearching}
             maxResults={RESULTS_PER_SYSTEM * 2}
             ariaLabel={SEARCH_LABEL}
+            className="rounded-md! border-neutral-300! placeholder:text-neutral-500!"
             placeholder="Buscar CID-10 ou CIAP-2 (ex.: J30, asma, R97)..."
             emptyMessage={`Nenhum código encontrado para “${query.trim()}”.`}
             onKeyDown={(event) => {
@@ -321,14 +323,14 @@ export function CodeAutocomplete({
             }}
             renderOption={(option) => (
               <span className="flex items-start gap-2 text-xs">
-                <span className="shrink-0 rounded bg-primary-600 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-white">
+                <span className="shrink-0 rounded bg-primary-600 px-1.5 py-0.5 font-mono text-xs font-semibold text-white">
                   {CODE_SYSTEM_LABELS[option.system]} {option.code}
                 </span>
                 <span className="text-neutral-900">— {option.descriptionPt}</span>
               </span>
             )}
           />
-          <p className="mt-1 text-[11px] text-neutral-900/80">
+          <p className="mt-1 text-xs text-neutral-600">
             Enter adiciona (principal se não houver) · Shift+Enter define como principal · Backspace
             remove o último
           </p>

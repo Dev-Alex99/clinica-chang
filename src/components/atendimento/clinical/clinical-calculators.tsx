@@ -117,9 +117,9 @@ export function PediatricDoseCalculator({
             <path d="M8 18h.01" />
             <path d="M12 18h.01" />
           </svg>
-          <span>Calculadora de Dose Pediátrica</span>
+          <span>Calculadora de dose pediátrica</span>
         </span>
-        <span className="text-[11px] font-medium text-neutral-900/70">
+        <span className="text-xs font-medium text-neutral-900/70">
           {isOpen ? "Recolher" : "Abrir"}
         </span>
       </button>
@@ -130,7 +130,7 @@ export function PediatricDoseCalculator({
             <div>
               <label
                 htmlFor="ped-calc-weight"
-                className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                className="mb-1 block text-xs font-semibold text-neutral-900"
               >
                 Peso (kg)
               </label>
@@ -144,7 +144,6 @@ export function PediatricDoseCalculator({
                 onChange={(event) => {
                   setWeightInput(event.target.value);
                 }}
-                placeholder="15"
                 className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
               />
             </div>
@@ -152,7 +151,7 @@ export function PediatricDoseCalculator({
             <div>
               <label
                 htmlFor="ped-calc-dose"
-                className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                className="mb-1 block text-xs font-semibold text-neutral-900"
               >
                 Dose (mg/kg/dia)
               </label>
@@ -166,7 +165,6 @@ export function PediatricDoseCalculator({
                 onChange={(event) => {
                   setDoseMgKgDayInput(event.target.value);
                 }}
-                placeholder="50"
                 className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
               />
             </div>
@@ -174,7 +172,7 @@ export function PediatricDoseCalculator({
             <div>
               <label
                 htmlFor="ped-calc-conc"
-                className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                className="mb-1 block text-xs font-semibold text-neutral-900"
               >
                 Concentração (mg/mL)
               </label>
@@ -188,7 +186,6 @@ export function PediatricDoseCalculator({
                 onChange={(event) => {
                   setConcentrationInput(event.target.value);
                 }}
-                placeholder="50"
                 className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
               />
             </div>
@@ -196,9 +193,9 @@ export function PediatricDoseCalculator({
             <div>
               <label
                 htmlFor="ped-calc-div"
-                className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                className="mb-1 block text-xs font-semibold text-neutral-900"
               >
-                Divisões/dia
+                Tomadas por dia
               </label>
               <input
                 id="ped-calc-div"
@@ -210,7 +207,6 @@ export function PediatricDoseCalculator({
                 onChange={(event) => {
                   setDivisionsInput(event.target.value);
                 }}
-                placeholder="3"
                 className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
               />
             </div>
@@ -227,7 +223,7 @@ export function PediatricDoseCalculator({
                   })}{" "}
                   mL
                 </span>
-                <span className="text-[11px] tabular-nums text-neutral-900/75">
+                <span className="text-xs tabular-nums text-neutral-900/75">
                   (
                   {mgPerDose.toLocaleString("pt-BR", {
                     maximumFractionDigits: 1,
@@ -235,7 +231,7 @@ export function PediatricDoseCalculator({
                   mg)
                 </span>
               </div>
-              <span className="text-[11px] tabular-nums text-neutral-900/80">
+              <span className="text-xs tabular-nums text-neutral-900/80">
                 Total diário:{" "}
                 <strong>
                   {totalDailyMg.toLocaleString("pt-BR", {
@@ -246,7 +242,7 @@ export function PediatricDoseCalculator({
               </span>
             </div>
           ) : (
-            <p className="text-[11px] text-neutral-900/65">
+            <p className="text-xs text-neutral-900/65">
               Informe peso, dose, concentração e tomadas por dia para calcular o volume em mL.
             </p>
           )}

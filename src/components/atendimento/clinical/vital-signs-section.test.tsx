@@ -36,6 +36,16 @@ describe("Sinais vitais section of O", () => {
     expect(screen.getByText("IMC: 26,1 kg/m²")).toBeDefined();
   });
 
+  it("shows no number in an empty field that could be read as a measured value", () => {
+    const birthDate = new Date(Date.now() - 200 * 86_400_000).toISOString().slice(0, 10);
+    renderSection(birthDate);
+    const inputs = screen.getAllByRole("spinbutton");
+    expect(inputs).toHaveLength(10);
+    for (const input of inputs) {
+      expect(input.getAttribute("placeholder") ?? "").not.toMatch(/\d/);
+    }
+  });
+
   it("asks for the head circumference only before the second birthday", () => {
     renderSection(ADULT_BIRTH_DATE);
     expect(screen.queryByLabelText("Perímetro cefálico (cm)")).toBeNull();

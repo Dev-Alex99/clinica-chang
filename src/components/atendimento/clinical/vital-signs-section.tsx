@@ -1,7 +1,8 @@
 "use client";
 
-import { memo, useId } from "react";
+import { memo } from "react";
 import { getTodayBahiaDateString } from "@/components/shared/quick-schedule-modal";
+import { Field } from "@/components/ui/field";
 import type { VitalsInput } from "@/lib/clinical/clinical-schemas";
 import {
   bodyMassIndex,
@@ -9,25 +10,13 @@ import {
   VITAL_SIGN_CODES,
   VITAL_SIGN_DEFINITIONS,
 } from "@/lib/clinical/vital-sign-codes";
-import type { VitalSignCode } from "@/lib/clinical/vital-sign-codes";
+import type { VitalSignCode, VitalsField } from "@/lib/clinical/vital-sign-codes";
 import { useDraftField } from "./draft-store";
 import type { DraftStore } from "./draft-store";
 import { formatVitalNumber } from "./latest-vital-signs-card";
 import { VITALS_SHORTCUT_TARGET } from "./workspace-shortcuts";
 
-const PLACEHOLDERS: Readonly<Record<VitalSignCode, string>> = {
-  BP_SYSTOLIC: "120",
-  BP_DIASTOLIC: "80",
-  HEART_RATE: "72",
-  RESPIRATORY_RATE: "16",
-  TEMPERATURE: "36.5",
-  SPO2: "98",
-  WEIGHT: "70.5",
-  HEIGHT: "170",
-  CAPILLARY_GLUCOSE: "95",
-  HEAD_CIRCUMFERENCE: "35",
-};
-
+/** For the older structured fields that still paint their own inputs (follow-up days, allergy plan). */
 export const VITAL_INPUT_CLASS =
   "w-full rounded-lg border border-neutral-200 px-2.5 py-1.5 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent disabled:bg-neutral-50";
 
@@ -66,7 +55,6 @@ export const VitalSignsSection = memo(function VitalSignsSection({
   patientBirthDate,
   disabled,
 }: VitalSignsSectionProps) {
-  const idPrefix = useId();
   const vitals = useDraftField(store, "vitalSigns");
   const bmi = bodyMassIndex(vitals.weightKg, vitals.heightCm);
   const showsHeadCircumference = isUnderTwoYearsOld(patientBirthDate, getTodayBahiaDateString());
@@ -76,52 +64,66 @@ export const VitalSignsSection = memo(function VitalSignsSection({
 
   return (
     <div className="space-y-2" data-shortcut-target={VITALS_SHORTCUT_TARGET}>
-      <div className="flex items-center justify-between">
-        <h4 className="text-xs font-bold uppercase tracking-wide text-primary-700">
-          Sinais vitais
-        </h4>
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold text-neutral-900">Sinais vitais</h4>
         {bmi !== null && (
-          <span className="rounded-full border border-primary-300 bg-primary-50 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-neutral-900">
+          <span className="rounded-full border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-xs font-medium tabular-nums text-neutral-800">
             {`IMC: ${formatVitalNumber(bmi)} kg/m²`}
           </span>
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-        {codes.map((code) => {
-          const definition = VITAL_SIGN_DEFINITIONS[code];
-          const inputId = `${idPrefix}-${definition.field}`;
-          const parse = definition.integer ? parseOptionalInt : parseOptionalFloat;
-          return (
-            <div key={code}>
-              <label
-                htmlFor={inputId}
-                className="mb-1 block text-[11px] font-semibold text-neutral-900"
-              >
-                {definition.labelPt}
-              </label>
-              <input
-                id={inputId}
-                type="number"
-                step={definition.integer ? undefined : "0.1"}
-                min={definition.min}
-                max={definition.max}
-                disabled={disabled}
-                value={vitals[definition.field] ?? ""}
-                onChange={(event) => {
-                  const value = parse(event.target.value);
-                  store.updateField("vitalSigns", (previous): VitalsInput => ({
-                    ...previous,
-                    [definition.field]: value,
-                  }));
-                }}
-                placeholder={PLACEHOLDERS[code]}
-                className={VITAL_INPUT_CLASS}
-              />
-            </div>
-          );
-        })}
+      {/* No placeholder: an empty field must never show a number that reads as measured (D4). */}
+      {/* `items-end`: a label that wraps ("Glicemia capilar (mg/dL)") keeps the row's inputs aligned. */}
+      <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
+        {codes.map((code) => (
+          <VitalSignField
+            key={code}
+            code={code}
+            value={vitals[VITAL_SIGN_DEFINITIONS[code].field]}
+            disabled={disabled}
+            onChange={(field, value) => {
+              store.updateField("vitalSigns", (previous): VitalsInput => ({
+                ...previous,
+                [field]: value,
+              }));
+            }}
+          />
+        ))}
       </div>
     </div>
   );
 });
+
+interface VitalSignFieldProps {
+  readonly code: VitalSignCode;
+  readonly value: number | null | undefined;
+  readonly disabled: boolean;
+  readonly onChange: (field: VitalsField, value: number | null) => void;
+}
+
+/** One vital sign: the unit is in the label ("Peso (kg)"), the empty field shows nothing. */
+function VitalSignField({ code, value, disabled, onChange }: VitalSignFieldProps) {
+  const definition = VITAL_SIGN_DEFINITIONS[code];
+  const parse = definition.integer ? parseOptionalInt : parseOptionalFloat;
+  return (
+    <Field label={definition.labelPt}>
+      {(control) => (
+        <input
+          {...control}
+          type="number"
+          inputMode={definition.integer ? "numeric" : "decimal"}
+          step={definition.integer ? undefined : "0.1"}
+          min={definition.min}
+          max={definition.max}
+          disabled={disabled}
+          value={value ?? ""}
+          onChange={(event) => {
+            onChange(definition.field, parse(event.target.value));
+          }}
+          className={`${control.className} tabular-nums`}
+        />
+      )}
+    </Field>
+  );
+}

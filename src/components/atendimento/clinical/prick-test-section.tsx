@@ -47,7 +47,7 @@ const INTERPRETATION_CLASSES: Readonly<Record<PrickInterpretation, string>> = {
 
 const MM_INPUT_CLASS =
   "w-20 rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent disabled:bg-neutral-50 aria-[invalid=true]:border-danger-500";
-const LEGEND_CLASS = "mb-1 text-[11px] font-semibold text-neutral-900";
+const LEGEND_CLASS = "mb-1 text-xs font-semibold text-neutral-900";
 
 function sameAllergen(a: string, b: string): boolean {
   return a.toLocaleLowerCase("pt-BR") === b.toLocaleLowerCase("pt-BR");
@@ -251,7 +251,7 @@ export function PrickTestSection({ prickTest, disabled, onChange }: PrickTestSec
           />
         </div>
       </div>
-      <p className="text-[11px] text-neutral-500">
+      <p className="text-xs text-neutral-500">
         Os controles são obrigatórios para assinar quando há resultados. Positivo: pápula ≥ 3 mm
         acima do controle negativo (pendente de validação clínica).
       </p>
@@ -315,12 +315,12 @@ export function PrickTestSection({ prickTest, disabled, onChange }: PrickTestSec
                           <span className="text-neutral-500">—</span>
                         ) : (
                           <span
-                            className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${INTERPRETATION_CLASSES[interpretation]}`}
+                            className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${INTERPRETATION_CLASSES[interpretation]}`}
                           >
                             {INTERPRETATION_LABELS[interpretation]}
                           </span>
                         )}
-                        <label className="inline-flex items-center gap-1 text-[11px] text-neutral-900">
+                        <label className="inline-flex items-center gap-1 text-xs text-neutral-900">
                           <input
                             type="checkbox"
                             disabled={disabled}

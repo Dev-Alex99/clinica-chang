@@ -94,7 +94,7 @@ export const SoapEditor = memo(function SoapEditor({
           </p>
         </div>
         {!isSigned && snippets.length > 0 && (
-          <span className="text-[11px] text-neutral-900/70">
+          <span className="text-xs text-neutral-900/70">
             <span>
               {snippets.length === 1
                 ? "1 trecho SOAP disponível"
@@ -104,7 +104,7 @@ export const SoapEditor = memo(function SoapEditor({
           </span>
         )}
         {draftUpdatedAt !== null && (
-          <span className="rounded-full border border-warning-300 bg-warning-50 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-warning-800">
+          <span className="rounded-full border border-warning-300 bg-warning-50 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-warning-800">
             Rascunho • {formatDateTimeBahia(draftUpdatedAt)}
           </span>
         )}

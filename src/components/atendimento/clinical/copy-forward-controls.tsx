@@ -76,7 +76,7 @@ export const CopyForwardControl = memo(function CopyForwardControl({
   return (
     <span className="flex flex-wrap items-center gap-1">
       {needsReview && (
-        <span className="rounded-full border border-warning-300 bg-warning-50 px-2 py-0.5 text-[11px] font-semibold text-warning-900">
+        <span className="rounded-full border border-warning-300 bg-warning-50 px-2 py-0.5 text-xs font-semibold text-warning-900">
           <span>Copiado — revise</span>
           {author !== null && <span className="font-normal"> ({author})</span>}
         </span>
@@ -93,7 +93,7 @@ export const CopyForwardControl = memo(function CopyForwardControl({
               setIsConfirming(true);
             }
           }}
-          className="min-h-7 rounded-md border border-neutral-200 px-1.5 py-0.5 text-[11px] font-semibold text-primary-700 hover:bg-primary-50"
+          className="min-h-7 rounded-md border border-neutral-200 px-1.5 py-0.5 text-xs font-semibold text-primary-700 hover:bg-primary-50"
         >
           {buttonText}
         </button>

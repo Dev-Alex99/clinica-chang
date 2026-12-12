@@ -122,7 +122,7 @@ export function PediatricGrowthSummary({
         Crescimento (curvas da OMS)
       </h4>
       {body}
-      <p className="mt-1.5 text-[11px] text-neutral-900/70">
+      <p className="mt-1.5 text-xs text-neutral-900/70">
         Fonte: OMS, Child Growth Standards (2006) e Growth Reference 5–19 anos (2007). Cálculo
         pendente de validação clínica.
       </p>
@@ -192,7 +192,7 @@ function WhoGrowthTable({ age, rows }: WhoGrowthTableProps) {
               <td className="py-1 pr-2 tabular-nums">
                 {`${NUMBER.format(row.value)} ${UNITS[row.indicator]}`}
                 {row.adjusted && (
-                  <span className="text-[11px] text-neutral-900/80"> (ajustado pela posição)</span>
+                  <span className="text-xs text-neutral-900/80"> (ajustado pela posição)</span>
                 )}
               </td>
               <td className="py-1 pr-2 tabular-nums">

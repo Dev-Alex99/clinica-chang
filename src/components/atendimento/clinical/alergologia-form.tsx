@@ -176,7 +176,7 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
                       <td className="px-3 py-2 text-neutral-900">{row.whealMm} mm</td>
                       <td className="px-3 py-2">
                         <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
                             row.positive
                               ? "bg-danger-100 text-danger-800"
                               : "bg-success-100 text-success-800"

@@ -108,7 +108,7 @@ export function UltrasoundPersonalTemplates({
       ))}
       <div className="ms-auto flex items-end gap-1.5">
         <div className="flex flex-col gap-0.5">
-          <label htmlFor={titleId} className="text-[11px] font-semibold text-neutral-900">
+          <label htmlFor={titleId} className="text-xs font-semibold text-neutral-900">
             Título do novo modelo
           </label>
           <input

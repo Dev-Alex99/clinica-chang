@@ -39,8 +39,9 @@ import { UltrasoundDateFields } from "./ultrasound-date-fields";
 import { ComputedValues, MeasurementGrid, USG_INPUT_CLASS } from "./ultrasound-fields";
 import { UltrasoundPersonalTemplates } from "./ultrasound-personal-templates";
 import { UltrasoundReportImages } from "./ultrasound-report-images";
-import { GroupSection, RegionSection } from "./ultrasound-report-sections";
+import { GroupSection } from "./ultrasound-report-sections";
 import type { ReportSectionHandlers } from "./ultrasound-report-sections";
+import { UltrasoundRegions } from "./ultrasound-regions";
 
 interface UltrasoundReportFormProps {
   readonly patientId: string;
@@ -293,16 +294,13 @@ export function UltrasoundReportForm({
         }}
       />
 
-      {exam.regions.map((region) => (
-        <RegionSection
-          key={region.id}
-          region={region}
-          definition={exam}
-          values={values}
-          disabled={disabled}
-          handlers={handlers}
-        />
-      ))}
+      <UltrasoundRegions
+        key={`${exam.key}@${String(exam.version)}`}
+        definition={exam}
+        values={values}
+        disabled={disabled}
+        handlers={handlers}
+      />
 
       <MeasurementGrid
         measurements={generalMeasurements}

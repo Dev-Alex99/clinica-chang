@@ -99,11 +99,11 @@ export const TriageCard = memo(function TriageCard({
       className="rounded-xl border border-primary-300 bg-primary-50/60 p-2.5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold text-neutral-900">
+        <p className="text-xs font-semibold text-neutral-900">
           {`Coletado na recepção às ${TIME_FORMAT.format(new Date(triage.recordedAt))} por ${triage.recordedByName}`}
         </p>
         {isUsed ? (
-          <span role="status" className="text-[11px] font-semibold text-success-800">
+          <span role="status" className="text-xs font-semibold text-success-800">
             Sinais vitais preenchidos com a triagem. Revise e edite se necessário.
           </span>
         ) : (
@@ -111,14 +111,14 @@ export const TriageCard = memo(function TriageCard({
             type="button"
             disabled={measured.length === 0}
             onClick={() => applyTriage(store, triage)}
-            className="inline-flex min-h-7 items-center rounded-lg bg-primary-600 px-2.5 text-[11px] font-semibold text-white hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
+            className="inline-flex min-h-7 items-center rounded-lg bg-primary-600 px-2.5 text-xs font-semibold text-white hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
           >
             Usar no prontuário
           </button>
         )}
       </div>
       {measured.length > 0 && (
-        <p className="mt-1 text-[11px] tabular-nums text-neutral-900/80">
+        <p className="mt-1 text-xs tabular-nums text-neutral-900/80">
           {measured
             .map((code) => {
               const definition = VITAL_SIGN_DEFINITIONS[code];

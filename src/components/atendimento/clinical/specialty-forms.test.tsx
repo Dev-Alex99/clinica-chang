@@ -152,7 +152,7 @@ describe("Ultrassonografia v1 report", () => {
 });
 
 describe("Clínica Geral form", () => {
-  it("paints v2 on the form engine with the same fields, and keeps the dose calculator", async () => {
+  it("paints v2 on the form engine with the same fields", async () => {
     const user = userEvent.setup();
     const { changes } = renderSpecialtyForm({
       specialty: "CLINICA_GERAL",
@@ -171,7 +171,7 @@ describe("Clínica Geral form", () => {
     expect(screen.getByText("Formulário: Clínica Geral")).toBeDefined();
     expect(screen.queryByLabelText("PA Sistólica (mmHg)")).toBeNull();
     expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toContain(
-      "Seção Clínica da Especialidade",
+      "Seção clínica da especialidade",
     );
   });
 

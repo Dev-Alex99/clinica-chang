@@ -151,13 +151,19 @@ describe("SoapEditor snippets", () => {
     const user = userEvent.setup();
     renderEditor();
     const plan = screen.getByRole("textbox", { name: "P — Plano Terapêutico" });
+    // The action belongs to the section being edited: none shows before a field has the focus.
+    expect(screen.queryAllByRole("button", { name: /^Salvar seleção/ })).toEqual([]);
 
     await user.type(plan, "Dipirona se dor. Hidratação oral.");
     if (!(plan instanceof HTMLTextAreaElement)) {
       throw new Error("The P field must be a textarea");
     }
     plan.setSelectionRange(17, 33);
-    await user.click(screen.getByRole("button", { name: "Salvar seleção como snippet de P" }));
+    const saveActions = screen.getAllByRole("button", { name: /^Salvar seleção/ });
+    expect(saveActions.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Salvar seleção como trecho de P",
+    ]);
+    await user.click(saveActions[0] ?? plan);
     await user.type(screen.getByRole("textbox", { name: "Nome do trecho" }), "Hidratação");
     await user.type(screen.getByRole("textbox", { name: "Atalho (opcional)" }), "hid");
     await user.click(screen.getByRole("button", { name: "Salvar trecho" }));

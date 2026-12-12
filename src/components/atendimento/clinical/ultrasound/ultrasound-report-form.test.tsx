@@ -9,6 +9,7 @@ import { OBSTETRIC_V2 } from "@/lib/clinical/ultrasound/definitions/obstetric-v2
 import { registerUltrasoundExamDefinition } from "@/lib/clinical/ultrasound/exam-catalog";
 import type { UltrasoundExamDefinition } from "@/lib/clinical/ultrasound/exam-definition";
 import { newUltrasoundReportValues } from "@/lib/clinical/ultrasound/report-payload";
+import type { UltrasoundReportValues } from "@/lib/clinical/ultrasound/report-payload";
 import { testUltrasoundDefinition } from "@/test/fixtures/ultrasound-test-definition";
 import { SpecialtyForms } from "../specialty-forms";
 
@@ -38,6 +39,7 @@ function renderReport(
   templates: readonly unknown[] = [],
   patient?: FormPatientContext,
   definition: UltrasoundExamDefinition = DEFINITION,
+  values: UltrasoundReportValues = newUltrasoundReportValues(definition),
 ): { readonly changes: SpecialtyPayload[] } {
   vi.stubGlobal(
     "fetch",
@@ -52,7 +54,7 @@ function renderReport(
   const initial: SpecialtyPayload = {
     specialty: "ULTRASSONOGRAFIA",
     schemaVersion: 2,
-    values: newUltrasoundReportValues(definition),
+    values,
   };
   const changes: SpecialtyPayload[] = [];
   function Harness() {
@@ -299,5 +301,59 @@ describe("generic ultrasound report renderer (spec 04, D8)", () => {
       findingsByRegion: { lesions: "Sem lesões focais." },
       impression: "Exame sem alterações.",
     });
+  });
+});
+
+/** The `<details>` that holds a region of the report. */
+function regionOf(label: string): HTMLDetailsElement {
+  const textbox = screen.getByRole("textbox", { name: `Achados — ${label}` });
+  const region = textbox.closest("details");
+  if (region === null) throw new Error(`The region ${label} must be collapsible`);
+  return region;
+}
+
+describe("ultrasound report regions: index, collapse and normal summary (spec 05, ticket 09)", () => {
+  it("folds the regions still at their normal phrase, lists them as normal and indexes every region", () => {
+    renderReport();
+
+    expect(screen.getByText("Normais: Avaliação Geral, Lesões")).toBeDefined();
+    expect(regionOf("Avaliação Geral").open).toBe(false);
+    expect(regionOf("Lesões").open).toBe(false);
+    const index = screen.getByRole("navigation", { name: "Regiões do laudo" });
+    const links = within(index).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual([
+      "Avaliação Geral — normal",
+      "Lesões — normal",
+    ]);
+    expect(links[1]?.getAttribute("href")).toBe(`#${regionOf("Lesões").id}`);
+  });
+
+  it("keeps a described region open and out of the normal summary, without changing the data", () => {
+    const values = {
+      ...newUltrasoundReportValues(DEFINITION),
+      findingsByRegion: {
+        general: "Estruturas de aspecto habitual.",
+        lesions: "Lesões focais descritas abaixo.",
+      },
+    };
+    const { changes } = renderReport([], undefined, DEFINITION, values);
+
+    expect(screen.getByText("Normais: Avaliação Geral")).toBeDefined();
+    expect(regionOf("Lesões").open).toBe(true);
+    expect(regionOf("Avaliação Geral").open).toBe(false);
+    expect(changes).toEqual([]);
+  });
+
+  it("opens a folded region from the index", async () => {
+    const user = userEvent.setup();
+    renderReport();
+
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Regiões do laudo" })).getByRole("link", {
+        name: "Lesões — normal",
+      }),
+    );
+
+    expect(regionOf("Lesões").open).toBe(true);
   });
 });
