@@ -20,6 +20,7 @@ import { loginSecondFactorStepSchema } from "@/lib/auth/login-step";
 import { safeNextPath } from "@/lib/auth/next-path";
 import { roleSchema } from "@/lib/auth/roles";
 import { notifySessionRestored } from "@/lib/client/session-store";
+import { DisabledUntilHydrated } from "@/components/ui/hydration";
 
 const loginSuccessSchema = z.object({
   actor: z.object({
@@ -218,106 +219,109 @@ export function LoginForm({ platformName, nextPath = null }: LoginFormProps) {
     <AuthPage platformName={platformName}>
       <AuthCard level={1} title="Entrar" description="Acesse o prontuário da sua clínica.">
         <form
+          method="post"
           onSubmit={(event) => {
             void handleSubmit(event);
           }}
           className="flex flex-col gap-5"
           noValidate
         >
-          {formError !== null && (
-            <div id="login-error">
-              <InlineAlert tone="error">{formError}</InlineAlert>
-            </div>
-          )}
-
-          <Field label="E-mail" error={fieldErrors.email}>
-            {(control) => (
-              <input
-                {...control}
-                {...withRejection(control)}
-                ref={emailInputRef}
-                name="email"
-                type="email"
-                inputMode="email"
-                autoComplete="username"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                enterKeyHint="next"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="seu.email@clinica.com.br"
-              />
+          <DisabledUntilHydrated>
+            {formError !== null && (
+              <div id="login-error">
+                <InlineAlert tone="error">{formError}</InlineAlert>
+              </div>
             )}
-          </Field>
 
-          <Field label="Senha" error={fieldErrors.password}>
-            {(control) => (
-              <div className="relative">
+            <Field label="E-mail" error={fieldErrors.email}>
+              {(control) => (
                 <input
                   {...control}
                   {...withRejection(control)}
-                  ref={passwordInputRef}
-                  className={`${control.className} pr-12`}
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  enterKeyHint="done"
+                  ref={emailInputRef}
+                  name="email"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="next"
                   required
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="seu.email@clinica.com.br"
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((previous) => !previous)}
-                  aria-pressed={showPassword}
-                  aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                  aria-controls={control.id}
-                  className="absolute inset-y-0.5 right-0.5 inline-flex w-10 items-center justify-center rounded-md text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-600"
-                >
-                  <EyeIcon open={!showPassword} />
-                </button>
+              )}
+            </Field>
+
+            <Field label="Senha" error={fieldErrors.password}>
+              {(control) => (
+                <div className="relative">
+                  <input
+                    {...control}
+                    {...withRejection(control)}
+                    ref={passwordInputRef}
+                    className={`${control.className} pr-12`}
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    enterKeyHint="done"
+                    required
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((previous) => !previous)}
+                    aria-pressed={showPassword}
+                    aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                    aria-controls={control.id}
+                    className="absolute inset-y-0.5 right-0.5 inline-flex w-10 items-center justify-center rounded-md text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-600"
+                  >
+                    <EyeIcon open={!showPassword} />
+                  </button>
+                </div>
+              )}
+            </Field>
+
+            {secondFactor !== null && (
+              <div className="flex flex-col gap-3">
+                <SecondFactorField
+                  value={secondFactor}
+                  onChange={setSecondFactor}
+                  disabled={isSubmitting}
+                />
+                <div>
+                  <label className="flex items-center gap-2.5 text-sm text-neutral-900">
+                    <input
+                      type="checkbox"
+                      name="remember-device"
+                      checked={rememberDevice}
+                      disabled={isSubmitting}
+                      aria-describedby="login-remember-device-hint"
+                      onChange={(event) => setRememberDevice(event.target.checked)}
+                      className="size-4 shrink-0 rounded border-neutral-400 accent-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
+                    />
+                    Lembrar este dispositivo por 30 dias
+                  </label>
+                  <p
+                    id="login-remember-device-hint"
+                    className="mt-0.5 pl-6.5 text-xs text-neutral-600"
+                  >
+                    A senha continua sendo pedida. Não marque em computadores compartilhados.
+                  </p>
+                </div>
               </div>
             )}
-          </Field>
 
-          {secondFactor !== null && (
-            <div className="flex flex-col gap-3">
-              <SecondFactorField
-                value={secondFactor}
-                onChange={setSecondFactor}
-                disabled={isSubmitting}
-              />
-              <div>
-                <label className="flex items-center gap-2.5 text-sm text-neutral-900">
-                  <input
-                    type="checkbox"
-                    name="remember-device"
-                    checked={rememberDevice}
-                    disabled={isSubmitting}
-                    aria-describedby="login-remember-device-hint"
-                    onChange={(event) => setRememberDevice(event.target.checked)}
-                    className="size-4 shrink-0 rounded border-neutral-400 accent-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
-                  />
-                  Lembrar este dispositivo por 30 dias
-                </label>
-                <p
-                  id="login-remember-device-hint"
-                  className="mt-0.5 pl-6.5 text-xs text-neutral-600"
-                >
-                  A senha continua sendo pedida. Não marque em computadores compartilhados.
-                </p>
-              </div>
+            {/* A grid stretches the button to the card's width without restyling it. */}
+            <div className="grid">
+              <Button type="submit" variant="primary" loading={isSubmitting}>
+                {secondFactor !== null ? "Verificar e entrar" : "Entrar"}
+              </Button>
             </div>
-          )}
-
-          {/* A grid stretches the button to the card's width without restyling it. */}
-          <div className="grid">
-            <Button type="submit" variant="primary" loading={isSubmitting}>
-              {secondFactor !== null ? "Verificar e entrar" : "Entrar"}
-            </Button>
-          </div>
+          </DisabledUntilHydrated>
         </form>
       </AuthCard>
     </AuthPage>

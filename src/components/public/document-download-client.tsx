@@ -17,6 +17,7 @@ import {
 } from "./public-api";
 import { PublicLinkStatus, problemFromApiError } from "./public-link-status";
 import { PublicPageShell } from "./public-page-shell";
+import { DisabledUntilHydrated } from "@/components/ui/hydration";
 
 interface DocumentDownloadClientProps {
   readonly token: string;
@@ -238,39 +239,46 @@ export function DocumentDownloadClient({
             </div>
           </dl>
 
-          <form onSubmit={handleDownload} noValidate className="flex flex-col gap-4">
-            <Field
-              label="Últimos 4 dígitos do CPF"
-              hint="Para liberar o PDF, confirme os 4 últimos números do CPF do paciente."
-              error={errorMessage ?? undefined}
-            >
-              {(control) => (
-                <input
-                  {...control}
-                  ref={inputRef}
-                  className={`${control.className} max-w-40 text-center text-xl font-semibold tracking-[0.3em] tabular-nums`}
-                  name="cpfLast4"
-                  type="text"
-                  inputMode="numeric"
-                  enterKeyHint="done"
-                  pattern="\d{4}"
-                  maxLength={4}
-                  autoComplete="off"
-                  required
-                  value={cpfLast4}
-                  onChange={(event) => {
-                    setCpfLast4(event.target.value.replace(/\D/g, "").slice(0, 4));
-                    if (errorMessage !== null) setErrorMessage(null);
-                  }}
-                />
-              )}
-            </Field>
+          <form method="post" onSubmit={handleDownload} noValidate className="flex flex-col gap-4">
+            <DisabledUntilHydrated>
+              <Field
+                label="Últimos 4 dígitos do CPF"
+                hint="Para liberar o PDF, confirme os 4 últimos números do CPF do paciente."
+                error={errorMessage ?? undefined}
+              >
+                {(control) => (
+                  <input
+                    {...control}
+                    ref={inputRef}
+                    className={`${control.className} max-w-40 text-center text-xl font-semibold tracking-[0.3em] tabular-nums`}
+                    name="cpfLast4"
+                    type="text"
+                    inputMode="numeric"
+                    enterKeyHint="done"
+                    pattern="\d{4}"
+                    maxLength={4}
+                    autoComplete="off"
+                    required
+                    value={cpfLast4}
+                    onChange={(event) => {
+                      setCpfLast4(event.target.value.replace(/\D/g, "").slice(0, 4));
+                      if (errorMessage !== null) setErrorMessage(null);
+                    }}
+                  />
+                )}
+              </Field>
 
-            <div className="grid">
-              <Button type="submit" variant="primary" icon={<DownloadIcon />} loading={downloading}>
-                Baixar PDF
-              </Button>
-            </div>
+              <div className="grid">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  icon={<DownloadIcon />}
+                  loading={downloading}
+                >
+                  Baixar PDF
+                </Button>
+              </div>
+            </DisabledUntilHydrated>
           </form>
 
           {downloadSuccess !== null ? (

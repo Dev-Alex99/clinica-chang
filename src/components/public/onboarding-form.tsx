@@ -40,6 +40,7 @@ import {
 import { PublicLinkStatus, problemFromApiError } from "./public-link-status";
 import { PublicPageShell } from "./public-page-shell";
 import { useCepLookup, type CepAddress } from "./use-cep-lookup";
+import { DisabledUntilHydrated } from "@/components/ui/hydration";
 
 interface OnboardingFormProps {
   readonly token: string;
@@ -301,29 +302,37 @@ export function OnboardingForm({ token, clinicName, platformName }: OnboardingFo
             </p>
           </div>
 
-          <form ref={formRef} onSubmit={handleSubmit} noValidate className="flex flex-col gap-8">
-            <PersonalFields form={binding} />
-            {isMinor ? <GuardianFields form={binding} /> : null}
-            <ContactFields form={binding} />
-            <AddressFields form={binding} cepLookup={cepLookup} />
-            <AdditionalFields form={binding} />
+          <form
+            method="post"
+            ref={formRef}
+            onSubmit={handleSubmit}
+            noValidate
+            className="flex flex-col gap-8"
+          >
+            <DisabledUntilHydrated>
+              <PersonalFields form={binding} />
+              {isMinor ? <GuardianFields form={binding} /> : null}
+              <ContactFields form={binding} />
+              <AddressFields form={binding} cepLookup={cepLookup} />
+              <AdditionalFields form={binding} />
 
-            <div className="flex flex-col gap-4 border-t border-neutral-200 pt-6">
-              <OnboardingCheckbox form={binding} name="lgpdConsent">
-                Autorizo o tratamento dos meus dados pessoais e de saúde pela{" "}
-                <strong className="font-semibold">{pageState.link.clinicName}</strong>{" "}
-                exclusivamente para fins de cadastro, agendamento e assistência clínica, em
-                conformidade com a Lei Geral de Proteção de Dados (LGPD — Lei nº 13.709/2018).
-              </OnboardingCheckbox>
+              <div className="flex flex-col gap-4 border-t border-neutral-200 pt-6">
+                <OnboardingCheckbox form={binding} name="lgpdConsent">
+                  Autorizo o tratamento dos meus dados pessoais e de saúde pela{" "}
+                  <strong className="font-semibold">{pageState.link.clinicName}</strong>{" "}
+                  exclusivamente para fins de cadastro, agendamento e assistência clínica, em
+                  conformidade com a Lei Geral de Proteção de Dados (LGPD — Lei nº 13.709/2018).
+                </OnboardingCheckbox>
 
-              {formError !== null ? <InlineAlert tone="error">{formError}</InlineAlert> : null}
+                {formError !== null ? <InlineAlert tone="error">{formError}</InlineAlert> : null}
 
-              <div className="grid">
-                <Button type="submit" variant="primary" loading={submitting}>
-                  Enviar pré-cadastro
-                </Button>
+                <div className="grid">
+                  <Button type="submit" variant="primary" loading={submitting}>
+                    Enviar pré-cadastro
+                  </Button>
+                </div>
               </div>
-            </div>
+            </DisabledUntilHydrated>
           </form>
         </section>
       ) : null}

@@ -209,6 +209,7 @@ export function ScheduleBlocksPanel({ catalog, onClose, onSaved, onBusyChange }:
       {success === null ? null : <InlineAlert tone="success">{success}</InlineAlert>}
 
       <form
+        method="post"
         noValidate
         onSubmit={(event) => {
           void create(event);

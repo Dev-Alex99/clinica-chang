@@ -9,6 +9,7 @@ import { Field } from "@/components/ui/field";
 import { CopyIcon } from "@/components/ui/icons";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { DisabledUntilHydrated } from "@/components/ui/hydration";
 
 const enrollmentResponseSchema = z.object({
   enrollment: z.object({
@@ -175,37 +176,43 @@ export function MfaEnrollment({ onFinished, finishLabel }: MfaEnrollmentProps) {
           </p>
         </details>
         <form
+          method="post"
           noValidate
           onSubmit={(event) => void confirmCode(event)}
           className="flex flex-col gap-4"
         >
-          <Field label="Código de 6 dígitos" hint="Digite o código que o aplicativo mostra agora.">
-            {(control) => (
-              <input
-                {...control}
-                className={`${control.className} font-mono text-base tracking-[0.2em]`}
-                data-autofocus
-                name="totp"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="\d{6}"
-                maxLength={6}
-                spellCheck={false}
-                required
-                value={code}
-                onChange={(event) => {
-                  setCode(event.target.value);
-                }}
-              />
-            )}
-          </Field>
-          {error}
-          <div className="grid">
-            <Button type="submit" variant="primary" loading={isBusy}>
-              Ativar verificação em duas etapas
-            </Button>
-          </div>
+          <DisabledUntilHydrated>
+            <Field
+              label="Código de 6 dígitos"
+              hint="Digite o código que o aplicativo mostra agora."
+            >
+              {(control) => (
+                <input
+                  {...control}
+                  className={`${control.className} font-mono text-base tracking-[0.2em]`}
+                  data-autofocus
+                  name="totp"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="\d{6}"
+                  maxLength={6}
+                  spellCheck={false}
+                  required
+                  value={code}
+                  onChange={(event) => {
+                    setCode(event.target.value);
+                  }}
+                />
+              )}
+            </Field>
+            {error}
+            <div className="grid">
+              <Button type="submit" variant="primary" loading={isBusy}>
+                Ativar verificação em duas etapas
+              </Button>
+            </div>
+          </DisabledUntilHydrated>
         </form>
       </div>
     );

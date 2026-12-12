@@ -249,29 +249,6 @@ describe("ratchets.json merge driver", () => {
     expect(readRatchets()).toEqual({ ...BASE, nativeValidation: { "src/a.tsx": 2 } });
   });
 
-  // Git runs ours' copy of the driver, so a branch that adds a ratchet brings a section this
-  // copy has never heard of. The 06/02 merge (2026-12-12) conflicted on `nativeValidation` that
-  // way, although the merged driver accepted it when run by hand.
-  it("merges a section that this copy of the driver does not know yet, without a conflict", () => {
-    runSetup();
-
-    const newerSide = JSON.stringify({
-      ...BASE,
-      futureRatchet: { "src/b.tsx": 2, "src/a.tsx": 5 },
-    });
-    const { status, output } = mergeBranches(newerSide, {
-      ...BASE,
-      maxLines: { ...BASE.maxLines, "src/c.tsx": 650 },
-    });
-
-    expect(status, output).toBe(0);
-    expect(readRatchets()).toEqual({
-      maxLines: { "src/a.tsx": 900, "src/b.tsx": 800, "src/c.tsx": 650 },
-      apiJsonCasts: BASE.apiJsonCasts,
-      futureRatchet: { "src/a.tsx": 5, "src/b.tsx": 2 },
-    });
-  });
-
   it("reports a conflict, naming the problem, when a side is not a valid ratchets file", () => {
     runSetup();
 

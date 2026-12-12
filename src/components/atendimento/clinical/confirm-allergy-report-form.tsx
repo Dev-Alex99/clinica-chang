@@ -96,6 +96,7 @@ export function ConfirmAllergyReportForm({
 
   return (
     <form
+      method="post"
       noValidate
       aria-describedby={introId}
       onSubmit={(event) => {

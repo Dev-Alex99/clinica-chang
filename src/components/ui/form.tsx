@@ -32,7 +32,7 @@ export function useFormContext(): FormContextValue | null {
 
 export interface FormProps extends Omit<
   FormHTMLAttributes<HTMLFormElement>,
-  "onSubmit" | "noValidate" | "children" | "style"
+  "onSubmit" | "noValidate" | "children" | "style" | "method" | "action"
 > {
   /** Errors the caller found (its own checks, or `fieldErrorsFromApiError` on a 422). */
   readonly errors?: FormErrors;
@@ -74,6 +74,13 @@ function focusControl(target: HTMLElement): void {
  * invalid field (scrolled into view) after a failed submit, whether the client or the server
  * (a 422's `details`) found it. A `<form>` outside the kit must say `noValidate` itself
  * (`clinica/form-no-native-validation`).
+ *
+ * It is always a `method="post"` without an `action` (QA 06/10): sent before React hydrates, the
+ * browser's own submission never puts a field (a password, a CPF) in the URL; the page's own
+ * address answers that POST by rendering the page again, empty. `clinica/form-method-post` holds
+ * a raw `<form>` to the same. A form on a server-rendered page whose fields must not be typed
+ * before hydration wraps them in `DisabledUntilHydrated` (`./hydration`); the kit does not, as a
+ * wrapper would break its callers' `space-y-*` layouts.
  */
 export function Form({
   errors = NO_ERRORS,
@@ -226,6 +233,8 @@ export function Form({
       <form
         {...rest}
         ref={setFormRef}
+        method="post"
+        action={undefined}
         noValidate
         onSubmit={(event) => {
           void handleSubmit(event);

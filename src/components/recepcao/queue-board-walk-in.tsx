@@ -220,6 +220,7 @@ export function WalkInDialog({ catalog, prefill, onClose, onCheckedIn }: WalkInD
       }
     >
       <form
+        method="post"
         id={formId}
         onSubmit={(event) => {
           void submit(event);

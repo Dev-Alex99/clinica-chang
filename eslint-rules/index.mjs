@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { apiRouteUsesHandler } from "./api-route-uses-handler.mjs";
+import { formMethodPost } from "./form-method-post.mjs";
 import { formNoNativeValidation } from "./form-no-native-validation.mjs";
 import { maxLinesRatchet } from "./max-lines-ratchet.mjs";
 import { noApiJsonCast } from "./no-api-json-cast.mjs";
@@ -31,6 +32,7 @@ export const PAYLOAD_VERSION_DISPATCH_RULE = "clinica/payload-version-dispatch";
 export const TINY_TEXT_RULE = "clinica/no-tiny-text";
 export const NATIVE_VALIDATION_RULE = "clinica/form-no-native-validation";
 export const NATIVE_DATE_INPUT_RULE = "clinica/no-native-date-input";
+export const FORM_METHOD_POST_RULE = "clinica/form-method-post";
 
 /** The one module that tells specialty payload versions apart (env/03). */
 export const PAYLOAD_VERSION_SEAM = "src/lib/clinical/versioned-payload.ts";
@@ -82,6 +84,7 @@ export const clinicaPlugin = {
   meta: { name: "clinica" },
   rules: {
     "api-route-uses-handler": apiRouteUsesHandler,
+    "form-method-post": formMethodPost,
     "form-no-native-validation": formNoNativeValidation,
     "max-lines-ratchet": maxLinesRatchet,
     "no-api-json-cast": noApiJsonCast,
@@ -236,6 +239,14 @@ export function ratchetConfig(ratchets) {
       ignores: NATIVE_VALIDATION_IGNORES,
       rules: {
         [NATIVE_DATE_INPUT_RULE]: "error",
+      },
+    },
+    {
+      // Sent before React hydrates, a GET form puts its fields in the URL (QA 06/10): no allowance.
+      files: NATIVE_VALIDATION_FILES,
+      ignores: NATIVE_VALIDATION_IGNORES,
+      rules: {
+        [FORM_METHOD_POST_RULE]: "error",
       },
     },
   ];

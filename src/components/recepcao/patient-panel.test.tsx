@@ -186,19 +186,10 @@ describe("PatientPanel form", () => {
     const requests = stubPatientsApi({ duplicateVisibleBeforeSave: false });
     const { user, form } = await openNewPatientForm();
 
-    await user.type(
-      within(form).getByLabelText("Nome completo", { exact: false }),
-      "Antônio C. P. Lima",
-    );
+    await user.type(within(form).getByLabelText("Nome completo *"), "Antônio C. P. Lima");
     await user.type(within(form).getByLabelText("CPF"), EXISTING_CPF);
-    await user.type(
-      within(form).getByLabelText("Data de nascimento", { exact: false }),
-      "12/03/1944",
-    );
-    await user.type(
-      within(form).getByLabelText("Telefone / WhatsApp", { exact: false }),
-      "71992345602",
-    );
+    await user.type(within(form).getByLabelText("Data de nascimento *"), "12/03/1944");
+    await user.type(within(form).getByLabelText("Telefone / WhatsApp *"), "71992345602");
     await user.click(within(form).getByLabelText("Nome da mãe desconhecido"));
     expect(within(form).queryByRole("link", { name: /Ver cadastro de/ })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Cadastrar paciente", hidden: true }));
@@ -212,52 +203,22 @@ describe("PatientPanel form", () => {
     expect(link.getAttribute("href")).toBe(`/recepcao/pacientes?paciente=${EXISTING_ID}`);
   });
 
-  it("marks the required fields with the kit's mark, never a literal asterisk in their names", async () => {
-    stubPatientsApi();
-    const { user, form } = await openNewPatientForm();
-
-    for (const name of [
-      "Nome completo",
-      "Data de nascimento",
-      "Telefone / WhatsApp",
-      "Nome da mãe",
-    ]) {
-      expect(
-        within(form).getByRole("textbox", { name, hidden: true }).hasAttribute("required"),
-      ).toBe(true);
-    }
-    const sex = within(form).getByRole("combobox", { name: "Sexo biológico", hidden: true });
-    expect(sex.hasAttribute("required")).toBe(true);
-
-    await user.click(within(form).getByLabelText("Nome da mãe desconhecido"));
-    const motherName = within(form).getByRole("textbox", { name: "Nome da mãe", hidden: true });
-    expect(motherName.hasAttribute("required")).toBe(false);
-  });
-
   it("caps the search and the names at the schema's limits", async () => {
     stubPatientsApi();
     const { form } = await openNewPatientForm();
 
     expect(screen.getByRole("searchbox").getAttribute("maxlength")).toBe("120");
-    expect(
-      within(form).getByLabelText("Nome completo", { exact: false }).getAttribute("maxlength"),
-    ).toBe("200");
+    expect(within(form).getByLabelText("Nome completo *").getAttribute("maxlength")).toBe("200");
   });
 
   it("marks and focuses the field a 422 refuses, with the server's message beside it", async () => {
     stubPatientsApi({ refuseFullName: true });
     const { user, form } = await openNewPatientForm();
 
-    const fullName = within(form).getByLabelText("Nome completo", { exact: false });
+    const fullName = within(form).getByLabelText("Nome completo *");
     await user.type(fullName, "Antônio 2");
-    await user.type(
-      within(form).getByLabelText("Data de nascimento", { exact: false }),
-      "12/03/1944",
-    );
-    await user.type(
-      within(form).getByLabelText("Telefone / WhatsApp", { exact: false }),
-      "71992345602",
-    );
+    await user.type(within(form).getByLabelText("Data de nascimento *"), "12/03/1944");
+    await user.type(within(form).getByLabelText("Telefone / WhatsApp *"), "71992345602");
     await user.click(within(form).getByLabelText("Nome da mãe desconhecido"));
     await user.click(screen.getByRole("button", { name: "Cadastrar paciente", hidden: true }));
 

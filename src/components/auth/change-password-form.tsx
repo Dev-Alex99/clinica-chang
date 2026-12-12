@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Field } from "@/components/ui/field";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { DisabledUntilHydrated } from "@/components/ui/hydration";
 
 const MIN_LENGTH = 10;
 const errorSchema = z.object({ error: z.string() });
@@ -98,31 +99,41 @@ export interface ChangePasswordFieldsProps {
 /** The three password fields and the error, as one `<form>`; the caller places the buttons. */
 export function ChangePasswordFields({ formId, state }: ChangePasswordFieldsProps) {
   return (
-    <form id={formId} noValidate onSubmit={state.submit} className="flex flex-col gap-4">
-      {state.errorMessage !== null && <InlineAlert tone="error">{state.errorMessage}</InlineAlert>}
-      {FIELDS.map((field, index) => (
-        <Field
-          key={field.key}
-          label={field.label}
-          hint={field.key === "newPassword" ? `Mínimo de ${MIN_LENGTH} caracteres.` : undefined}
-        >
-          {(control) => (
-            <input
-              {...control}
-              {...(index === 0 ? { "data-autofocus": true } : {})}
-              type="password"
-              name={field.key}
-              autoComplete={field.autoComplete}
-              required
-              disabled={state.isSubmitting}
-              value={state.values[field.key]}
-              onChange={(event) => {
-                state.setValue(field.key, event.target.value);
-              }}
-            />
-          )}
-        </Field>
-      ))}
+    <form
+      method="post"
+      id={formId}
+      noValidate
+      onSubmit={state.submit}
+      className="flex flex-col gap-4"
+    >
+      <DisabledUntilHydrated>
+        {state.errorMessage !== null && (
+          <InlineAlert tone="error">{state.errorMessage}</InlineAlert>
+        )}
+        {FIELDS.map((field, index) => (
+          <Field
+            key={field.key}
+            label={field.label}
+            hint={field.key === "newPassword" ? `Mínimo de ${MIN_LENGTH} caracteres.` : undefined}
+          >
+            {(control) => (
+              <input
+                {...control}
+                {...(index === 0 ? { "data-autofocus": true } : {})}
+                type="password"
+                name={field.key}
+                autoComplete={field.autoComplete}
+                required
+                disabled={state.isSubmitting}
+                value={state.values[field.key]}
+                onChange={(event) => {
+                  state.setValue(field.key, event.target.value);
+                }}
+              />
+            )}
+          </Field>
+        ))}
+      </DisabledUntilHydrated>
     </form>
   );
 }

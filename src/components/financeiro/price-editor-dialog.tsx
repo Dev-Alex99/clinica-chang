@@ -86,6 +86,7 @@ export function PriceEditorDialog({ price, onClose, onSaved }: PriceEditorDialog
       }
     >
       <form
+        method="post"
         id="price-editor-form"
         noValidate
         onSubmit={(event) => {

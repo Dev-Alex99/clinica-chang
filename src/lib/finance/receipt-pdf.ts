@@ -2,7 +2,6 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import type { PDFFont, PDFPage, RGB } from "pdf-lib";
 import type { PaymentMethod, PaymentStatus } from "@/db/schema/enums";
 import { normalizeClinicContactBlock } from "@/lib/clinic/clinic-contact-block";
-import { PAYMENT_METHOD_LABELS } from "./payment-method-labels";
 
 /**
  * CuraDesk brand palette (CODING_STANDARDS.md / Brand Identity).
@@ -23,6 +22,14 @@ const PAGE_WIDTH = 595.28; // A4 portrait (pt)
 const PAGE_HEIGHT = 841.89;
 const MARGIN_X = 48;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2;
+
+export const PAYMENT_METHOD_LABELS_PT: Readonly<Record<PaymentMethod, string>> = {
+  PIX: "PIX",
+  CREDIT_CARD: "Cartão de Crédito",
+  DEBIT_CARD: "Cartão de Débito",
+  CASH: "Dinheiro",
+  TRANSFER: "Transferência Bancária",
+};
 
 export const PAYMENT_STATUS_LABELS_PT: Readonly<Record<PaymentStatus, string>> = {
   PAID: "Pago",
@@ -496,7 +503,7 @@ export async function renderPaymentReceiptPdf(
 
   // 3. Amount Highlight Box
   const amountFormatted = formatBrlCents(input.amountCents);
-  const methodPt = PAYMENT_METHOD_LABELS[input.paymentMethod];
+  const methodPt = PAYMENT_METHOD_LABELS_PT[input.paymentMethod];
   const statusPt = PAYMENT_STATUS_LABELS_PT[input.status];
   const paidAtFormatted = formatDateTimeBahiaPtBr(input.paidAt);
 

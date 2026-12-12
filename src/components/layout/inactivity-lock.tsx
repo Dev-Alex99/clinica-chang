@@ -424,6 +424,7 @@ export function InactivityLock({
             {errorMessage !== null && <InlineAlert tone="error">{errorMessage}</InlineAlert>}
 
             <form
+              method="post"
               onSubmit={(event) => {
                 void handleUnlock(event);
               }}

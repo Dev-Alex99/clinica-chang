@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import { DisabledUntilHydrated } from "@/components/ui/hydration";
 
 export interface InvitationCodeFormProps {
   /** Full page navigation once the invitation is accepted. */
@@ -66,67 +67,70 @@ export function InvitationCodeForm({ navigate }: InvitationCodeFormProps) {
 
   return (
     <form
+      method="post"
       className="flex flex-col gap-4"
       noValidate
       onSubmit={(event) => {
         void submit(event);
       }}
     >
-      {errorMessage !== null && <InlineAlert tone="error">{errorMessage}</InlineAlert>}
+      <DisabledUntilHydrated>
+        {errorMessage !== null && <InlineAlert tone="error">{errorMessage}</InlineAlert>}
 
-      <Field label="Código do convite">
-        {(control) => (
-          <input
-            {...control}
-            className={`${control.className} font-mono tracking-widest`}
-            name="code"
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            required
-            maxLength={32}
-            value={code}
-            onChange={(event) => setCode(event.target.value.toUpperCase())}
-          />
+        <Field label="Código do convite">
+          {(control) => (
+            <input
+              {...control}
+              className={`${control.className} font-mono tracking-widest`}
+              name="code"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              required
+              maxLength={32}
+              value={code}
+              onChange={(event) => setCode(event.target.value.toUpperCase())}
+            />
+          )}
+        </Field>
+
+        {needsNewPassword && (
+          <>
+            <Field label="Senha atual">
+              {(control) => (
+                <input
+                  {...control}
+                  type="password"
+                  name="currentPassword"
+                  autoComplete="current-password"
+                  required
+                  value={currentPassword}
+                  onChange={(event) => setCurrentPassword(event.target.value)}
+                />
+              )}
+            </Field>
+            <Field label="Nova senha">
+              {(control) => (
+                <input
+                  {...control}
+                  type="password"
+                  name="newPassword"
+                  autoComplete="new-password"
+                  required
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                />
+              )}
+            </Field>
+          </>
         )}
-      </Field>
 
-      {needsNewPassword && (
-        <>
-          <Field label="Senha atual">
-            {(control) => (
-              <input
-                {...control}
-                type="password"
-                name="currentPassword"
-                autoComplete="current-password"
-                required
-                value={currentPassword}
-                onChange={(event) => setCurrentPassword(event.target.value)}
-              />
-            )}
-          </Field>
-          <Field label="Nova senha">
-            {(control) => (
-              <input
-                {...control}
-                type="password"
-                name="newPassword"
-                autoComplete="new-password"
-                required
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-              />
-            )}
-          </Field>
-        </>
-      )}
-
-      <div className="grid">
-        <Button type="submit" variant="primary" loading={isSubmitting}>
-          Aceitar convite
-        </Button>
-      </div>
+        <div className="grid">
+          <Button type="submit" variant="primary" loading={isSubmitting}>
+            Aceitar convite
+          </Button>
+        </div>
+      </DisabledUntilHydrated>
     </form>
   );
 }

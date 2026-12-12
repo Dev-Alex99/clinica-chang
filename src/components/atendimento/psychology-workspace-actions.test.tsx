@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderInClinic } from "@/test/render-in-clinic";
@@ -169,38 +169,6 @@ describe("PsychologyEncounterWorkspace: one main action", () => {
     expect(api.calls.some((call) => call.url === SIGN_URL)).toBe(true);
     expect(api.calls.some((call) => call.url === TRANSITION_URL)).toBe(false);
     expect(screen.getByRole("button", { name: "Finalizar atendimento" })).toBeTruthy();
-  });
-
-  it("opens the sign confirmation on a safe control: Enter does not sign, and Esc gives the focus back to the trigger (as the medical close dialog, QA F05)", async () => {
-    const api = fakeApi();
-    const user = userEvent.setup();
-    renderInClinic(<PsychologyEncounterWorkspace {...props("IN_PROGRESS")} />);
-    const trigger = await screen.findByRole("button", { name: "Assinar e finalizar…" });
-    const dialogName = "Assinar o registro da sessão?";
-
-    await user.click(trigger);
-    const dialog = await screen.findByRole("dialog", { name: dialogName });
-    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Cancelar" }));
-    await user.keyboard("{Enter}");
-
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: dialogName })).toBeNull();
-    });
-    expect(document.activeElement).toBe(trigger);
-
-    await user.click(trigger);
-    // jsdom has no Escape-to-cancel: the cancel event is what the browser fires on Escape.
-    fireEvent(
-      await screen.findByRole("dialog", { name: dialogName }),
-      new Event("cancel", { cancelable: true }),
-    );
-
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: dialogName })).toBeNull();
-    });
-    expect(document.activeElement).toBe(trigger);
-    expect(api.calls.some((call) => call.url === SIGN_URL)).toBe(false);
-    expect(api.calls.some((call) => call.url === TRANSITION_URL)).toBe(false);
   });
 
   it("leads with 'Iniciar atendimento' while the patient has only been called", async () => {

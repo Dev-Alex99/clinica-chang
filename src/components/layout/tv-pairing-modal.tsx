@@ -221,6 +221,7 @@ function TvPairingDialog({ onClose }: { readonly onClose: () => void }) {
           </p>
 
           <form
+            method="post"
             onSubmit={(event) => {
               void handlePairSubmit(event);
             }}

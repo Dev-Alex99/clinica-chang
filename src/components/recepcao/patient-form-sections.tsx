@@ -76,13 +76,14 @@ export function EssentialDataSection({
   const age = formAgeYears(state);
   return (
     <FormSection title="Dados essenciais">
-      <Field label="Nome completo" name="fullName" required error={errors.fullName}>
+      <Field label="Nome completo *" name="fullName" error={errors.fullName}>
         {(control) => (
           <input
             {...control}
             data-autofocus
             type="text"
             autoComplete="off"
+            required
             maxLength={PATIENT_NAME_MAX_LENGTH}
             value={state.fullName}
             onChange={(event) => update({ fullName: event.target.value })}
@@ -142,11 +143,12 @@ export function EssentialDataSection({
       {duplicateAlerts}
       <FieldGrid>
         <div className="flex flex-col gap-2">
-          <Field label="Data de nascimento" name="birthDate" required error={errors.birthDate}>
+          <Field label="Data de nascimento *" name="birthDate" error={errors.birthDate}>
             {(control) => (
               <DateField
                 {...control}
                 autoComplete="bday"
+                required
                 value={state.birthDate}
                 onValueChange={(nextValue) => update({ birthDate: nextValue })}
               />
@@ -159,13 +161,14 @@ export function EssentialDataSection({
           )}
         </div>
         <div className="flex flex-col gap-2">
-          <Field label="Telefone / WhatsApp" name="phone" required error={errors.phone}>
+          <Field label="Telefone / WhatsApp *" name="phone" error={errors.phone}>
             {(control) => (
               <input
                 {...control}
                 type="tel"
                 inputMode="numeric"
                 autoComplete="off"
+                required
                 placeholder="(71) 99999-0000"
                 value={state.phone}
                 onChange={(event) => update({ phone: formatPhoneInput(event.target.value) })}
@@ -208,7 +211,7 @@ export function EsusAddressSection({
   return (
     <FormSection title="Dados e-SUS e endereço">
       <FieldGrid>
-        <Field label="Sexo biológico" name="biologicalSex" required>
+        <Field label="Sexo biológico *" name="biologicalSex">
           {(control) => (
             <select
               {...control}
@@ -247,9 +250,8 @@ export function EsusAddressSection({
       </FieldGrid>
       <div className="flex flex-col gap-2">
         <Field
-          label="Nome da mãe"
+          label={state.motherNameUnknown ? "Nome da mãe" : "Nome da mãe *"}
           name="motherName"
-          required={!state.motherNameUnknown}
           error={state.motherNameUnknown ? undefined : errors.motherName}
         >
           {(control) => (
@@ -388,17 +390,13 @@ export function GuardianSection({ state, errors, update }: PatientFormSectionPro
             Informe o nome e o vínculo do responsável legal.
           </InlineAlert>
           <FieldGrid>
-            <Field
-              label="Nome do responsável"
-              name="guardianName"
-              required
-              error={errors.guardianName}
-            >
+            <Field label="Nome do responsável *" name="guardianName" error={errors.guardianName}>
               {(control) => (
                 <input
                   {...control}
                   type="text"
                   autoComplete="off"
+                  required
                   maxLength={PATIENT_NAME_MAX_LENGTH}
                   value={state.guardianName}
                   onChange={(event) => update({ guardianName: event.target.value })}
@@ -406,9 +404,8 @@ export function GuardianSection({ state, errors, update }: PatientFormSectionPro
               )}
             </Field>
             <Field
-              label="Vínculo"
+              label="Vínculo *"
               name="guardianRelationship"
-              required
               hint="Mãe, pai, tutor(a) legal…"
               error={errors.guardianRelationship}
             >
@@ -418,6 +415,7 @@ export function GuardianSection({ state, errors, update }: PatientFormSectionPro
                   type="text"
                   autoComplete="off"
                   list="guardian-relationship-options"
+                  required
                   value={state.guardianRelationship}
                   onChange={(event) => update({ guardianRelationship: event.target.value })}
                 />

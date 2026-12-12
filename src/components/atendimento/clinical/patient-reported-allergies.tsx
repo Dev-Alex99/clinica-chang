@@ -134,6 +134,7 @@ export function DismissAllergyReportDialog({
       className="max-w-md rounded-2xl border-neutral-200 p-6"
     >
       <form
+        method="post"
         noValidate
         onSubmit={(event) => {
           void handleSubmit(event);

@@ -112,6 +112,7 @@ export function ChartAccessReasonDialog({
       }
     >
       <form
+        method="post"
         id={formId}
         onSubmit={(event) => void handleSubmit(event)}
         noValidate

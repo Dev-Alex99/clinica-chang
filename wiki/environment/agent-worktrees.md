@@ -55,6 +55,5 @@
   - Gate logs are written per worktree. One agent had reported another agent's test counts from a shared log.
 
 ## Related Pages
-- [Main-Checkout E2E and the Tailwind Scan](./main-checkout-e2e-tailwind-scan.md) — 2026-12-12: worktrees under `.claude/worktrees/` rebuilt the main checkout's dev stylesheet; the ratchets merge driver ran ours' schema.
 - [Doctor-First Program](../decisions/doctor-first-program.md)
 - [Wiki Index](../index.md)

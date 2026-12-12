@@ -17,11 +17,7 @@ export interface PsychologySignConfirmDialogProps {
   readonly onConfirm: (finish: boolean) => void;
 }
 
-/**
- * Confirmation before a psychology record is signed for good (one main action, spec 05 D5).
- * Like the medical close dialog (QA F05), it opens on "Cancelar": an Enter never signs by
- * accident, and Esc or Cancelar gives the focus back to the trigger.
- */
+/** Confirmation before a psychology record is signed for good (one main action, spec 05 D5). */
 export function PsychologySignConfirmDialog({
   isBusy,
   offerFinish,

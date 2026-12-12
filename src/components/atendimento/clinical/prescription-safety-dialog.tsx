@@ -111,7 +111,7 @@ export function PrescriptionSafetyDialog({
       busy={busy}
       className="max-w-lg rounded-2xl border-danger-200 p-5"
     >
-      <form noValidate onSubmit={handleSubmit} className="space-y-3">
+      <form method="post" noValidate onSubmit={handleSubmit} className="space-y-3">
         <h2 id={titleId} className="text-sm font-bold text-danger-900">
           Alertas críticos de segurança
         </h2>

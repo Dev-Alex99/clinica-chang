@@ -22,6 +22,7 @@ import {
 import { PublicLinkStatus, problemFromApiError } from "./public-link-status";
 import { PublicPageShell, TOUCH_CONTROL_TEXT } from "./public-page-shell";
 import { SignaturePad } from "./signature-pad";
+import { DisabledUntilHydrated } from "@/components/ui/hydration";
 
 const publicConsentResponseSchema = z.object({
   data: z.object({
@@ -328,122 +329,127 @@ export function ConsentSignClient({ token, clinicName, platformName }: ConsentSi
             </section>
 
             <form
+              method="post"
               ref={formRef}
               onSubmit={handleSubmit}
               noValidate
               className="flex flex-col gap-6 border-t border-neutral-200 pt-6"
             >
-              <ConsentSignerRoleField
-                value={signerRole}
-                disabled={isSubmitting}
-                onChange={(role) => {
-                  setSignerRole(role);
-                  if (
-                    role === "LEGAL_GUARDIAN" &&
-                    signerName === pageState.data.patientDisplayName
-                  ) {
-                    setSignerName("");
-                  }
-                  if (submitError !== null) setSubmitError(null);
-                }}
-              />
-
-              <Field
-                label="Nome completo do assinante"
-                hint="Se o responsável legal estiver assinando, informe o nome dele."
-                error={signerNameError(signerName)}
-              >
-                {(control) => (
-                  <input
-                    {...control}
-                    className={`${control.className} ${TOUCH_CONTROL_TEXT}`}
-                    name="signerName"
-                    type="text"
-                    required
-                    autoComplete="name"
-                    enterKeyHint="next"
-                    maxLength={160}
-                    value={signerName}
-                    disabled={isSubmitting}
-                    onChange={(event) => {
-                      setSignerName(event.target.value);
-                      if (submitError !== null) setSubmitError(null);
-                    }}
-                  />
-                )}
-              </Field>
-
-              <Field
-                label="CPF de quem está assinando"
-                hint="Obrigatório quando o CPF de quem assina consta no cadastro da clínica."
-                error={signerCpfError(signerCpf)}
-              >
-                {(control) => (
-                  <input
-                    {...control}
-                    className={`${control.className} ${TOUCH_CONTROL_TEXT} tabular-nums sm:max-w-xs`}
-                    name="signerCpf"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    enterKeyHint="done"
-                    maxLength={14}
-                    placeholder="000.000.000-00"
-                    value={signerCpf}
-                    disabled={isSubmitting}
-                    onChange={(event) => {
-                      setSignerCpf(formatCpfInput(event.target.value));
-                      if (submitError !== null) setSubmitError(null);
-                    }}
-                  />
-                )}
-              </Field>
-
-              <SignaturePad
-                canvasRef={canvasRef}
-                hasDrawn={hasDrawn}
-                disabled={isSubmitting}
-                onDrawnChange={(drawn) => {
-                  setHasDrawn(drawn);
-                  setSubmitError(null);
-                }}
-              />
-
-              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-neutral-200 bg-neutral-50 p-3.5 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50">
-                <input
-                  name="accepted"
-                  type="checkbox"
-                  checked={accepted}
+              <DisabledUntilHydrated>
+                <ConsentSignerRoleField
+                  value={signerRole}
                   disabled={isSubmitting}
-                  onChange={(event) => {
-                    setAccepted(event.target.checked);
+                  onChange={(role) => {
+                    setSignerRole(role);
+                    if (
+                      role === "LEGAL_GUARDIAN" &&
+                      signerName === pageState.data.patientDisplayName
+                    ) {
+                      setSignerName("");
+                    }
                     if (submitError !== null) setSubmitError(null);
                   }}
-                  className="mt-0.5 h-5 w-5 shrink-0 accent-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
                 />
-                <span className="text-sm font-medium text-neutral-900">
-                  Li e concordo integralmente com o Termo de Consentimento acima
-                </span>
-              </label>
 
-              {submitError !== null ? <InlineAlert tone="error">{submitError}</InlineAlert> : null}
-
-              <div className="grid gap-3">
-                <Button
-                  type="submit"
-                  variant="primary"
-                  loading={isSubmitting}
-                  disabled={signerRole === null || !hasDrawn || !accepted}
+                <Field
+                  label="Nome completo do assinante"
+                  hint="Se o responsável legal estiver assinando, informe o nome dele."
+                  error={signerNameError(signerName)}
                 >
-                  Assinar termo
-                </Button>
-                <p className="flex items-center justify-center gap-1.5 text-center text-xs text-neutral-600">
-                  <span className="text-primary-700">
-                    <ShieldCheckIcon size="sm" />
+                  {(control) => (
+                    <input
+                      {...control}
+                      className={`${control.className} ${TOUCH_CONTROL_TEXT}`}
+                      name="signerName"
+                      type="text"
+                      required
+                      autoComplete="name"
+                      enterKeyHint="next"
+                      maxLength={160}
+                      value={signerName}
+                      disabled={isSubmitting}
+                      onChange={(event) => {
+                        setSignerName(event.target.value);
+                        if (submitError !== null) setSubmitError(null);
+                      }}
+                    />
+                  )}
+                </Field>
+
+                <Field
+                  label="CPF de quem está assinando"
+                  hint="Obrigatório quando o CPF de quem assina consta no cadastro da clínica."
+                  error={signerCpfError(signerCpf)}
+                >
+                  {(control) => (
+                    <input
+                      {...control}
+                      className={`${control.className} ${TOUCH_CONTROL_TEXT} tabular-nums sm:max-w-xs`}
+                      name="signerCpf"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      enterKeyHint="done"
+                      maxLength={14}
+                      placeholder="000.000.000-00"
+                      value={signerCpf}
+                      disabled={isSubmitting}
+                      onChange={(event) => {
+                        setSignerCpf(formatCpfInput(event.target.value));
+                        if (submitError !== null) setSubmitError(null);
+                      }}
+                    />
+                  )}
+                </Field>
+
+                <SignaturePad
+                  canvasRef={canvasRef}
+                  hasDrawn={hasDrawn}
+                  disabled={isSubmitting}
+                  onDrawnChange={(drawn) => {
+                    setHasDrawn(drawn);
+                    setSubmitError(null);
+                  }}
+                />
+
+                <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-neutral-200 bg-neutral-50 p-3.5 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50">
+                  <input
+                    name="accepted"
+                    type="checkbox"
+                    checked={accepted}
+                    disabled={isSubmitting}
+                    onChange={(event) => {
+                      setAccepted(event.target.checked);
+                      if (submitError !== null) setSubmitError(null);
+                    }}
+                    className="mt-0.5 h-5 w-5 shrink-0 accent-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
+                  />
+                  <span className="text-sm font-medium text-neutral-900">
+                    Li e concordo integralmente com o Termo de Consentimento acima
                   </span>
-                  Arquivado diretamente no seu prontuário na {pageState.data.clinicName}.
-                </p>
-              </div>
+                </label>
+
+                {submitError !== null ? (
+                  <InlineAlert tone="error">{submitError}</InlineAlert>
+                ) : null}
+
+                <div className="grid gap-3">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    loading={isSubmitting}
+                    disabled={signerRole === null || !hasDrawn || !accepted}
+                  >
+                    Assinar termo
+                  </Button>
+                  <p className="flex items-center justify-center gap-1.5 text-center text-xs text-neutral-600">
+                    <span className="text-primary-700">
+                      <ShieldCheckIcon size="sm" />
+                    </span>
+                    Arquivado diretamente no seu prontuário na {pageState.data.clinicName}.
+                  </p>
+                </div>
+              </DisabledUntilHydrated>
             </form>
           </div>
         </article>

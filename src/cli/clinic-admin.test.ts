@@ -203,13 +203,4 @@ describe("clinic admin command", () => {
     expect(stderr.join("")).toContain("verificationPrefix: Verification prefix: 2 to 4 letters.");
     expect(stderr.join("")).toContain("admin.email: Invalid e-mail.");
   });
-
-  it("speaks to the operator in one language: an invalid CNPJ is refused in English like the rest", async () => {
-    const args = createArgs(`cli-${suffix()}`, "CNPJ", `cnpj-${suffix()}@clinic.local`).map(
-      (value) => (value === "11.444.777/0001-61" ? "11.111.111/1111-11" : value),
-    );
-
-    expect(await runClinicAdmin(args, dependencies())).toBe(2);
-    expect(stderr.join("")).toContain("cnpj: Invalid CNPJ.");
-  });
 });

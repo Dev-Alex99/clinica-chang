@@ -164,6 +164,7 @@ export function AgendaBookingDialog({
       }
     >
       <form
+        method="post"
         id={formId}
         noValidate
         onSubmit={(event) => {

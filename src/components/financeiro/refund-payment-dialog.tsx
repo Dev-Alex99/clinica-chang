@@ -75,6 +75,7 @@ export function RefundPaymentDialog({ payment, onClose, onRefunded }: RefundPaym
       }
     >
       <form
+        method="post"
         id="refund-payment-form"
         noValidate
         onSubmit={(event) => {

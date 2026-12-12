@@ -47,7 +47,7 @@ function CredentialsDialogFrame(props: CredentialsDialogFrameProps) {
       >
         {props.title}
       </h3>
-      <form noValidate onSubmit={props.onSubmit} className="mt-3 space-y-3">
+      <form method="post" noValidate onSubmit={props.onSubmit} className="mt-3 space-y-3">
         {props.children}
         {props.errorMessage !== null && (
           <div

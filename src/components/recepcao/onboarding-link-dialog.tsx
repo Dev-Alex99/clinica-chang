@@ -136,6 +136,7 @@ export function OnboardingLinkDialog({ onClose }: { readonly onClose: () => void
     >
       {generated === null ? (
         <form
+          method="post"
           id={formId}
           noValidate
           onSubmit={(event) => {

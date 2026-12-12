@@ -115,6 +115,7 @@ export function RegisterPaymentDialog({
       }
     >
       <form
+        method="post"
         id="register-payment-form"
         noValidate
         onSubmit={(event) => {

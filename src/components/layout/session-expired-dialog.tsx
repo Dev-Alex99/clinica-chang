@@ -85,6 +85,7 @@ function ReLoginForm({ userId, onLeave }: SessionExpiredDialogProps) {
       className="max-w-md rounded-lg border-neutral-200 p-0"
     >
       <form
+        method="post"
         noValidate
         onSubmit={(event) => {
           void handleSubmit(event);
