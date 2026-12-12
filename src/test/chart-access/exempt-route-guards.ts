@@ -66,6 +66,11 @@ export const EXEMPT_API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   ),
   "GET /api/v1/inbox": exempt(INBOX),
   "GET /api/v1/inbox/count": exempt(INBOX),
+  "GET /api/v1/my-patients": exempt(
+    "the patients of the actor's own prontuários or sessions: name, age, last visit date and, for a " +
+      "doctor, the diagnosis code he recorded and a severe-allergy flag; audited as PATIENTS_LISTED " +
+      "(spec 07, ticket 01). Opening one goes through the chart, which asks for the reason",
+  ),
   "GET /api/v1/onboarding-links": exempt("reception pre-registration links"),
   "POST /api/v1/onboarding-links": exempt("reception pre-registration links"),
   "GET /api/v1/painel/calls": exempt("TV call panel: display name and room only"),

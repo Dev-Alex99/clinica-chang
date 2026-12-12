@@ -105,7 +105,7 @@ export function AppHeader({
           {clinicName}
         </p>
 
-        <BarNavigation groups={groups} pathname={pathname} onSearch={onSearch} />
+        <BarNavigation groups={groups} pathname={pathname} />
 
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
           <button
@@ -152,7 +152,6 @@ export function AppHeader({
           groups={groups}
           pathname={pathname}
           clinicName={clinicName}
-          onSearch={onSearch}
           onClose={() => {
             setIsDrawerOpen(false);
           }}

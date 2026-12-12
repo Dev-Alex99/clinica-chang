@@ -1,8 +1,7 @@
 import type { Role } from "@/lib/auth/roles";
 
 /** A route of the app bar. `currentFor` is the path whose subtree marks it as the current page. */
-export interface NavLinkEntry {
-  readonly kind: "link";
+export interface NavEntry {
   readonly label: string;
   readonly href: string;
   readonly currentFor: string;
@@ -12,63 +11,53 @@ export interface NavLinkEntry {
   readonly showsInboxCount?: boolean;
 }
 
-/** "Pacientes" of a clinician: opens the patient search instead of a page. */
-export interface NavSearchEntry {
-  readonly kind: "search";
-  readonly label: string;
-}
-
-export type NavEntry = NavLinkEntry | NavSearchEntry;
-
 export interface NavGroup {
   /** The group's name in the drawer, where a member of both groups sees them apart. */
   readonly label: "Atendimento" | "Clínica";
   readonly entries: readonly NavEntry[];
 }
 
-const INICIO: NavLinkEntry = {
-  kind: "link",
+const INICIO: NavEntry = {
   label: "Início",
   href: "/atendimento",
   currentFor: "/atendimento",
   except: ["/atendimento/modelos"],
   showsInboxCount: true,
 };
-const CLINICIAN_PATIENTS: NavSearchEntry = { kind: "search", label: "Pacientes" };
-const MODELOS: NavLinkEntry = {
-  kind: "link",
+// "Meus pacientes": the patients the clinician attended (spec 07, ticket 01).
+const CLINICIAN_PATIENTS: NavEntry = {
+  label: "Pacientes",
+  href: "/pacientes",
+  currentFor: "/pacientes",
+};
+const MODELOS: NavEntry = {
   label: "Modelos",
   href: "/atendimento/modelos",
   currentFor: "/atendimento/modelos",
 };
 // Recepção is the waiting room; Agenda and Pacientes are its sibling routes (spec 05 ticket 03).
-const RECEPCAO: NavLinkEntry = {
-  kind: "link",
+const RECEPCAO: NavEntry = {
   label: "Recepção",
   href: "/recepcao",
   currentFor: "/recepcao",
   except: ["/recepcao/agenda", "/recepcao/pacientes"],
 };
-const AGENDA: NavLinkEntry = {
-  kind: "link",
+const AGENDA: NavEntry = {
   label: "Agenda",
   href: "/recepcao/agenda",
   currentFor: "/recepcao/agenda",
 };
-const RECEPTION_PATIENTS: NavLinkEntry = {
-  kind: "link",
+const RECEPTION_PATIENTS: NavEntry = {
   label: "Pacientes",
   href: "/recepcao/pacientes",
   currentFor: "/recepcao/pacientes",
 };
-const CAIXA: NavLinkEntry = {
-  kind: "link",
+const CAIXA: NavEntry = {
   label: "Caixa",
   href: "/financeiro",
   currentFor: "/financeiro",
 };
-const ADMINISTRACAO: NavLinkEntry = {
-  kind: "link",
+const ADMINISTRACAO: NavEntry = {
   label: "Administração",
   href: "/admin",
   currentFor: "/admin",
@@ -112,7 +101,7 @@ function isUnder(pathname: string, path: string): boolean {
 }
 
 /** Whether `entry` is the page at `pathname`. */
-export function isCurrentEntry(entry: NavLinkEntry, pathname: string): boolean {
+export function isCurrentEntry(entry: NavEntry, pathname: string): boolean {
   return (
     isUnder(pathname, entry.currentFor) &&
     !(entry.except ?? []).some((path) => isUnder(pathname, path))

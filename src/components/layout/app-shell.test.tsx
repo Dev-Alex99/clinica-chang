@@ -118,14 +118,17 @@ describe("AppShell navigation by role (spec 05, D3)", () => {
     ).toBe(false);
   });
 
-  it("opens the patient search from the Pacientes entry of a clinician", async () => {
-    const user = userEvent.setup();
-    renderShell(["DOCTOR"]);
+  it.each([[["DOCTOR"]], [["PSYCHOLOGIST"]], [["ADMIN", "DOCTOR"]]] as const)(
+    "links the Pacientes entry of %j to Meus pacientes, current there",
+    (roles) => {
+      renderShell(roles, "/pacientes");
 
-    await user.click(within(mainNavigation()).getByRole("button", { name: "Pacientes" }));
-
-    expect(await screen.findByRole("dialog", { name: "Buscar paciente" })).toBeDefined();
-  });
+      const entry = within(mainNavigation()).getByRole("link", { name: "Pacientes" });
+      expect(entry.getAttribute("href")).toBe("/pacientes");
+      expect(entry.getAttribute("aria-current")).toBe("page");
+      expect(within(mainNavigation()).queryByRole("button", { name: "Pacientes" })).toBeNull();
+    },
+  );
 
   it("has a visible Buscar paciente button with the Ctrl K hint, and Ctrl+K opens the search", async () => {
     const user = userEvent.setup();

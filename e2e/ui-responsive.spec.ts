@@ -84,14 +84,20 @@ const TOURS: readonly RoleTour[] = [
     role: "DOCTOR",
     credentials: DOCTOR,
     signIn: { landsOn: /\/atendimento$/ },
-    routes: ["/atendimento", "/atendimento/modelos", DOCTOR_UNRELATED_CHART],
+    routes: ["/atendimento", "/pacientes", "/atendimento/modelos", DOCTOR_UNRELATED_CHART],
     prepare: giveChartAccessReason,
   },
   {
     role: "PSYCHOLOGIST",
     credentials: PSYCHOLOGIST,
     signIn: { enrollsMfa: true, landsOn: /\/atendimento$/ },
-    routes: ["/atendimento", "/atendimento/modelos", PSYCHOLOGY_SESSION, PSYCHOLOGY_PATIENT_CHART],
+    routes: [
+      "/atendimento",
+      "/pacientes",
+      "/atendimento/modelos",
+      PSYCHOLOGY_SESSION,
+      PSYCHOLOGY_PATIENT_CHART,
+    ],
   },
   {
     role: "ADMIN+DOCTOR",
@@ -99,6 +105,7 @@ const TOURS: readonly RoleTour[] = [
     signIn: { enrollsMfa: true, landsOn: /\/atendimento$/ },
     routes: [
       "/atendimento",
+      "/pacientes",
       ALLERGIC_ENCOUNTER,
       ALLERGIC_PATIENT_CHART,
       "/recepcao",
