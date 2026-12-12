@@ -1,5 +1,6 @@
 "use client";
 
+import { Form } from "@/components/ui/form";
 import { useId, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { AutocompleteInput } from "@/components/shared/autocomplete-input";
@@ -78,8 +79,8 @@ export function ExternalExamResultEditor({
     );
   }
   return (
-    <form
-      onSubmit={(event) => void loadTable(event)}
+    <Form
+      onSubmit={loadTable}
       aria-labelledby={`${idPrefix}-title`}
       className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50 p-2.5"
     >
@@ -136,6 +137,6 @@ export function ExternalExamResultEditor({
           {isBusy ? "Carregando..." : "Lançar valores"}
         </button>
       </div>
-    </form>
+    </Form>
   );
 }

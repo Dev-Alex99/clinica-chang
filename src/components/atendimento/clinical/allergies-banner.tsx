@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { FormEvent } from "react";
 import type { AllergySeverity, AllergyStatus } from "@/db/schema/enums";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ActionMenu } from "@/components/ui/action-menu";
@@ -23,6 +22,8 @@ import {
 import { ConfirmAllergyReportForm } from "./confirm-allergy-report-form";
 import { DismissAllergyReportDialog, ReportedAllergiesGroup } from "./patient-reported-allergies";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { Form } from "@/components/ui/form";
+import { useInlineFormFocus } from "./use-inline-form-focus";
 import { ALLERGY_VERIFICATION_LABELS } from "@/lib/clinical/allergy-labels";
 
 interface AllergiesBannerProps {
@@ -51,6 +52,7 @@ export function AllergiesBanner({
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const inlineFocus = useInlineFormFocus(showForm);
   const [showInactive, setShowInactive] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -98,8 +100,7 @@ export function AllergiesBanner({
     void loadAllergies();
   }, [loadAllergies]);
 
-  async function handleCreateAllergy(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
+  async function handleCreateAllergy(): Promise<void> {
     if (draft.substance.trim().length === 0) {
       setErrorMessage(SUBSTANCE_REQUIRED_MESSAGE);
       return;
@@ -271,6 +272,7 @@ export function AllergiesBanner({
             )}
             <button
               type="button"
+              ref={inlineFocus.triggerRef}
               onClick={() => {
                 setShowForm((prev) => !prev);
                 setConfirmingReport(null);
@@ -347,10 +349,9 @@ export function AllergiesBanner({
         />
       )}
       {showForm && (
-        <form
-          onSubmit={(event) => {
-            void handleCreateAllergy(event);
-          }}
+        <Form
+          ref={inlineFocus.formRef}
+          onSubmit={handleCreateAllergy}
           className="mt-2 grid gap-2 rounded-xl border border-danger-200 bg-white p-2.5 sm:grid-cols-2 lg:grid-cols-12"
         >
           <AllergyFields draft={draft} onChange={setDraft} />
@@ -372,7 +373,7 @@ export function AllergiesBanner({
               {isSubmitting ? "Salvando..." : "Salvar"}
             </button>
           </div>
-        </form>
+        </Form>
       )}
       {dismissingReport !== null && (
         <DismissAllergyReportDialog

@@ -278,7 +278,7 @@ describe("ClinicalEncounterWorkspace leave guard", () => {
     await screen.findByRole("textbox", { name: "S — Subjetivo" });
     await user.click(screen.getByRole("tab", { name: /Documentos/ }));
     await user.type(
-      screen.getByRole("textbox", { name: "Orientações Gerais (opcional com itens)" }),
+      screen.getByRole("textbox", { name: "Orientações Gerais (obrigatórias sem medicamentos)" }),
       "Repouso relativo.",
     );
     const queueLink = screen.getByRole("link", { name: "Fila" });

@@ -1,3 +1,4 @@
+import { Form } from "@/components/ui/form";
 import type { FormEvent, ReactNode } from "react";
 import { Field } from "@/components/ui/field";
 import { ChevronRightIcon } from "@/components/ui/icons";
@@ -143,7 +144,7 @@ export function PsychologySessionForm({
       ) : isLoadingData ? (
         <LoadingState label="Carregando o registro da sessão" rows={5} />
       ) : (
-        <form onSubmit={onSubmit} className="space-y-4">
+        <Form onSubmit={onSubmit} className="space-y-4">
           {children}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
             <div className="sm:col-span-1">
@@ -227,7 +228,7 @@ export function PsychologySessionForm({
               </span>
             </InlineAlert>
           )}
-        </form>
+        </Form>
       )}
     </Panel>
   );

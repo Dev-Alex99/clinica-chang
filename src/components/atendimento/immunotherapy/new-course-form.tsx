@@ -1,5 +1,6 @@
 "use client";
 
+import { Form } from "@/components/ui/form";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import type { ImmunotherapyCourseView } from "@/lib/immunotherapy/immunotherapy-schemas";
@@ -59,8 +60,8 @@ export function NewCourseForm({ patientId, onStarted, onCancel }: NewCourseFormP
   }
 
   return (
-    <form
-      onSubmit={(event) => void onSubmit(event)}
+    <Form
+      onSubmit={onSubmit}
       aria-label="Nova imunoterapia"
       className="grid gap-3 rounded-xl border border-neutral-200 p-3 sm:grid-cols-2"
     >
@@ -162,6 +163,6 @@ export function NewCourseForm({ patientId, onStarted, onCancel }: NewCourseFormP
           Cancelar
         </button>
       </div>
-    </form>
+    </Form>
   );
 }

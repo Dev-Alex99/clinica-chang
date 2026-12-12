@@ -1,5 +1,6 @@
 "use client";
 
+import { Form } from "@/components/ui/form";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useActiveClinicName } from "@/components/layout/active-clinic";
@@ -193,12 +194,7 @@ export function PsychologyDeclarationPanel({
         </div>
       )}
 
-      <form
-        onSubmit={(event) => {
-          void handleIssueDeclaration(event);
-        }}
-        className="mt-3 space-y-3"
-      >
+      <Form onSubmit={handleIssueDeclaration} className="mt-3 space-y-3">
         <Field label="Título do documento">
           {(control) => (
             <input
@@ -302,7 +298,7 @@ export function PsychologyDeclarationPanel({
             Emitir declaração
           </Button>
         </div>
-      </form>
+      </Form>
 
       {documents.length > 0 && (
         <div className="mt-4 border-t border-neutral-200 pt-3">

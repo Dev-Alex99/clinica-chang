@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { FormEvent } from "react";
 import { z } from "zod";
 import { AutocompleteInput } from "@/components/shared/autocomplete-input";
 import { CONDITION_STATUSES } from "@/db/schema/enums";
@@ -12,6 +11,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { extractApiErrorMessage } from "./types";
 import type { PatientSummaryMedicalDto, SummaryListStatus } from "./use-patient-summary";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { Form } from "@/components/ui/form";
+import { useInlineFormFocus } from "./use-inline-form-focus";
 
 type ActiveProblem = PatientSummaryMedicalDto["activeProblems"][number];
 
@@ -47,6 +48,7 @@ const CONDITION_STATUS_LABELS: Readonly<Record<ConditionStatus, string>> = {
 export function ConditionsStrip({ patientId, problems, status, onChanged }: ConditionsStripProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const inlineFocus = useInlineFormFocus(showForm);
   const [inactiveConditions, setInactiveConditions] = useState<
     readonly ConditionHistoryItem[] | null
   >(null);
@@ -83,8 +85,7 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
     }
   }
 
-  async function handleCreateCondition(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
+  async function handleCreateCondition(): Promise<void> {
     const trimmedDesc = description.trim();
     if (trimmedDesc.length < 2) {
       setErrorMessage("Informe o nome ou descrição da condição crônica.");
@@ -253,6 +254,7 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
           </button>
           <button
             type="button"
+            ref={inlineFocus.triggerRef}
             onClick={() => {
               setShowForm((prev) => !prev);
             }}
@@ -306,10 +308,9 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
       )}
 
       {showForm && (
-        <form
-          onSubmit={(event) => {
-            void handleCreateCondition(event);
-          }}
+        <Form
+          ref={inlineFocus.formRef}
+          onSubmit={handleCreateCondition}
           className="mt-2 grid gap-2 rounded-xl border border-neutral-200 bg-white p-2.5 sm:grid-cols-2 lg:grid-cols-12"
         >
           <div className="lg:col-span-4">
@@ -409,7 +410,7 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
               {isSubmitting ? "Salvando..." : "Salvar"}
             </button>
           </div>
-        </form>
+        </Form>
       )}
       {pendingRemoval !== null && (
         <ConfirmDialog

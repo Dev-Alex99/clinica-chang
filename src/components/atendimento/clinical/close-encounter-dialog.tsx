@@ -1,9 +1,9 @@
 "use client";
 
 import { useId, useState } from "react";
-import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { DialogFrame } from "@/components/ui/dialog-frame";
+import { Form } from "@/components/ui/form";
 import type { CopyForwardSectionKey } from "@/lib/clinical/copy-forward";
 import type { EncounterImmunotherapy } from "@/lib/immunotherapy/immunotherapy-schemas";
 import { ImmunotherapyCloseNotice } from "../immunotherapy/immunotherapy-close-notice";
@@ -68,7 +68,7 @@ function parseDays(raw: string): number | null {
 /**
  * The one confirmation of "Assinar e finalizar…" (spec 05, D5): CID, documents, the return for
  * the reception, the active problem and whether to call the next patient; "Só assinar" signs
- * without finishing. `Enter` confirms.
+ * without finishing. It opens on "Cancelar" (QA F05): an Enter never signs by accident.
  */
 export function CloseEncounterDialog({
   context,
@@ -91,8 +91,7 @@ export function CloseEncounterDialog({
     ? "Assinar, finalizar e chamar próximo"
     : "Assinar e finalizar";
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
+  function handleSubmit(): void {
     if (isClosing) {
       return;
     }
@@ -117,16 +116,19 @@ export function CloseEncounterDialog({
       onClose={onCancel}
       actions={
         <>
+          <Button data-autofocus data-dialog-dismiss disabled={isClosing} onClick={onCancel}>
+            Cancelar
+          </Button>
           <Button disabled={isClosing} onClick={onSignOnly}>
             Só assinar
           </Button>
-          <Button type="submit" form={formId} variant="primary" data-autofocus loading={isClosing}>
+          <Button type="submit" form={formId} variant="primary" loading={isClosing}>
             {confirmLabel}
           </Button>
         </>
       }
     >
-      <form id={formId} onSubmit={handleSubmit} className="space-y-4">
+      <Form id={formId} onSubmit={handleSubmit} className="space-y-4">
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm text-neutral-900">
           <dt className="font-semibold">CID principal</dt>
           <dd>{context.primaryCid ?? "Não informado"}</dd>
@@ -201,7 +203,7 @@ export function CloseEncounterDialog({
             {error}
           </p>
         )}
-      </form>
+      </Form>
     </DialogFrame>
   );
 }

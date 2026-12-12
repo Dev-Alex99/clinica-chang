@@ -448,13 +448,36 @@ describe("DocumentsPanel unsaved work", () => {
     await expect(flushUnsavedWork()).resolves.toBe(false);
   });
 
+  it("says in pt-BR what is missing when a prescription without items nor orientações is issued (QA F01)", async () => {
+    const user = userEvent.setup();
+    fakeDocumentsApi({ data: [] });
+
+    renderPanel();
+    await screen.findByText("Emitidos neste atendimento (0)");
+    await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
+
+    const body = screen.getByRole("textbox", {
+      name: "Orientações Gerais (obrigatórias sem medicamentos)",
+    });
+    expect(
+      screen.getByText(/Adicione ao menos um medicamento ou escreva as orientações gerais\./),
+    ).toBeDefined();
+    expect(body.getAttribute("aria-invalid")).toBe("true");
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(body);
+    });
+    expect(body.closest("form")?.noValidate).toBe(true);
+    const posts = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "POST");
+    expect(posts).toEqual([]);
+  });
+
   it("counts a typed body without structured items as unsaved work", async () => {
     const user = userEvent.setup();
     fakeDocumentsApi({ data: [] });
 
     renderPanel();
     await user.type(
-      screen.getByRole("textbox", { name: "Orientações Gerais (opcional com itens)" }),
+      screen.getByRole("textbox", { name: "Orientações Gerais (obrigatórias sem medicamentos)" }),
       "Repouso relativo.",
     );
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { Form } from "@/components/ui/form";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -172,7 +173,7 @@ export function CourseCard({
       )}
 
       {editing && !closed && (
-        <form
+        <Form
           aria-label="Alterar imunoterapia"
           onSubmit={(event) => {
             event.preventDefault();
@@ -248,12 +249,12 @@ export function CourseCard({
           >
             Salvar alterações
           </button>
-        </form>
+        </Form>
       )}
 
       {course.status === "ACTIVE" && canApply && (
-        <form
-          onSubmit={(event) => void onApply(event)}
+        <Form
+          onSubmit={onApply}
           aria-label="Registrar aplicação"
           className="flex flex-wrap items-end gap-2"
         >
@@ -290,7 +291,7 @@ export function CourseCard({
           <button type="submit" disabled={busy} className={PRIMARY_BUTTON}>
             Registrar aplicação
           </button>
-        </form>
+        </Form>
       )}
 
       {error !== null && (

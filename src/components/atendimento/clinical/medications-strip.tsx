@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { FormEvent } from "react";
 import { z } from "zod";
 import { AutocompleteInput } from "@/components/shared/autocomplete-input";
 import { searchMedications } from "@/lib/catalogs/br-clinical-catalogs";
@@ -12,6 +11,8 @@ import { isMedicationInUse } from "@/lib/clinical/medication-in-use";
 import { extractApiErrorMessage, formatBirthDatePtBr } from "./types";
 import type { PatientSummaryMedicalDto, SummaryListStatus } from "./use-patient-summary";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { Form } from "@/components/ui/form";
+import { useInlineFormFocus } from "./use-inline-form-focus";
 
 type CurrentMedication = PatientSummaryMedicalDto["currentMedications"][number];
 
@@ -63,6 +64,7 @@ export function MedicationsStrip({
 }: MedicationsStripProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const inlineFocus = useInlineFormFocus(showForm);
   const [inactiveMedications, setInactiveMedications] = useState<
     readonly MedicationHistoryItem[] | null
   >(null);
@@ -104,8 +106,7 @@ export function MedicationsStrip({
     }
   }
 
-  async function handleCreateMedication(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
+  async function handleCreateMedication(): Promise<void> {
     const trimmedName = medicationName.trim();
     if (trimmedName.length < 2) {
       setErrorMessage("Informe o nome do medicamento em uso.");
@@ -271,6 +272,7 @@ export function MedicationsStrip({
           </button>
           <button
             type="button"
+            ref={inlineFocus.triggerRef}
             onClick={() => {
               setShowForm((prev) => !prev);
             }}
@@ -326,10 +328,9 @@ export function MedicationsStrip({
       )}
 
       {showForm && (
-        <form
-          onSubmit={(event) => {
-            void handleCreateMedication(event);
-          }}
+        <Form
+          ref={inlineFocus.formRef}
+          onSubmit={handleCreateMedication}
           className="mt-2 grid gap-2 rounded-xl border border-neutral-200 bg-white p-2.5 sm:grid-cols-2 lg:grid-cols-12"
         >
           <div className="lg:col-span-4">
@@ -472,7 +473,7 @@ export function MedicationsStrip({
               className="w-full rounded-lg border border-neutral-200 px-2.5 py-1 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
             />
           </div>
-        </form>
+        </Form>
       )}
       {pendingRemoval !== null && (
         <ConfirmDialog

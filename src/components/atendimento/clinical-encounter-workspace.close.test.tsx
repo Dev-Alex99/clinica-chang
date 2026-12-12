@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -109,7 +109,37 @@ async function openWorkspace(data: EncounterWorkspaceData = encounter) {
 }
 
 describe("Assinar, finalizar e chamar próximo (spec 03, D10)", () => {
-  it("opens the one confirmation with Ctrl+Shift+Enter, confirms with Enter and goes home to the called patient", async () => {
+  it("opens with the focus on a safe control: Enter does not sign, and Esc gives the focus back to the trigger (QA F05)", async () => {
+    const closes = fakeApi();
+    const user = await openWorkspace();
+    const trigger = screen.getByRole("button", { name: "Assinar e finalizar…" });
+
+    await user.click(trigger);
+    const dialog = await screen.findByRole("dialog", { name: "Assinar e finalizar" });
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await user.keyboard("{Enter}");
+
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Assinar e finalizar" })).toBeNull();
+    });
+    expect(closes).toEqual([]);
+    expect(document.activeElement).toBe(trigger);
+
+    await user.click(trigger);
+    // jsdom has no Escape-to-cancel: the cancel event is what the browser fires on Escape.
+    fireEvent(
+      await screen.findByRole("dialog", { name: "Assinar e finalizar" }),
+      new Event("cancel", { cancelable: true }),
+    );
+
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Assinar e finalizar" })).toBeNull();
+    });
+    expect(closes).toEqual([]);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("opens the one confirmation with Ctrl+Shift+Enter, confirms it and goes home to the called patient", async () => {
     const closes = fakeApi();
     const user = await openWorkspace();
 
@@ -119,7 +149,9 @@ describe("Assinar, finalizar e chamar próximo (spec 03, D10)", () => {
     });
     expect(within(dialog).getByText("R07.4")).toBeDefined();
     expect(within(dialog).getByText("Receituário")).toBeDefined();
-    await user.keyboard("{Enter}");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Assinar, finalizar e chamar próximo" }),
+    );
 
     await vi.waitFor(() => {
       expect(router.push).toHaveBeenCalledWith(`/atendimento?chamado=${NEXT_ENCOUNTER_ID}`);

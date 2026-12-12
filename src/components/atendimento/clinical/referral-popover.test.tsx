@@ -43,8 +43,11 @@ describe("ReferralPopover", () => {
       within(tablist).getByRole("tab", { name: "Encaminhar hoje" }).getAttribute("aria-selected"),
     ).toBe("true");
     expect(within(dialog).getByRole("tabpanel", { name: "Encaminhar hoje" })).toBeTruthy();
+    // Opening moves the focus to the popover's first control (QA F20).
+    expect(document.activeElement).toBe(
+      within(tablist).getByRole("tab", { name: "Encaminhar hoje" }),
+    );
 
-    within(tablist).getByRole("tab", { name: "Encaminhar hoje" }).focus();
     await user.keyboard("{ArrowRight}");
 
     const returnTab = within(tablist).getByRole("tab", { name: "Sugerir retorno" });

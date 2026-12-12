@@ -213,6 +213,37 @@ describe("AllergiesBanner", () => {
     ]);
   });
 
+  it("moves the focus into the new allergy form and back to its button when it closes (QA F20)", async () => {
+    const user = userEvent.setup();
+    fakeAllergiesApi([]);
+    render(<AllergiesBanner patientId={PATIENT_ID} />);
+    await screen.findByText("Sem alergias ativas");
+
+    await user.click(screen.getByRole("button", { name: "+ Alergia" }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("combobox", { name: "Substância alérgica" }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("combobox", { name: "Substância alérgica" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "+ Alergia" }));
+  });
+
+  it("names the missing substance in pt-BR instead of the browser's bubble", async () => {
+    const user = userEvent.setup();
+    const api = fakeAllergiesApi([]);
+    render(<AllergiesBanner patientId={PATIENT_ID} />);
+    await screen.findByText("Sem alergias ativas");
+
+    await user.click(screen.getByRole("button", { name: "+ Alergia" }));
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+    const substance = screen.getByRole("combobox", { name: "Substância alérgica" });
+    expect(substance.closest("form")?.noValidate).toBe(true);
+    expect(screen.getByRole("alert").textContent).toContain("Preencha este campo.");
+    expect(api.postedBodies).toEqual([]);
+  });
+
   it("tells a suspected allergy apart from a confirmed one and records a suspected insect allergy", async () => {
     const user = userEvent.setup();
     const api = fakeAllergiesApi([
