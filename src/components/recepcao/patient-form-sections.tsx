@@ -6,7 +6,7 @@ import type { BiologicalSex, RaceColor } from "@/db/schema/enums";
 import { formatCpfInput, formatCepInput, formatPhoneInput } from "@/components/public/input-masks";
 import { Field } from "@/components/ui/field";
 import { InlineAlert } from "@/components/ui/inline-alert";
-import { BRAZILIAN_UFS } from "@/lib/patients/patient-schemas";
+import { BRAZILIAN_UFS, PATIENT_NAME_MAX_LENGTH } from "@/lib/patients/patient-schemas";
 import { formatCnsInput, formAgeYears, isMinorForm } from "./patient-form-model";
 import type { PatientFormErrors, PatientFormState } from "./patient-form-model";
 import { LegalAgeBadges } from "./patient-badges";
@@ -75,7 +75,7 @@ export function EssentialDataSection({
   const age = formAgeYears(state);
   return (
     <FormSection title="Dados essenciais">
-      <Field label="Nome completo *" error={errors.fullName}>
+      <Field label="Nome completo *" name="fullName" error={errors.fullName}>
         {(control) => (
           <input
             {...control}
@@ -83,24 +83,30 @@ export function EssentialDataSection({
             type="text"
             autoComplete="off"
             required
+            maxLength={PATIENT_NAME_MAX_LENGTH}
             value={state.fullName}
             onChange={(event) => update({ fullName: event.target.value })}
           />
         )}
       </Field>
-      <Field label="Nome social" hint="Opcional: como o(a) paciente prefere ser chamado(a).">
+      <Field
+        label="Nome social"
+        name="socialName"
+        hint="Opcional: como o(a) paciente prefere ser chamado(a)."
+      >
         {(control) => (
           <input
             {...control}
             type="text"
             autoComplete="off"
+            maxLength={PATIENT_NAME_MAX_LENGTH}
             value={state.socialName}
             onChange={(event) => update({ socialName: event.target.value })}
           />
         )}
       </Field>
       <FieldGrid>
-        <Field label="CPF" error={errors.cpf}>
+        <Field label="CPF" name="cpf" error={errors.cpf}>
           {(control) => (
             <input
               {...control}
@@ -114,7 +120,12 @@ export function EssentialDataSection({
             />
           )}
         </Field>
-        <Field label="CNS" hint="Cartão Nacional de Saúde, 15 dígitos." error={errors.cns}>
+        <Field
+          label="CNS"
+          name="cns"
+          hint="Cartão Nacional de Saúde, 15 dígitos."
+          error={errors.cns}
+        >
           {(control) => (
             <input
               {...control}
@@ -131,7 +142,7 @@ export function EssentialDataSection({
       {duplicateAlerts}
       <FieldGrid>
         <div className="flex flex-col gap-2">
-          <Field label="Data de nascimento *" error={errors.birthDate}>
+          <Field label="Data de nascimento *" name="birthDate" error={errors.birthDate}>
             {(control) => (
               <input
                 {...control}
@@ -150,7 +161,7 @@ export function EssentialDataSection({
           )}
         </div>
         <div className="flex flex-col gap-2">
-          <Field label="Telefone / WhatsApp *" error={errors.phone}>
+          <Field label="Telefone / WhatsApp *" name="phone" error={errors.phone}>
             {(control) => (
               <input
                 {...control}
@@ -200,7 +211,7 @@ export function EsusAddressSection({
   return (
     <FormSection title="Dados e-SUS e endereço">
       <FieldGrid>
-        <Field label="Sexo biológico *">
+        <Field label="Sexo biológico *" name="biologicalSex">
           {(control) => (
             <select
               {...control}
@@ -218,7 +229,7 @@ export function EsusAddressSection({
             </select>
           )}
         </Field>
-        <Field label="Raça / cor">
+        <Field label="Raça / cor" name="raceColor">
           {(control) => (
             <select
               {...control}
@@ -240,6 +251,7 @@ export function EsusAddressSection({
       <div className="flex flex-col gap-2">
         <Field
           label={state.motherNameUnknown ? "Nome da mãe" : "Nome da mãe *"}
+          name="motherName"
           error={state.motherNameUnknown ? undefined : errors.motherName}
         >
           {(control) => (
@@ -248,6 +260,7 @@ export function EsusAddressSection({
               type="text"
               autoComplete="off"
               disabled={state.motherNameUnknown}
+              maxLength={PATIENT_NAME_MAX_LENGTH}
               value={state.motherName}
               onChange={(event) => update({ motherName: event.target.value })}
             />
@@ -268,7 +281,7 @@ export function EsusAddressSection({
           Nome da mãe desconhecido
         </label>
       </div>
-      <Field label="E-mail" error={errors.email}>
+      <Field label="E-mail" name="email" error={errors.email}>
         {(control) => (
           <input
             {...control}
@@ -283,7 +296,7 @@ export function EsusAddressSection({
       </Field>
       <FieldGrid>
         <div className="flex flex-col gap-1">
-          <Field label="CEP" hint="Preenche logradouro, bairro e município.">
+          <Field label="CEP" name="addressCep" hint="Preenche logradouro, bairro e município.">
             {(control) => (
               <input
                 {...control}
@@ -301,7 +314,7 @@ export function EsusAddressSection({
             {isLookingUpCep ? "Buscando o CEP…" : (cepStatus?.text ?? "")}
           </p>
         </div>
-        <Field label="Logradouro">
+        <Field label="Logradouro" name="addressStreet">
           {(control) => (
             <input
               {...control}
@@ -312,7 +325,7 @@ export function EsusAddressSection({
             />
           )}
         </Field>
-        <Field label="Número" hint="Ou S/N.">
+        <Field label="Número" name="addressNumber" hint="Ou S/N.">
           {(control) => (
             <input
               {...control}
@@ -323,7 +336,7 @@ export function EsusAddressSection({
             />
           )}
         </Field>
-        <Field label="Bairro">
+        <Field label="Bairro" name="addressNeighborhood">
           {(control) => (
             <input
               {...control}
@@ -334,7 +347,7 @@ export function EsusAddressSection({
             />
           )}
         </Field>
-        <Field label="Município">
+        <Field label="Município" name="addressCity">
           {(control) => (
             <input
               {...control}
@@ -345,7 +358,7 @@ export function EsusAddressSection({
             />
           )}
         </Field>
-        <Field label="UF">
+        <Field label="UF" name="addressUf">
           {(control) => (
             <select
               {...control}
@@ -377,13 +390,14 @@ export function GuardianSection({ state, errors, update }: PatientFormSectionPro
             Informe o nome e o vínculo do responsável legal.
           </InlineAlert>
           <FieldGrid>
-            <Field label="Nome do responsável *" error={errors.guardianName}>
+            <Field label="Nome do responsável *" name="guardianName" error={errors.guardianName}>
               {(control) => (
                 <input
                   {...control}
                   type="text"
                   autoComplete="off"
                   required
+                  maxLength={PATIENT_NAME_MAX_LENGTH}
                   value={state.guardianName}
                   onChange={(event) => update({ guardianName: event.target.value })}
                 />
@@ -391,6 +405,7 @@ export function GuardianSection({ state, errors, update }: PatientFormSectionPro
             </Field>
             <Field
               label="Vínculo *"
+              name="guardianRelationship"
               hint="Mãe, pai, tutor(a) legal…"
               error={errors.guardianRelationship}
             >
@@ -415,18 +430,23 @@ export function GuardianSection({ state, errors, update }: PatientFormSectionPro
         </>
       ) : null}
       <FieldGrid>
-        <Field label="Contato de emergência">
+        <Field label="Contato de emergência" name="emergencyContactName">
           {(control) => (
             <input
               {...control}
               type="text"
               autoComplete="off"
+              maxLength={PATIENT_NAME_MAX_LENGTH}
               value={state.emergencyContactName}
               onChange={(event) => update({ emergencyContactName: event.target.value })}
             />
           )}
         </Field>
-        <Field label="Telefone de emergência" error={errors.emergencyContactPhone}>
+        <Field
+          label="Telefone de emergência"
+          name="emergencyContactPhone"
+          error={errors.emergencyContactPhone}
+        >
           {(control) => (
             <input
               {...control}

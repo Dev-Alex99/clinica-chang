@@ -85,7 +85,9 @@ describe("Form", () => {
       error: {
         code: "VALIDATION_ERROR",
         message: "Nome completo deve ter no máximo 200 caracteres.",
-        details: [{ path: "fullName", message: "Nome completo deve ter no máximo 200 caracteres." }],
+        details: [
+          { path: "fullName", message: "Nome completo deve ter no máximo 200 caracteres." },
+        ],
       },
     };
 
@@ -170,9 +172,9 @@ describe("fieldErrorsFromApiError", () => {
         },
       }),
     ).toEqual({ fullName: "Nome muito longo.", "address.zipCode": "CEP inválido." });
-    expect(fieldErrorsFromApiError({ errors: [{ path: "q", message: "Busca longa." }] })).toEqual(
-      { q: "Busca longa." },
-    );
+    expect(fieldErrorsFromApiError({ errors: [{ path: "q", message: "Busca longa." }] })).toEqual({
+      q: "Busca longa.",
+    });
     expect(fieldErrorsFromApiError(null)).toEqual({});
   });
 });

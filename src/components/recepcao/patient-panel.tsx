@@ -9,6 +9,7 @@ import { LoadingState } from "@/components/ui/loading-state";
 import { Panel } from "@/components/ui/panel";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
+import { PATIENT_SEARCH_MAX_LENGTH } from "@/lib/patients/patient-schemas";
 import { OnboardingLinkDialog } from "./onboarding-link-dialog";
 import { PatientFormDialog } from "./patient-form-dialog";
 import { patientFormFromDetail } from "./patient-form-model";
@@ -172,6 +173,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
               autoComplete="off"
               autoCorrect="off"
               spellCheck={false}
+              maxLength={PATIENT_SEARCH_MAX_LENGTH}
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Nome, CPF, CNS ou telefone"

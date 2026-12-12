@@ -2,6 +2,12 @@ import { z } from "zod";
 import { BIOLOGICAL_SEXES, RACE_COLORS } from "@/db/schema/enums";
 import { isValidCns, isValidCpf, stripNonDigits } from "@/lib/validators/br";
 
+/** Longest name the cadastro takes (full, social, mother's, guardian's); the form caps at it. */
+export const PATIENT_NAME_MAX_LENGTH = 200;
+
+/** Longest patient search term; the search field caps at it. */
+export const PATIENT_SEARCH_MAX_LENGTH = 120;
+
 export const BRAZILIAN_UFS = [
   "AC",
   "AL",
@@ -257,8 +263,10 @@ const patientBaseObjectSchema = z.object({
     .string({ required_error: "Nome completo é obrigatório." })
     .trim()
     .min(2, { message: "Nome completo deve ter pelo menos 2 caracteres." })
-    .max(200, { message: "Nome completo deve ter no máximo 200 caracteres." }),
-  socialName: normalizeNullableTrimmedString(200, "Nome social").optional(),
+    .max(PATIENT_NAME_MAX_LENGTH, {
+      message: `Nome completo deve ter no máximo ${PATIENT_NAME_MAX_LENGTH} caracteres.`,
+    }),
+  socialName: normalizeNullableTrimmedString(PATIENT_NAME_MAX_LENGTH, "Nome social").optional(),
   birthDate: birthDateField,
   biologicalSex: z.enum(BIOLOGICAL_SEXES, {
     errorMap: () => ({ message: "Sexo biológico inválido." }),
@@ -269,7 +277,7 @@ const patientBaseObjectSchema = z.object({
       errorMap: () => ({ message: "Raça/cor inválida." }),
     })
     .default("UNINFORMED"),
-  motherName: normalizeNullableTrimmedString(200, "Nome da mãe").optional(),
+  motherName: normalizeNullableTrimmedString(PATIENT_NAME_MAX_LENGTH, "Nome da mãe").optional(),
   motherNameUnknown: z.boolean().optional().default(false),
   nationalityCode: nationalityCodeField.default("BRA"),
   maritalStatus: normalizeNullableTrimmedString(20, "Estado civil").optional(),
@@ -285,10 +293,16 @@ const patientBaseObjectSchema = z.object({
   addressCity: normalizeNullableTrimmedString(120, "Município").optional(),
   addressIbgeCode: optionalIbgeCodeField.optional(),
   addressUf: optionalUfField.default("BA"),
-  guardianName: normalizeNullableTrimmedString(200, "Nome do responsável").optional(),
+  guardianName: normalizeNullableTrimmedString(
+    PATIENT_NAME_MAX_LENGTH,
+    "Nome do responsável",
+  ).optional(),
   guardianCpf: optionalGuardianCpfField.optional(),
   guardianRelationship: normalizeNullableTrimmedString(30, "Vínculo do responsável").optional(),
-  emergencyContactName: normalizeNullableTrimmedString(200, "Contato de emergência").optional(),
+  emergencyContactName: normalizeNullableTrimmedString(
+    PATIENT_NAME_MAX_LENGTH,
+    "Contato de emergência",
+  ).optional(),
   emergencyContactPhone: optionalPhoneField.optional(),
 });
 
@@ -340,9 +354,11 @@ export const updatePatientSchema = z
       .string()
       .trim()
       .min(2, { message: "Nome completo deve ter pelo menos 2 caracteres." })
-      .max(200, { message: "Nome completo deve ter no máximo 200 caracteres." })
+      .max(PATIENT_NAME_MAX_LENGTH, {
+        message: `Nome completo deve ter no máximo ${PATIENT_NAME_MAX_LENGTH} caracteres.`,
+      })
       .optional(),
-    socialName: normalizeNullableTrimmedString(200, "Nome social").optional(),
+    socialName: normalizeNullableTrimmedString(PATIENT_NAME_MAX_LENGTH, "Nome social").optional(),
     birthDate: birthDateField.optional(),
     biologicalSex: z
       .enum(BIOLOGICAL_SEXES, {
@@ -355,7 +371,7 @@ export const updatePatientSchema = z
         errorMap: () => ({ message: "Raça/cor inválida." }),
       })
       .optional(),
-    motherName: normalizeNullableTrimmedString(200, "Nome da mãe").optional(),
+    motherName: normalizeNullableTrimmedString(PATIENT_NAME_MAX_LENGTH, "Nome da mãe").optional(),
     motherNameUnknown: z.boolean().optional(),
     nationalityCode: nationalityCodeField.optional(),
     maritalStatus: normalizeNullableTrimmedString(20, "Estado civil").optional(),
@@ -371,10 +387,16 @@ export const updatePatientSchema = z
     addressCity: normalizeNullableTrimmedString(120, "Município").optional(),
     addressIbgeCode: optionalIbgeCodeField.optional(),
     addressUf: optionalUfField.optional(),
-    guardianName: normalizeNullableTrimmedString(200, "Nome do responsável").optional(),
+    guardianName: normalizeNullableTrimmedString(
+      PATIENT_NAME_MAX_LENGTH,
+      "Nome do responsável",
+    ).optional(),
     guardianCpf: optionalGuardianCpfField.optional(),
     guardianRelationship: normalizeNullableTrimmedString(30, "Vínculo do responsável").optional(),
-    emergencyContactName: normalizeNullableTrimmedString(200, "Contato de emergência").optional(),
+    emergencyContactName: normalizeNullableTrimmedString(
+      PATIENT_NAME_MAX_LENGTH,
+      "Contato de emergência",
+    ).optional(),
     emergencyContactPhone: optionalPhoneField.optional(),
     isActive: z.boolean().optional(),
   })
@@ -398,7 +420,9 @@ export const searchPatientsQuerySchema = z
     q: z
       .string()
       .trim()
-      .max(120, { message: "Termo de busca deve ter no máximo 120 caracteres." })
+      .max(PATIENT_SEARCH_MAX_LENGTH, {
+        message: `Termo de busca deve ter no máximo ${PATIENT_SEARCH_MAX_LENGTH} caracteres.`,
+      })
       .transform((value) => (value.length === 0 ? undefined : value))
       .optional(),
     cpf: z

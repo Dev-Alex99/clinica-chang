@@ -78,7 +78,9 @@ function numericText(text: string, integer: boolean): string {
   if (integer) return text.replace(/\D/g, "");
   const kept = text.replace(/[^\d,.]/g, "").replace(/\./g, ",");
   const comma = kept.indexOf(",");
-  return comma === -1 ? kept : `${kept.slice(0, comma + 1)}${kept.slice(comma + 1).replace(/,/g, "")}`;
+  return comma === -1
+    ? kept
+    : `${kept.slice(0, comma + 1)}${kept.slice(comma + 1).replace(/,/g, "")}`;
 }
 
 interface TriageFormDialogProps {

@@ -64,7 +64,9 @@ describe("ReassignForm (Encaminhar on a queue card)", () => {
     expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Profissional" }));
 
     await user.click(screen.getByRole("button", { name: "Voltar" }));
-    expect(document.activeElement).toBe(screen.getByRole("article", { name: "CG-001 Maria Souza" }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("article", { name: "CG-001 Maria Souza" }),
+    );
   });
 
   it("is the app's form, never validated by the browser", async () => {

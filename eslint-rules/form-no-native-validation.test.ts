@@ -42,7 +42,8 @@ const newFile = "src/components/recepcao/sample-form.tsx";
 
 describe("native form validation lint", () => {
   it("rejects a new <form> without noValidate", async () => {
-    const code = "export const A = () => <form onSubmit={() => undefined}><input required /></form>;\n";
+    const code =
+      "export const A = () => <form onSubmit={() => undefined}><input required /></form>;\n";
 
     const found = await messages(newFile, code);
 
@@ -51,7 +52,9 @@ describe("native form validation lint", () => {
   });
 
   it("rejects noValidate={false}", async () => {
-    expect(await messages(newFile, "export const A = () => <form noValidate={false} />;\n")).toHaveLength(1);
+    expect(
+      await messages(newFile, "export const A = () => <form noValidate={false} />;\n"),
+    ).toHaveLength(1);
   });
 
   it("accepts a <form noValidate> and the kit's Form", async () => {

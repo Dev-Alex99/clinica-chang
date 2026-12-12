@@ -63,7 +63,8 @@ export function constraintMessage(control: ValidatableControl): string | undefin
     if (length !== undefined) return length;
   }
   if (control instanceof HTMLInputElement) {
-    if (validity.rangeUnderflow) return `Informe um valor a partir de ${formatNumber(control.min)}.`;
+    if (validity.rangeUnderflow)
+      return `Informe um valor a partir de ${formatNumber(control.min)}.`;
     if (validity.rangeOverflow) return `Informe um valor até ${formatNumber(control.max)}.`;
     if (validity.stepMismatch) {
       return `Use valores de ${formatNumber(control.step)} em ${formatNumber(control.step)}.`;
@@ -82,7 +83,8 @@ function visibleText(element: Element): string {
   for (const hidden of Array.from(copy.querySelectorAll('[aria-hidden="true"]'))) {
     hidden.remove();
   }
-  return (copy.textContent ?? "").trim();
+  // Some labels still spell the required mark as text ("Nome completo *").
+  return (copy.textContent ?? "").trim().replace(/\s*\*$/, "");
 }
 
 /**

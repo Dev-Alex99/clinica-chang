@@ -45,7 +45,10 @@ function jsonResponse(body: unknown, status = 200): Response {
  * `duplicateVisibleBeforeSave: false` the CPF lookup finds the other patient only after a save
  * (one registered meanwhile by another desk), so only the 409 can reveal it.
  */
-function stubPatientsApi({ duplicateVisibleBeforeSave = true } = {}): RecordedRequest[] {
+function stubPatientsApi({
+  duplicateVisibleBeforeSave = true,
+  refuseFullName = false,
+} = {}): RecordedRequest[] {
   const requests: RecordedRequest[] = [];
   vi.stubGlobal(
     "fetch",
@@ -54,6 +57,18 @@ function stubPatientsApi({ duplicateVisibleBeforeSave = true } = {}): RecordedRe
       const method = init?.method ?? "GET";
       requests.push({ url, method });
       const parsed = new URL(url, "http://localhost");
+      if (parsed.pathname === "/api/v1/patients" && method === "POST" && refuseFullName) {
+        return jsonResponse(
+          {
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "Dados inválidos.",
+              details: [{ path: "fullName", message: "Nome completo não pode ter números." }],
+            },
+          },
+          422,
+        );
+      }
       if (parsed.pathname === "/api/v1/patients" && method === "POST") {
         return jsonResponse(
           {
@@ -186,6 +201,34 @@ describe("PatientPanel form", () => {
       name: "Ver cadastro de Antônio Carlos Pereira Lima",
     });
     expect(link.getAttribute("href")).toBe(`/recepcao/pacientes?paciente=${EXISTING_ID}`);
+  });
+
+  it("caps the search and the names at the schema's limits", async () => {
+    stubPatientsApi();
+    const { form } = await openNewPatientForm();
+
+    expect(screen.getByRole("searchbox").getAttribute("maxlength")).toBe("120");
+    expect(within(form).getByLabelText("Nome completo *").getAttribute("maxlength")).toBe("200");
+  });
+
+  it("marks and focuses the field a 422 refuses, with the server's message beside it", async () => {
+    stubPatientsApi({ refuseFullName: true });
+    const { user, form } = await openNewPatientForm();
+
+    const fullName = within(form).getByLabelText("Nome completo *");
+    await user.type(fullName, "Antônio 2");
+    await user.type(within(form).getByLabelText("Data de nascimento *"), "1944-03-12");
+    await user.type(within(form).getByLabelText("Telefone / WhatsApp *"), "71992345602");
+    await user.click(within(form).getByLabelText("Nome da mãe desconhecido"));
+    await user.click(screen.getByRole("button", { name: "Cadastrar paciente", hidden: true }));
+
+    await waitFor(() => expect(document.activeElement).toBe(fullName));
+    expect(fullName.getAttribute("aria-invalid")).toBe("true");
+    const describedBy = (fullName.getAttribute("aria-describedby") ?? "").split(" ");
+    expect(describedBy.map((id) => document.getElementById(id)?.textContent)).toContain(
+      "Nome completo não pode ter números.",
+    );
+    expect(within(form).getByText("Dados inválidos.")).toBeTruthy();
   });
 
   it("sends nothing and marks the missing required fields when saved empty", async () => {

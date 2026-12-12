@@ -116,19 +116,23 @@ export function Form({
     [errors, editedNames],
   );
 
+  // The caller's message is the more specific one ("Informe o nome completo." over "Preencha
+  // este campo."), so it wins over the kit's constraint message for the same control.
   const messageOf = useCallback(
     (control: Element): string | undefined =>
-      invalid.get(control) ?? callerError(control.getAttribute("name") ?? undefined),
+      callerError(control.getAttribute("name") ?? undefined) ?? invalid.get(control),
     [invalid, callerError],
   );
 
   const context: FormContextValue = {
     attempted,
     errorFor(id, name) {
+      const fromCaller = callerError(name);
+      if (fromCaller !== undefined) return fromCaller;
       for (const [control, message] of invalid) {
         if (control.id === id) return message;
       }
-      return callerError(name);
+      return undefined;
     },
   };
 
