@@ -229,6 +229,27 @@ describe("listMyPatients (spec 07, ticket 01)", () => {
     expect(patientIds(secondPage)).toEqual([old]);
   });
 
+  it("finds Antônio by typing antonio, and Antonio by typing ANTÔNIO, in the doctor's and the psychologist's lists", async () => {
+    const doctor = await clinicA.fixtures.professional();
+    const psychologist = await clinicA.fixtures.professional({ councilType: "CRP" });
+    const accented = await namedPatient(clinicA, "Antônio Ferreira");
+    const plainSocial = await namedPatient(clinicA, "Maria José Lopes", "Antonio Lopes");
+    const other = await namedPatient(clinicA, "Beatriz Antunes");
+    for (const patientId of [accented, plainSocial, other]) {
+      await medicalVisit(clinicA, deskA, doctor, patientId, { daysAgo: 1 });
+      await psychologySession(clinicA, deskA, psychologist, patientId, 1);
+    }
+
+    for (const actor of [doctorActor(doctor), psychologistActor(psychologist)]) {
+      const plain = await listMyPatients(clinicA.scope, actor, { q: "antonio" }, META);
+      const shouted = await listMyPatients(clinicA.scope, actor, { q: "ANTÔNIO" }, META);
+
+      expect(new Set(patientIds(plain))).toEqual(new Set([accented, plainSocial]));
+      expect(new Set(patientIds(shouted))).toEqual(new Set([accented, plainSocial]));
+      expect(plain.total).toBe(2);
+    }
+  });
+
   it("refuses a period outside 7, 30 and 90 days as invalid", async () => {
     const doctor = await clinicA.fixtures.professional();
 
