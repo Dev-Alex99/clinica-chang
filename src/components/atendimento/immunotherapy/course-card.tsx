@@ -148,7 +148,7 @@ export function CourseCard({
               : `Próxima aplicação: ${formatClinicDate(course.nextDoseDate)}`}
           </p>
         </div>
-        <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200">
+        <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200">
           {IMMUNOTHERAPY_COURSE_STATUS_LABELS[course.status]}
         </span>
       </header>
@@ -302,7 +302,7 @@ export function CourseCard({
       {course.doses.length > 0 && (
         <table className="w-full text-left text-xs text-neutral-900">
           <caption className="sr-only">Aplicações de {course.allergens}</caption>
-          <thead className="text-[11px] text-neutral-600">
+          <thead className="text-xs text-neutral-600">
             <tr>
               <th scope="col">Nº</th>
               <th scope="col">Data e hora</th>

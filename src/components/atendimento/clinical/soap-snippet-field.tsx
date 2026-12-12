@@ -3,6 +3,8 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { AutocompleteInput } from "@/components/shared/autocomplete-input";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { useListedShortcuts } from "@/lib/client/shortcuts/bound-shortcuts";
 import { matchShortcut } from "@/lib/client/shortcuts/shortcut-map";
 import { isComposingKey, keyboardPlatform } from "@/lib/client/shortcuts/use-shortcuts";
@@ -60,7 +62,7 @@ export function SoapSnippetField({
   labelAccessory,
 }: SoapSnippetFieldProps) {
   const value = useDraftField(store, field);
-  const inputId = `soap-${field}`;
+  const [hasFocus, setHasFocus] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const pendingCaretRef = useRef<number | null>(null);
   // Bound by the field's own key handler, not `useShortcuts`; listed in the help dialog here.
@@ -124,60 +126,70 @@ export function SoapSnippetField({
   }
 
   return (
-    <div>
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <label
-          htmlFor={inputId}
-          className="block text-xs font-bold uppercase tracking-wide text-primary-700"
-        >
-          {label}
-        </label>
+    <div
+      onFocus={() => {
+        setHasFocus(true);
+      }}
+      onBlur={(event) => {
+        if (!(
+          event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)
+        )) {
+          setHasFocus(false);
+        }
+      }}
+    >
+      <Field label={label}>
+        {(control) => (
+          <textarea
+            {...control}
+            ref={textareaRef}
+            data-soap-field={field}
+            rows={4}
+            disabled={disabled}
+            value={value}
+            aria-keyshortcuts="Control+Space"
+            onChange={(event) => {
+              store.setField(field, event.target.value);
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder={placeholder}
+          />
+        )}
+      </Field>
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
         {labelAccessory}
         {!disabled && (
-          <span className="flex items-center gap-1">
-            <button
-              type="button"
-              aria-label={`Salvar seleção como snippet de ${SECTION_OF_FIELD[field]}`}
-              title="Salvar seleção como snippet"
-              onMouseDown={(event) => {
-                // Keeps the field's selection: the button must not take the focus first.
-                event.preventDefault();
-              }}
-              onClick={() => {
-                const textarea = textareaRef.current;
-                const selected =
-                  textarea === null
-                    ? ""
-                    : textarea.value.slice(textarea.selectionStart, textarea.selectionEnd).trim();
-                setSaveHint(
-                  selected.length === 0
-                    ? "Selecione no campo o texto que deseja salvar como snippet."
-                    : null,
-                );
-                setSelectionToSave(selected.length === 0 ? null : selected);
-              }}
-              className="rounded-md border border-neutral-200 px-1.5 py-0.5 text-[11px] font-semibold text-primary-700 hover:bg-primary-50"
-            >
-              Salvar seleção
-            </button>
-            <VoiceDictationButton ariaLabel={dictationLabel} onTranscript={handleTranscript} />
-          </span>
+          <VoiceDictationButton ariaLabel={dictationLabel} onTranscript={handleTranscript} />
+        )}
+        {/* One "Salvar seleção" at a time: only the section being edited offers it. */}
+        {!disabled && hasFocus && selectionToSave === null && (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`Salvar seleção como trecho de ${SECTION_OF_FIELD[field]}`}
+            title="Salvar o texto selecionado como trecho (Ctrl+Espaço insere)"
+            onMouseDown={(event) => {
+              // Keeps the field's selection: the button must not take the focus first.
+              event.preventDefault();
+            }}
+            onClick={() => {
+              const textarea = textareaRef.current;
+              const selected =
+                textarea === null
+                  ? ""
+                  : textarea.value.slice(textarea.selectionStart, textarea.selectionEnd).trim();
+              setSaveHint(
+                selected.length === 0
+                  ? "Selecione no campo o texto que deseja salvar como trecho."
+                  : null,
+              );
+              setSelectionToSave(selected.length === 0 ? null : selected);
+            }}
+          >
+            Salvar seleção
+          </Button>
         )}
       </div>
-      <textarea
-        ref={textareaRef}
-        id={inputId}
-        rows={4}
-        disabled={disabled}
-        value={value}
-        aria-keyshortcuts="Control+Space"
-        onChange={(event) => {
-          store.setField(field, event.target.value);
-        }}
-        onKeyDown={handleKeyDown}
-        placeholder={placeholder}
-        className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent disabled:bg-neutral-50"
-      />
 
       {pickerRange !== null && (
         <div
@@ -226,7 +238,7 @@ export function SoapSnippetField({
       )}
 
       {saveHint !== null && (
-        <p role="status" className="mt-1 text-[11px] text-neutral-900/75">
+        <p role="status" className="mt-1 text-xs text-neutral-600">
           {saveHint}
         </p>
       )}

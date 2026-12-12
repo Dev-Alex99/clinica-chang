@@ -92,13 +92,13 @@ export function ImmunotherapyObservations({ refreshToken }: ImmunotherapyObserva
                     {item.patientDisplayName}
                   </p>
                   <p
-                    className={`text-[11px] font-semibold ${ended ? "text-danger-800" : "text-warning-800"}`}
+                    className={`text-xs font-semibold ${ended ? "text-danger-800" : "text-warning-800"}`}
                   >
                     {ended
                       ? `Observação encerrada às ${until}: registre a reação`
                       : `Em observação até ${until}`}
                   </p>
-                  <p className="text-[11px] text-neutral-600">
+                  <p className="text-xs text-neutral-600">
                     Aplicada às {formatClinicTime(item.administeredAt)}
                   </p>
                 </div>

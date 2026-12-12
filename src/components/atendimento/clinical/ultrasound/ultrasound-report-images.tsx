@@ -270,7 +270,7 @@ export function UltrasoundReportImages({
                   <p className="truncate text-xs font-semibold text-neutral-900">
                     {image.fileName}
                   </p>
-                  <label className="flex flex-col gap-0.5 text-[11px] text-neutral-900/80">
+                  <label className="flex flex-col gap-0.5 text-xs text-neutral-900/80">
                     {`Legenda da imagem ${n}`}
                     <input
                       type="text"

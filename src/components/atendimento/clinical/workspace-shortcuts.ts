@@ -13,7 +13,7 @@ function focusById(id: string): void {
 }
 
 function focusSoap(field: SoapTextField): void {
-  focusById(`soap-${field}`);
+  document.querySelector<HTMLElement>(`[data-soap-field="${field}"]`)?.focus();
 }
 
 /**

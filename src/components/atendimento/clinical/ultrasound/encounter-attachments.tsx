@@ -66,7 +66,7 @@ export function AttachmentLinkList({
         >
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-neutral-900">{item.fileName}</p>
-            <p className="text-[11px] text-neutral-500">
+            <p className="text-xs text-neutral-500">
               {formatFileSize(item.sizeBytes)} • {formatDateTimeBahia(item.createdAt)}
             </p>
           </div>

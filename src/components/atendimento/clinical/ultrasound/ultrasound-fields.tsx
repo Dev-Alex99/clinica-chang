@@ -79,7 +79,7 @@ export function MeasurementField({
         }}
         className={USG_INPUT_CLASS}
       />
-      <span id={hintId} className="text-[11px] text-neutral-900/80">
+      <span id={hintId} className="text-xs text-neutral-900/80">
         {invalid
           ? "Use apenas números, com vírgula decimal."
           : `De ${NUMBER_PT_BR.format(measurement.minPlausible)} a ${NUMBER_PT_BR.format(measurement.maxPlausible)} ${measurement.ucum}`}

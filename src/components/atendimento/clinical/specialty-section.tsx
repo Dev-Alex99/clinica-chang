@@ -4,6 +4,7 @@ import { memo, useCallback, useMemo, useState } from "react";
 import type { BiologicalSex } from "@/db/schema/enums";
 import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
 import { formPatientContext } from "@/lib/clinical/forms/form-definition";
+import { isMinorBirthDate } from "@/lib/patients/patient-schemas";
 import { useDraftField } from "./draft-store";
 import type { DraftStore } from "./draft-store";
 import { SpecialtyForms } from "./specialty-forms";
@@ -45,6 +46,7 @@ export const SpecialtySection = memo(function SpecialtySection({
   // The consultation's day, fixed when the workspace opens.
   const [openedAt] = useState(() => new Date());
   const [patient] = useState(() => formPatientContext(patientBirthDate, patientSex, openedAt));
+  const [patientIsMinor] = useState(() => isMinorBirthDate(patientBirthDate, openedAt));
   const handleChange = useCallback(
     (next: SpecialtyPayload): void => {
       store.setField("specialtyPayload", next);
@@ -61,6 +63,7 @@ export const SpecialtySection = memo(function SpecialtySection({
       weightKg={weightKg}
       growthMeasurements={growthMeasurements}
       patient={patient}
+      patientIsMinor={patientIsMinor}
       referenceDate={todayInBahia(openedAt)}
       disabled={disabled}
       onChange={handleChange}
