@@ -27,6 +27,7 @@ interface Ratchets {
   apiJsonCasts: Record<string, number>;
   rawDbImports?: Record<string, number>;
   tinyText?: Record<string, number>;
+  nativeValidation?: Record<string, number>;
 }
 
 const BASE: Ratchets = {
@@ -219,6 +220,29 @@ describe("ratchets.json merge driver", () => {
 
     expect(status, output).toBe(0);
     expect(readRatchets()).toEqual({ ...BASE, tinyText: { "src/a.tsx": 7 } });
+  });
+
+  it("keeps the native-validation list of the side that has it when the other predates it", () => {
+    runSetup();
+
+    const adopted = mergeBranches(
+      { ...BASE, nativeValidation: { "src/a.tsx": 3, "src/b.tsx": 1 } },
+      { ...BASE, maxLines: { ...BASE.maxLines, "src/c.tsx": 650 } },
+    );
+    expect(adopted.status, adopted.output).toBe(0);
+    expect(readRatchets().nativeValidation).toEqual({ "src/a.tsx": 3, "src/b.tsx": 1 });
+  });
+
+  it("lowers the native-validation list per file when both sides have it", () => {
+    runSetup();
+
+    const { status, output } = mergeBranches(
+      { ...BASE, nativeValidation: { "src/a.tsx": 3, "src/b.tsx": 1 } },
+      { ...BASE, nativeValidation: { "src/a.tsx": 2 } },
+    );
+
+    expect(status, output).toBe(0);
+    expect(readRatchets()).toEqual({ ...BASE, nativeValidation: { "src/a.tsx": 2 } });
   });
 
   it("reports a conflict, naming the problem, when a side is not a valid ratchets file", () => {

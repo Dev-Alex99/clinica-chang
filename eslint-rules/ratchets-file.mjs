@@ -13,6 +13,7 @@ const ratchetsSchema = z
     // Optional: absent means "not adopted yet" (a branch older than the ratchet), not "no debt".
     rawDbImports: allowances.optional(),
     tinyText: allowances.optional(),
+    nativeValidation: allowances.optional(),
   })
   .strict();
 
@@ -40,7 +41,7 @@ export function parseRatchets(text, source = RATCHETS_PATH) {
       (issue) => `${issue.path.length > 0 ? issue.path.join(".") : "(root)"}: ${issue.message}`,
     );
     throw new Error(
-      `${source} must be { maxLines, apiJsonCasts, rawDbImports?, tinyText? } mapping file paths to integers >= 1. ${problems.join("; ")}`,
+      `${source} must be { maxLines, apiJsonCasts, rawDbImports?, tinyText?, nativeValidation? } mapping file paths to integers >= 1. ${problems.join("; ")}`,
     );
   }
   return result.data;
@@ -69,6 +70,9 @@ export function formatRatchets(ratchets) {
       ? {}
       : { rawDbImports: sortedEntries(ratchets.rawDbImports) }),
     ...(ratchets.tinyText === undefined ? {} : { tinyText: sortedEntries(ratchets.tinyText) }),
+    ...(ratchets.nativeValidation === undefined
+      ? {}
+      : { nativeValidation: sortedEntries(ratchets.nativeValidation) }),
   };
   return `${JSON.stringify(sorted, null, 2)}\n`;
 }

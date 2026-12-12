@@ -16,6 +16,7 @@ import { spawnSync } from "node:child_process";
 import {
   API_JSON_CAST_RULE,
   MAX_LINES_RULE,
+  NATIVE_VALIDATION_RULE,
   RAW_DB_IMPORT_RULE,
   RATCHETS_FILE,
   RATCHETS_MEASURE_ENV,
@@ -82,7 +83,13 @@ function measure() {
   }
 
   /** @type {Ratchets} */
-  const measured = { maxLines: {}, apiJsonCasts: {}, rawDbImports: {}, tinyText: {} };
+  const measured = {
+    maxLines: {},
+    apiJsonCasts: {},
+    rawDbImports: {},
+    tinyText: {},
+    nativeValidation: {},
+  };
   for (const result of parsed) {
     const relativePath = relativeLintPath(repoRoot, result.filePath);
     if (result.messages.some((message) => message.ruleId === MAX_LINES_RULE)) {
@@ -101,6 +108,12 @@ function measure() {
     const tinyText = result.messages.filter((message) => message.ruleId === TINY_TEXT_RULE).length;
     if (tinyText > 0) {
       measured.tinyText[relativePath] = tinyText;
+    }
+    const nativeForms = result.messages.filter(
+      (message) => message.ruleId === NATIVE_VALIDATION_RULE,
+    ).length;
+    if (nativeForms > 0) {
+      measured.nativeValidation[relativePath] = nativeForms;
     }
   }
   return measured;
@@ -158,5 +171,9 @@ if (mode === "rebaseline") {
       stored.tinyText === undefined
         ? measured.tinyText
         : tighten(stored.tinyText, measured.tinyText, "tiny-text"),
+    nativeValidation:
+      stored.nativeValidation === undefined
+        ? measured.nativeValidation
+        : tighten(stored.nativeValidation, measured.nativeValidation, "native-validation"),
   });
 }

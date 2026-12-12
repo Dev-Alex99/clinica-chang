@@ -2,11 +2,14 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { useFormContext } from "./form";
 import { AlertCircleIcon } from "./icons";
 
 /** Spread these on the one control the Field labels (`<input>`, `<select>` or `<textarea>`). */
 export interface FieldControlProps {
   readonly id: string;
+  readonly name: string | undefined;
+  readonly required: true | undefined;
   readonly className: string;
   readonly "aria-describedby": string | undefined;
   readonly "aria-invalid": true | undefined;
@@ -15,6 +18,13 @@ export interface FieldControlProps {
 export interface FieldProps {
   /** Sentence case, the unit in the label when there is one ("Peso (kg)"). */
   readonly label: string;
+  /**
+   * The control's `name`, which is also the API path a 422 names: inside a `Form`, the Field
+   * shows the form's error for it (`errors[name]`) and the kit's constraint messages.
+   */
+  readonly name?: string | undefined;
+  /** Marks the label and makes the control `required`; the `Form` says so in pt-BR. */
+  readonly required?: boolean | undefined;
   /** Format or reference range, shown above the control so a keyboard never hides it. */
   readonly hint?: string | undefined;
   /** The current validation message; shown once the field was changed and left, or submitted. */
@@ -34,8 +44,9 @@ const CONTROL_CLASS =
  * changing it, or submitting), as the "validate after interaction" pattern asks: no red while
  * the user is still typing, nor on a field they only passed through.
  */
-export function Field({ label, hint, error, children }: FieldProps) {
+export function Field({ label, name, required = false, hint, error, children }: FieldProps) {
   const id = useId();
+  const form = useFormContext();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -58,7 +69,9 @@ export function Field({ label, hint, error, children }: FieldProps) {
     };
   }, []);
 
-  const showError = interacted && error !== undefined && error.length > 0;
+  const message = error ?? form?.errorFor(id, name);
+  const showError =
+    (interacted || form?.attempted === true) && message !== undefined && message.length > 0;
   const describedBy = [hint === undefined ? undefined : hintId, showError ? errorId : undefined]
     .filter((value) => value !== undefined)
     .join(" ");
@@ -76,6 +89,11 @@ export function Field({ label, hint, error, children }: FieldProps) {
     >
       <label htmlFor={id} className="text-sm font-medium text-neutral-800">
         {label}
+        {required ? (
+          <span aria-hidden="true" className="text-neutral-500">
+            {" *"}
+          </span>
+        ) : null}
       </label>
       {hint === undefined ? null : (
         <p id={hintId} className="text-xs text-neutral-600">
@@ -84,6 +102,8 @@ export function Field({ label, hint, error, children }: FieldProps) {
       )}
       {children({
         id,
+        name,
+        required: required ? true : undefined,
         className: CONTROL_CLASS,
         "aria-describedby": describedBy.length > 0 ? describedBy : undefined,
         "aria-invalid": showError ? true : undefined,
@@ -93,7 +113,7 @@ export function Field({ label, hint, error, children }: FieldProps) {
           <span className="mt-0.5">
             <AlertCircleIcon size="sm" />
           </span>
-          {error}
+          {message}
         </p>
       ) : null}
     </div>
