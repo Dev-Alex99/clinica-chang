@@ -16,9 +16,9 @@ import {
   DuplicatePatientError,
   getPatientById,
   PatientNotFoundError,
-  searchPatients,
   updatePatient,
 } from "./patient-service";
+import { searchPatients } from "./patient-search";
 import { grantTestChartAccess } from "@/test/chart-access";
 
 /**

@@ -463,6 +463,13 @@
       "when": 1797021795694,
       "tag": "0065_remembered_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1797112687745,
+      "tag": "0066_patient_search_unaccent",
+      "breakpoints": true
     }
   ]
 }

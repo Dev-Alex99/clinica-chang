@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { ClinicalDocumentType, ClinicalTemplateCategory } from "@/db/schema/enums";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -16,6 +15,7 @@ import type {
   ClinicalTemplateDto,
   ClinicalTemplateListItemDto,
 } from "../templates/template-schemas";
+import { ManageTemplatesLink } from "../templates/manage-templates-link";
 
 /** The documents a doctor issues (the psychology declaration has its own panel). */
 export type MedicalDocumentType = Exclude<ClinicalDocumentType, "PSYCHOLOGY_DECLARATION">;
@@ -171,12 +171,7 @@ function CategoryTemplates({
           Modelos Favoritos{templates.length > 0 ? ` (${templates.length})` : ""}
         </span>
         <span className="flex items-center gap-1.5">
-          <Link
-            href="/atendimento/modelos"
-            className="text-xs font-semibold text-primary-700 underline-offset-2 hover:underline"
-          >
-            Meus modelos
-          </Link>
+          <ManageTemplatesLink />
           <button
             type="button"
             onClick={() => {

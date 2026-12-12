@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { extractPgConstraint } from "@/db/pg-error";
 import { logger } from "@/lib/logger";
+// Installs the pt-BR Zod error map before any route parses a body (qa 06/05).
+import "@/lib/validation/zod-pt-br";
 import { uniqueConflictFor } from "./unique-constraint-conflicts";
 
 /**
@@ -13,7 +15,8 @@ import { uniqueConflictFor } from "./unique-constraint-conflicts";
  * 1. the route's own `mapError`, when it answers (errors with extra fields, a route-specific 23505);
  * 2. a domain error (`code`, `userMessagePtBr` and a 4xx `statusCode`: not found 404, authorization
  *    403, conflicts 409…) answers its own status. Services audit their refusals before throwing;
- * 3. a `ZodError` answers 422 with the field messages;
+ * 3. a `ZodError` answers 422 with the field messages, in pt-BR even where the schema gave none
+ *    (`src/lib/validation/zod-pt-br.ts`);
  * 4. a PostgreSQL unique violation (23505) answers 409 with the message of its constraint
  *    (`unique-constraint-conflicts.ts`); an unknown constraint answers a generic "already exists" 409
  *    and is logged by name (a constraint name carries no values), so a missing service check shows;

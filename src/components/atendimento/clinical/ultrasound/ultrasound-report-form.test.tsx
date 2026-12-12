@@ -275,6 +275,9 @@ describe("generic ultrasound report renderer (spec 04, D8)", () => {
 
     await user.click(await screen.findByRole("button", { name: "Lesão cística" }));
 
+    expect(screen.getByRole("link", { name: "Gerenciar modelos" }).getAttribute("href")).toBe(
+      "/atendimento/modelos",
+    );
     expect(screen.queryByRole("button", { name: "Abdome normal" })).toBeNull();
     expect(lastValues(changes)).toMatchObject({
       findingsByRegion: {

@@ -12,6 +12,7 @@ import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { BRAZILIAN_UFS } from "@/lib/patients/patient-schemas";
+import { formatCnpj, isValidCnpj } from "@/lib/validators/br";
 
 const UNIQUE_VIOLATION = "23505";
 const EMAIL_CHECK_SCHEMA = z.string().email().max(160);
@@ -50,6 +51,28 @@ const optionalCep = z
   .optional()
   .transform((value) => value ?? null);
 
+/** A CNPJ with valid check digits, stored as `00.000.000/0000-00`; empty becomes `null`. */
+const optionalCnpj = z
+  .string()
+  .transform((value) => value.trim())
+  .refine((value) => value.length === 0 || isValidCnpj(value), { message: "CNPJ inválido." })
+  .transform((value) => (value.length === 0 ? null : formatCnpj(value)))
+  .nullable()
+  .optional()
+  .transform((value) => value ?? null);
+
+/** The 7-digit CNES of the establishment; empty becomes `null`. */
+const optionalCnes = z
+  .string()
+  .transform((value) => value.trim())
+  .refine((value) => value.length === 0 || /^\d{7}$/.test(value), {
+    message: "O CNES deve ter 7 dígitos.",
+  })
+  .transform((value) => (value.length === 0 ? null : value))
+  .nullable()
+  .optional()
+  .transform((value) => value ?? null);
+
 const ufSet: ReadonlySet<string> = new Set(BRAZILIAN_UFS);
 
 const optionalUf = z
@@ -72,8 +95,8 @@ export const updateClinicSettingsSchema = z.object({
     .trim()
     .min(2, "Informe a razão social da clínica (mínimo 2 caracteres).")
     .max(200, "Razão social muito longa."),
-  cnpj: optionalText(32, "CNPJ muito longo."),
-  cnes: optionalText(32, "CNES muito longo."),
+  cnpj: optionalCnpj,
+  cnes: optionalCnes,
   addressStreet: z
     .string()
     .trim()

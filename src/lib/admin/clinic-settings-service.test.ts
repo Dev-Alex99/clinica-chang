@@ -132,6 +132,37 @@ describe("clinic settings: each clinic edits only its own legal and contact data
     expect(saved.cnes).toBeNull();
   });
 
+  it("stores a valid CNPJ typed as digits with its mask and refuses an invalid CNPJ or CNES", async () => {
+    const verificationPrefix = (await getClinicSettings(clinicA.scope, adminA)).verificationPrefix;
+
+    const saved = await updateClinicSettings(
+      clinicA.scope,
+      adminA,
+      settingsInput({ verificationPrefix, cnpj: " 51534778000111 ", cnes: "7654321" }),
+      clientMeta,
+    );
+    expect(saved.cnpj).toBe("51.534.778/0001-11");
+    expect(saved.cnes).toBe("7654321");
+
+    await expect(
+      updateClinicSettings(
+        clinicA.scope,
+        adminA,
+        settingsInput({ verificationPrefix, cnpj: "11.111.111/1111-11" }),
+        clientMeta,
+      ),
+    ).rejects.toThrow("CNPJ inválido.");
+    await expect(
+      updateClinicSettings(
+        clinicA.scope,
+        adminA,
+        settingsInput({ verificationPrefix, cnes: "CNES-123" }),
+        clientMeta,
+      ),
+    ).rejects.toThrow("O CNES deve ter 7 dígitos.");
+    expect((await getClinicSettings(clinicA.scope, adminA)).cnpj).toBe("51.534.778/0001-11");
+  });
+
   it("refuses a verification prefix another clinic already prints", async () => {
     const prefixOfB = (await getClinicSettings(clinicB.scope, adminB)).verificationPrefix;
 

@@ -12,6 +12,7 @@ import {
   fetchTemplates,
 } from "../../templates/template-api";
 import { USG_INPUT_CLASS } from "./ultrasound-fields";
+import { ManageTemplatesLink } from "../../templates/manage-templates-link";
 
 /** The part of a personal `ULTRASOUND_REPORT` template (spec 03) the report reads. */
 const personalTemplateSchema = z.object({
@@ -106,6 +107,9 @@ export function UltrasoundPersonalTemplates({
           {template.title}
         </button>
       ))}
+      <span className="self-center">
+        <ManageTemplatesLink />
+      </span>
       <div className="ms-auto flex items-end gap-1.5">
         <div className="flex flex-col gap-0.5">
           <label htmlFor={titleId} className="text-xs font-semibold text-neutral-900">

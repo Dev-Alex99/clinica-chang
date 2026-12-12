@@ -56,5 +56,4 @@ export const PATCH = apiHandler(
     const settings = await updateClinicSettings(scope, actor, parsed, clientMeta);
     return jsonResponse({ settings }, 200);
   },
-  { validationMessage: "Dados das configurações da clínica inválidos." },
 );
