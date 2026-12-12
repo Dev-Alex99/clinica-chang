@@ -69,9 +69,12 @@ describe("ClinicalEncounterWorkspace render budget", () => {
 
     renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
     const subjective = await screen.findByRole("textbox", { name: "S — Subjetivo" });
-    // The panels have loaded and reported their counts: the sidebar is at rest.
+    // Every panel was opened once (they mount on first open), loaded and reported its count:
+    // the sidebar is at rest with all three mounted.
     await screen.findByRole("tab", { name: "Histórico (0)" });
+    await user.click(screen.getByRole("tab", { name: /^Exames/ }));
     await screen.findByRole("tab", { name: "Exames (0)" });
+    await user.click(screen.getByRole("tab", { name: /^Documentos/ }));
     await screen.findByRole("tab", { name: "Documentos (0)" });
     renders.history = 0;
     renders.exams = 0;

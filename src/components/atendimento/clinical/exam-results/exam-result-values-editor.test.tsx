@@ -214,6 +214,28 @@ describe("ExamResultValuesEditor", () => {
     expect(rowOf("Plaquetas").getByText("↓")).not.toBeNull();
   });
 
+  it("marks a panic value with the solid red badge, its octagon and the word, never colour alone (spec 05, D4)", async () => {
+    fakeApi();
+    const user = userEvent.setup();
+    renderInClinic(
+      <ExamResultValuesEditor
+        examOrderId={ORDER_ID}
+        onSaved={() => undefined}
+        onCancel={() => undefined}
+      />,
+    );
+
+    await user.type(await screen.findByRole("textbox", { name: "Hemoglobina" }), "6,5");
+
+    const row = screen.getByRole("row", { name: /Hemoglobina/ });
+    const badge = within(row).getByText("Crítico");
+    expect(badge.getAttribute("data-status")).toBe("critical");
+    expect(badge.className).toContain("bg-danger-solid");
+    expect(badge.querySelector('[data-icon="octagon"]')).not.toBeNull();
+    // The table stays a table in a named, scrollable region when the sidebar is narrow (D6).
+    expect(screen.getByRole("region", { name: /Valores do resultado/ }).contains(row)).toBe(true);
+  });
+
   it("asks to confirm a value unusual for the analyte's unit before saving it (ticket 21, L2)", async () => {
     const posted = fakeApi();
     const onSaved = vi.fn();

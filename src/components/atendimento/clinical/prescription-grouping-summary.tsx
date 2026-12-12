@@ -39,7 +39,7 @@ interface PrescriptionGroupingSummaryProps {
 }
 
 const OPTION_CLASS =
-  "flex items-center gap-2 rounded-lg border border-primary-300 bg-primary-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-neutral-900";
+  "flex items-center gap-2 rounded-lg border border-primary-300 bg-primary-50/70 px-2.5 py-1.5 text-xs font-semibold text-neutral-900";
 
 export function PrescriptionGroupingSummary({
   groups,
@@ -57,7 +57,7 @@ export function PrescriptionGroupingSummary({
     <div className="space-y-1.5">
       <p
         role="status"
-        className="rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-neutral-900"
+        className="rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-neutral-900"
       >
         {prescriptionGroupingSummary(groups)}
       </p>
@@ -88,7 +88,7 @@ export function PrescriptionGroupingSummary({
         </label>
       )}
       {categories.has("CONTROLLED_SPECIAL") && (
-        <p className="rounded-lg border border-warning-200 bg-warning-50 px-2.5 py-1.5 text-[11px] font-medium text-warning-900">
+        <p className="rounded-lg border border-warning-200 bg-warning-50 px-2.5 py-1.5 text-xs font-medium text-warning-900">
           Receita de Controle Especial (2 vias — Portaria 344): somente medicamentos das listas C1 e
           C5, com quantidade e duração de até 60 dias. Exige o endereço completo do paciente e o
           telefone da clínica.

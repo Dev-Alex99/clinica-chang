@@ -1,5 +1,6 @@
 "use client";
 
+import { ExamsPanelHeader } from "./exams-panel-header";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { AutocompleteInput } from "@/components/shared/autocomplete-input";
@@ -43,7 +44,7 @@ export function ExamsPanel({
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Inline "+ Registrar Exame" form state
+  // Inline "Registrar exame" form state
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newExamName, setNewExamName] = useState("");
   const [newExamCategory, setNewExamCategory] = useState<string | null>(null);
@@ -307,7 +308,7 @@ export function ExamsPanel({
           <div>
             <label
               htmlFor={`exam-result-date-${order.id}`}
-              className="mb-0.5 block text-[11px] font-semibold text-neutral-900"
+              className="mb-0.5 block text-sm font-medium text-neutral-800"
             >
               Data do resultado
             </label>
@@ -323,9 +324,7 @@ export function ExamsPanel({
           </div>
 
           <div>
-            <span className="mb-0.5 block text-[11px] font-semibold text-neutral-900">
-              Classificação
-            </span>
+            <span className="mb-0.5 block text-sm font-medium text-neutral-800">Classificação</span>
             <div className="flex flex-wrap gap-1">
               {CLASSIFICATION_OPTIONS.map((option) => {
                 const isSelected = resultClassification === option.value;
@@ -336,7 +335,7 @@ export function ExamsPanel({
                     onClick={() => {
                       setResultClassification(option.value);
                     }}
-                    className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors ${
+                    className={`rounded-lg border px-2 py-1 text-xs font-semibold transition-colors ${
                       isSelected
                         ? option.activeClasses
                         : "border-neutral-200 bg-white text-neutral-900 hover:bg-primary-50"
@@ -353,7 +352,7 @@ export function ExamsPanel({
         <div>
           <label
             htmlFor={`exam-result-summary-${order.id}`}
-            className="mb-0.5 block text-[11px] font-semibold text-neutral-900"
+            className="mb-0.5 block text-sm font-medium text-neutral-800"
           >
             Resumo / Valores
           </label>
@@ -373,7 +372,7 @@ export function ExamsPanel({
         <div>
           <label
             htmlFor={`exam-result-file-${order.id}`}
-            className="mb-0.5 block text-[11px] font-semibold text-neutral-900"
+            className="mb-0.5 block text-sm font-medium text-neutral-800"
           >
             Anexar laudo / PDF (opcional)
           </label>
@@ -383,10 +382,10 @@ export function ExamsPanel({
             type="file"
             accept="application/pdf,image/jpeg,image/png,image/webp"
             onChange={handleFileChange}
-            className="block w-full text-[11px] text-neutral-900 file:mr-2 file:rounded-md file:border file:border-primary-300 file:bg-white file:px-2 file:py-1 file:text-[11px] file:font-semibold file:text-primary-700 hover:file:bg-primary-50"
+            className="block w-full text-xs text-neutral-900 file:mr-2 file:rounded-md file:border file:border-primary-300 file:bg-white file:px-2 file:py-1 file:text-xs file:font-semibold file:text-primary-700 hover:file:bg-primary-50"
           />
           {selectedFile !== null && (
-            <p className="mt-0.5 truncate text-[11px] text-primary-700">
+            <p className="mt-0.5 truncate text-xs text-primary-700">
               Selecionado: {selectedFile.name}
             </p>
           )}
@@ -436,9 +435,9 @@ export function ExamsPanel({
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="text-xs font-bold leading-snug text-neutral-900">{order.examName}</p>
-            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-900/65">
+            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-neutral-900/65">
               {order.examCategory !== null && (
-                <span className="rounded bg-primary-50 px-1.5 py-0.5 text-[10px] font-semibold text-primary-700">
+                <span className="rounded bg-primary-50 px-1.5 py-0.5 text-xs font-semibold text-primary-700">
                   {order.examCategory}
                 </span>
               )}
@@ -450,24 +449,24 @@ export function ExamsPanel({
 
           <div className="flex shrink-0 flex-col items-end gap-1">
             {order.status === "PENDING" && (
-              <span className="inline-flex items-center rounded-full border border-warning-300 bg-warning-50 px-2 py-0.5 text-[10px] font-semibold text-warning-900">
+              <span className="inline-flex items-center rounded-full border border-warning-300 bg-warning-50 px-2 py-0.5 text-xs font-semibold text-warning-900">
                 Aguardando Resultado
               </span>
             )}
             {order.status === "RESULT_RECEIVED" && (
-              <span className="inline-flex items-center rounded-full border border-primary-300 bg-primary-50 px-2 py-0.5 text-[10px] font-semibold text-primary-700">
+              <span className="inline-flex items-center rounded-full border border-primary-300 bg-primary-50 px-2 py-0.5 text-xs font-semibold text-primary-700">
                 PDF Anexado
               </span>
             )}
             {order.status === "REVIEWED" && order.resultClassification !== null && (
               <span
-                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${CLASSIFICATION_BADGE_CLASSES[order.resultClassification]}`}
+                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${CLASSIFICATION_BADGE_CLASSES[order.resultClassification]}`}
               >
                 {CLASSIFICATION_LABELS[order.resultClassification]}
               </span>
             )}
             {order.status === "REVIEWED" && order.resultClassification === null && (
-              <span className="inline-flex items-center rounded-full border border-success-200 bg-success-50 px-2 py-0.5 text-[10px] font-semibold text-success-800">
+              <span className="inline-flex items-center rounded-full border border-success-200 bg-success-50 px-2 py-0.5 text-xs font-semibold text-success-800">
                 Revisado
               </span>
             )}
@@ -475,13 +474,11 @@ export function ExamsPanel({
         </div>
 
         {order.clinicalIndication !== null && (
-          <p className="mt-1 text-[11px] text-neutral-900/70">
-            Indicação: {order.clinicalIndication}
-          </p>
+          <p className="mt-1 text-xs text-neutral-900/70">Indicação: {order.clinicalIndication}</p>
         )}
 
         {order.resultDate !== null && (
-          <p className="mt-1 text-[11px] font-medium tabular-nums text-neutral-900/75">
+          <p className="mt-1 text-xs font-medium tabular-nums text-neutral-900/75">
             Resultado em {formatBirthDatePtBr(order.resultDate)}
           </p>
         )}
@@ -500,7 +497,7 @@ export function ExamsPanel({
               onClick={() => {
                 openResultEditor(order);
               }}
-              className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+              className={`rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
                 order.status === "REVIEWED"
                   ? "border border-neutral-200 bg-white text-neutral-900 hover:bg-neutral-50"
                   : "bg-primary-600 text-white hover:bg-primary-700"
@@ -516,7 +513,7 @@ export function ExamsPanel({
                 setValuesOrderId(order.id);
               }}
               aria-label={`Lançar valores de ${order.examName}`}
-              className="rounded-lg border border-primary-300 bg-white px-2 py-1 text-[11px] font-semibold text-primary-700 hover:bg-primary-50"
+              className="rounded-lg border border-primary-300 bg-white px-2 py-1 text-xs font-semibold text-primary-700 hover:bg-primary-50"
             >
               Valores
             </button>
@@ -534,7 +531,7 @@ export function ExamsPanel({
               onClick={() => {
                 handleInsertClick(order);
               }}
-              className="rounded-lg border border-primary-300 bg-primary-50 px-2 py-1 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-100 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-lg border border-primary-300 bg-primary-50 px-2 py-1 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-100 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isInserted ? "Inserido no Objetivo" : "Inserir no Objetivo (SOAP)"}
             </button>
@@ -545,7 +542,7 @@ export function ExamsPanel({
               href={`/api/v1/attachments/${order.resultAttachment.id}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 py-1 text-[11px] font-semibold text-neutral-900 transition-colors hover:bg-neutral-50 hover:text-primary-700"
+              className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs font-semibold text-neutral-900 transition-colors hover:bg-neutral-50 hover:text-primary-700"
             >
               <svg
                 aria-hidden="true"
@@ -584,34 +581,17 @@ export function ExamsPanel({
 
   return (
     <div className="space-y-3 p-3.5">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h3 className="text-xs font-bold text-neutral-900">Exames e Resultados</h3>
-          <p className="text-[11px] text-neutral-900/65">
-            Pedidos pendentes, PDFs anexados e histórico revisado.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            setErrorMessage(null);
-            setShowCreateForm((prev) => !prev);
-          }}
-          className="shrink-0 rounded-lg border border-primary-300 bg-primary-50 px-2.5 py-1 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-100 hover:text-neutral-900"
-        >
-          {showCreateForm ? "Fechar" : "+ Registrar Exame"}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setShowExternalForm((prev) => !prev);
-          }}
-          className="shrink-0 rounded-lg border border-primary-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-primary-700 hover:bg-primary-50"
-        >
-          Registrar resultado externo
-        </button>
-      </div>
+      <ExamsPanelHeader
+        isCreateOpen={showCreateForm}
+        isExternalOpen={showExternalForm}
+        onToggleCreate={() => {
+          setErrorMessage(null);
+          setShowCreateForm((prev) => !prev);
+        }}
+        onToggleExternal={() => {
+          setShowExternalForm((prev) => !prev);
+        }}
+      />
 
       {showExternalForm && (
         <ExternalExamResultEditor
@@ -645,7 +625,7 @@ export function ExamsPanel({
           <div>
             <label
               htmlFor="new-exam-name"
-              className="mb-0.5 block text-[11px] font-semibold text-neutral-900"
+              className="mb-0.5 block text-sm font-medium text-neutral-800"
             >
               Nome do Exame *
             </label>
@@ -674,7 +654,7 @@ export function ExamsPanel({
                   <span className="truncate text-xs font-semibold text-neutral-900">
                     {item.name}
                   </span>
-                  <span className="shrink-0 rounded bg-primary-50 px-1.5 py-0.5 text-[10px] font-semibold text-primary-700">
+                  <span className="shrink-0 rounded bg-primary-50 px-1.5 py-0.5 text-xs font-semibold text-primary-700">
                     {item.category}
                   </span>
                 </div>
@@ -685,7 +665,7 @@ export function ExamsPanel({
           <div>
             <label
               htmlFor="new-exam-indication"
-              className="mb-0.5 block text-[11px] font-semibold text-neutral-900"
+              className="mb-0.5 block text-sm font-medium text-neutral-800"
             >
               Indicação clínica (opcional)
             </label>
@@ -732,9 +712,9 @@ export function ExamsPanel({
           <p className="text-xs font-semibold text-neutral-900">
             Nenhum exame registrado para este paciente
           </p>
-          <p className="mt-1 text-[11px] text-neutral-900/65">
+          <p className="mt-1 text-xs text-neutral-900/65">
             Exames solicitados na aba Documentos aparecem aqui automaticamente, ou clique em
-            &ldquo;+ Registrar Exame&rdquo;.
+            &ldquo;Registrar exame&rdquo;.
           </p>
         </div>
       ) : (
@@ -743,7 +723,7 @@ export function ExamsPanel({
           {sortedAwaitingOrders.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <h4 className="text-[11px] font-bold uppercase tracking-wide text-primary-700">
+                <h4 className="text-xs font-semibold text-primary-700">
                   Aguardando Avaliação ({sortedAwaitingOrders.length})
                 </h4>
               </div>
@@ -757,7 +737,7 @@ export function ExamsPanel({
           {reviewedOrders.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <h4 className="text-[11px] font-bold uppercase tracking-wide text-neutral-900/70">
+                <h4 className="text-xs font-semibold text-neutral-900/70">
                   Histórico Revisado ({reviewedOrders.length})
                 </h4>
               </div>

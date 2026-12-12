@@ -82,7 +82,7 @@ describe("DocumentsPanel", () => {
 
     renderPanel();
 
-    await screen.findByText("Emitidos neste Atendimento (1)");
+    await screen.findByText("Emitidos neste atendimento (1)");
     screen.getByText(/RX-7Q2M-9K4D/);
   });
 
@@ -94,7 +94,7 @@ describe("DocumentsPanel", () => {
     renderPanel();
 
     await screen.findByText(UNEXPECTED_RESPONSE);
-    screen.getByText("Emitidos neste Atendimento (0)");
+    screen.getByText("Emitidos neste atendimento (0)");
     expect(screen.queryByText(/RX-7Q2M-9K4D/)).toBeNull();
   });
 
@@ -239,7 +239,7 @@ describe("DocumentsPanel", () => {
 
       renderPanel();
       await addMedication(user, CLONAZEPAM);
-      const alert = screen.getByRole("alert", { name: "Receita bloqueada pela Portaria 344" });
+      const alert = screen.getByRole("region", { name: "Receita bloqueada pela Portaria 344" });
       within(alert).getByText(message);
       await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
       await screen.findByText(
@@ -437,7 +437,7 @@ describe("DocumentsPanel unsaved work", () => {
     fakeDocumentsApi({ data: [] });
 
     renderPanel();
-    await screen.findByText("Emitidos neste Atendimento (0)");
+    await screen.findByText("Emitidos neste atendimento (0)");
     expect(hasUnsavedWork()).toBe(false);
     expect(dispatchBeforeUnload().defaultPrevented).toBe(false);
 

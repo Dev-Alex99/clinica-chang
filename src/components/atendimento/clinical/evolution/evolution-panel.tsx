@@ -59,7 +59,7 @@ function EntryButton({
     >
       <span className="min-w-0">
         <span className="block truncate text-xs font-semibold text-neutral-900">{entry.label}</span>
-        <span className="block text-[11px] tabular-nums text-neutral-900/80">
+        <span className="block text-xs tabular-nums text-neutral-900/80">
           {[
             value === null ? null : `${value} ${unitLabel(entry.unit)}`.trim(),
             latest === undefined ? null : formatObservationDate(latest.time),
@@ -111,10 +111,7 @@ function CategorySection({
   const headingId = useId();
   return (
     <section aria-labelledby={headingId}>
-      <h3
-        id={headingId}
-        className="mb-1 px-2 text-[11px] font-bold uppercase tracking-wide text-primary-700"
-      >
+      <h3 id={headingId} className="mb-1 px-2 text-xs font-semibold text-primary-700">
         {title}
       </h3>
       {children}
@@ -156,7 +153,7 @@ function ValuesTable({
   const single = entry.lines.length === 1;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-[11px] text-neutral-900">
+      <table className="w-full text-left text-xs text-neutral-900">
         <caption className="sr-only">{`Valores de ${entry.label}`}</caption>
         <thead>
           <tr className="border-b border-neutral-200">
@@ -224,7 +221,7 @@ const CHART_MODES = [
 type ChartMode = (typeof CHART_MODES)[number]["key"];
 
 const TOGGLE_CLASS =
-  "cursor-pointer rounded-lg border border-neutral-200 px-2 py-1 text-[11px] font-semibold text-neutral-900 has-checked:bg-primary-600 has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-primary-600";
+  "cursor-pointer rounded-lg border border-neutral-200 px-2 py-1 text-xs font-semibold text-neutral-900 has-checked:bg-primary-600 has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-primary-600";
 
 function EntryDetail({ entry, growthPatient, birth, onBack }: EntryDetailProps) {
   const [period, setPeriod] = useState<PeriodKey>("ALL");
@@ -240,7 +237,7 @@ function EntryDetail({ entry, growthPatient, birth, onBack }: EntryDetailProps) 
         <button
           type="button"
           onClick={onBack}
-          className="rounded-lg px-2 py-1 text-[11px] font-semibold text-primary-700 hover:bg-primary-50"
+          className="rounded-lg px-2 py-1 text-xs font-semibold text-primary-700 hover:bg-primary-50"
         >
           Voltar à lista
         </button>

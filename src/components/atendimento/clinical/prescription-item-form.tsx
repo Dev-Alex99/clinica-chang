@@ -31,7 +31,7 @@ const FIELD_CLASS_NAME =
   "w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent";
 
 const SHORTCUT_CLASS_NAME =
-  "rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors aria-pressed:border-primary-600 aria-pressed:bg-primary-600 aria-pressed:text-white";
+  "rounded-full border px-2 py-0.5 text-xs font-semibold transition-colors aria-pressed:border-primary-600 aria-pressed:bg-primary-600 aria-pressed:text-white";
 
 type TextField = "dosage" | "frequency" | "quantity" | "instructions";
 
@@ -102,19 +102,17 @@ export function PrescriptionItemForm({
                         {item.name}
                       </span>
                       {item.isAntimicrobial && (
-                        <span className="shrink-0 rounded-full border border-warning-300 bg-warning-50 px-1.5 py-0.5 text-[10px] font-semibold text-warning-800">
+                        <span className="shrink-0 rounded-full border border-warning-300 bg-warning-50 px-1.5 py-0.5 text-xs font-semibold text-warning-800">
                           Antimicrobiano
                         </span>
                       )}
                       {item.controlled !== null && (
-                        <span className="shrink-0 rounded-full border border-danger-300 bg-danger-50 px-1.5 py-0.5 text-[10px] font-semibold text-danger-800">
+                        <span className="shrink-0 rounded-full border border-danger-300 bg-danger-50 px-1.5 py-0.5 text-xs font-semibold text-danger-800">
                           Controlado ({item.controlled.list})
                         </span>
                       )}
                     </div>
-                    <span className="truncate text-[11px] text-neutral-900/65">
-                      {item.category}
-                    </span>
+                    <span className="truncate text-xs text-neutral-900/65">{item.category}</span>
                   </div>
                 )}
               />

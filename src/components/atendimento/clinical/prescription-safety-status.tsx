@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { InlineAlert } from "@/components/ui/inline-alert";
 import { SafetyAlertCard } from "./prescription-safety-dialog";
 import type { PrescriptionSafetyAlertDto } from "./api-schemas";
 
@@ -32,20 +34,17 @@ export function PrescriptionSafetyStatus({
       )}
 
       {status === "loading" && (
-        <p role="status" className="text-xs font-semibold text-neutral-600">
+        <p role="status" className="text-sm text-neutral-700">
           Verificando alergias e medicações...
         </p>
       )}
 
       {status === "failed" && (
-        <div
-          role="alert"
-          className="space-y-2 rounded-xl border border-danger-400 bg-danger-50 px-3 py-2 text-xs text-danger-950"
+        <InlineAlert
+          tone="error"
+          title="Segurança NÃO verificada: falha ao carregar alergias e medicações."
         >
-          <p className="font-bold">
-            Segurança NÃO verificada: falha ao carregar alergias e medicações.
-          </p>
-          <label className="flex cursor-pointer items-start gap-2 font-semibold">
+          <label className="mt-1 flex cursor-pointer items-start gap-2 font-medium">
             <input
               type="checkbox"
               checked={unverifiedAcknowledged}
@@ -56,14 +55,12 @@ export function PrescriptionSafetyStatus({
             />
             <span>Ciente: prescrever sem verificação automática, sob minha responsabilidade</span>
           </label>
-          <button
-            type="button"
-            onClick={onRetry}
-            className="min-h-8 rounded-lg border border-danger-400 bg-white px-3 font-semibold"
-          >
-            Verificar novamente
-          </button>
-        </div>
+          <div className="mt-2">
+            <Button size="sm" variant="secondary" onClick={onRetry}>
+              Verificar novamente
+            </Button>
+          </div>
+        </InlineAlert>
       )}
     </>
   );

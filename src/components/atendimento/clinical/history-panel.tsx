@@ -77,7 +77,7 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
             target="_blank"
             rel="noopener noreferrer"
             title="Baixar cópia integral do prontuário médico em PDF (LGPD Art. 18)"
-            className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-50 hover:text-neutral-900"
+            className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50 hover:text-neutral-900"
           >
             <svg
               className="h-3.5 w-3.5 shrink-0"
@@ -95,7 +95,7 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
             onClick={() => {
               void loadHistory();
             }}
-            className="rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[11px] font-semibold text-neutral-900 transition-colors hover:bg-primary-50"
+            className="rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-xs font-semibold text-neutral-900 transition-colors hover:bg-primary-50"
           >
             Atualizar
           </button>
@@ -150,7 +150,7 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
                         {formatDateTimeBahia(record.signedAt ?? record.createdAt)}
                       </span>
                       <span
-                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                        className={`rounded-full px-1.5 py-0.5 text-xs font-semibold ${
                           record.status === "SIGNED"
                             ? "bg-success-100 text-success-800"
                             : "bg-warning-100 text-warning-800"
@@ -159,7 +159,7 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
                         {record.status === "SIGNED" ? "Assinado" : "Rascunho"}
                       </span>
                       {isCurrent && (
-                        <span className="rounded-full bg-primary-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                        <span className="rounded-full bg-primary-600 px-1.5 py-0.5 text-xs font-semibold text-white">
                           Atual
                         </span>
                       )}
@@ -175,20 +175,20 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
                     {(cidCodes.length > 0 || record.addendums.length > 0) && (
                       <div className="flex flex-wrap items-center gap-1 pt-0.5">
                         {record.primaryCid10Code !== null && (
-                          <span className="rounded bg-primary-600 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
+                          <span className="rounded bg-primary-600 px-1.5 py-0.5 font-mono text-xs font-semibold text-white">
                             {record.primaryCid10Code}
                           </span>
                         )}
                         {record.secondaryCid10Codes.map((code) => (
                           <span
                             key={code}
-                            className="rounded border border-primary-300 bg-primary-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-neutral-900"
+                            className="rounded border border-primary-300 bg-primary-50 px-1.5 py-0.5 font-mono text-xs font-semibold text-neutral-900"
                           >
                             {code}
                           </span>
                         ))}
                         {record.addendums.length > 0 && (
-                          <span className="rounded border border-warning-200 bg-warning-50 px-1.5 py-0.5 text-[10px] font-semibold text-warning-800">
+                          <span className="rounded border border-warning-200 bg-warning-50 px-1.5 py-0.5 text-xs font-semibold text-warning-800">
                             +{record.addendums.length}{" "}
                             {record.addendums.length === 1 ? "adendo" : "adendos"}
                           </span>
@@ -215,7 +215,7 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
 
                 {isExpanded && (
                   <div className="space-y-2 border-t border-neutral-100 bg-neutral-50 px-3 py-2.5 text-xs text-neutral-900">
-                    <p className="text-[11px] text-neutral-500">
+                    <p className="text-xs text-neutral-500">
                       {record.professional.fullName} ({record.professional.councilType}{" "}
                       {record.professional.councilNumber}/{record.professional.councilUf})
                     </p>
@@ -225,7 +225,7 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
                         {record.ciap2Codes.map((code) => (
                           <span
                             key={code}
-                            className="rounded border border-neutral-200 bg-neutral-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-neutral-700"
+                            className="rounded border border-neutral-200 bg-neutral-100 px-1.5 py-0.5 font-mono text-xs font-semibold text-neutral-700"
                           >
                             CIAP-2: {code}
                           </span>
@@ -236,7 +236,7 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
                     <div className="space-y-1.5">
                       {record.subjective !== null && (
                         <div className="rounded-lg border border-neutral-100 bg-white p-2">
-                          <p className="text-[11px] font-bold text-primary-700">S — Subjetivo</p>
+                          <p className="text-xs font-bold text-primary-700">S — Subjetivo</p>
                           <p className="mt-0.5 whitespace-pre-wrap leading-relaxed">
                             {record.subjective}
                           </p>
@@ -244,7 +244,7 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
                       )}
                       {record.objective !== null && (
                         <div className="rounded-lg border border-neutral-100 bg-white p-2">
-                          <p className="text-[11px] font-bold text-primary-700">O — Objetivo</p>
+                          <p className="text-xs font-bold text-primary-700">O — Objetivo</p>
                           <p className="mt-0.5 whitespace-pre-wrap leading-relaxed">
                             {record.objective}
                           </p>
@@ -252,7 +252,7 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
                       )}
                       {record.assessment !== null && (
                         <div className="rounded-lg border border-neutral-100 bg-white p-2">
-                          <p className="text-[11px] font-bold text-primary-700">A — Avaliação</p>
+                          <p className="text-xs font-bold text-primary-700">A — Avaliação</p>
                           <p className="mt-0.5 whitespace-pre-wrap leading-relaxed">
                             {record.assessment}
                           </p>
@@ -260,7 +260,7 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
                       )}
                       {record.plan !== null && (
                         <div className="rounded-lg border border-neutral-100 bg-white p-2">
-                          <p className="text-[11px] font-bold text-primary-700">P — Plano</p>
+                          <p className="text-xs font-bold text-primary-700">P — Plano</p>
                           <p className="mt-0.5 whitespace-pre-wrap leading-relaxed">
                             {record.plan}
                           </p>
@@ -278,14 +278,14 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
 
                     {record.addendums.length > 0 && (
                       <div className="border-t border-neutral-100 pt-2">
-                        <p className="mb-1.5 text-[11px] font-bold text-warning-900">
+                        <p className="mb-1.5 text-xs font-bold text-warning-900">
                           Adendos ({record.addendums.length})
                         </p>
                         <ul className="space-y-1.5">
                           {record.addendums.map((addendum) => (
                             <li
                               key={addendum.id}
-                              className="rounded-lg border border-warning-200 bg-warning-50/70 p-2 text-[11px]"
+                              className="rounded-lg border border-warning-200 bg-warning-50/70 p-2 text-xs"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-1">
                                 <span className="font-bold text-warning-950">
@@ -298,7 +298,7 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
                               <p className="mt-1 whitespace-pre-wrap text-neutral-900">
                                 {addendum.content}
                               </p>
-                              <p className="mt-1 text-[10px] text-warning-900/75">
+                              <p className="mt-1 text-xs text-warning-900/75">
                                 {addendum.author.fullName} ({addendum.author.councilType}{" "}
                                 {addendum.author.councilNumber}/{addendum.author.councilUf})
                               </p>

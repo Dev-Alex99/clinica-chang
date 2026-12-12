@@ -34,6 +34,7 @@ describe("Evolução tab of the workspace (spec 04, D3)", () => {
 
     await screen.findByRole("textbox", { name: "S — Subjetivo" });
     await screen.findByRole("tab", { name: "Histórico (0)" });
+    await user.click(screen.getByRole("tab", { name: /^Documentos/ }));
     await screen.findByRole("tab", { name: "Documentos (0)" });
     expect(observationRequests()).toBe(0);
 

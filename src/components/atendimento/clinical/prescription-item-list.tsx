@@ -61,11 +61,9 @@ export function PrescriptionItemList({
                 {item.dosage !== undefined ? ` — ${item.dosage}` : ""}
                 {item.quantity !== undefined ? ` (${item.quantity})` : ""}
               </p>
-              {posology.length > 0 && (
-                <p className="mt-0.5 text-[11px] text-neutral-600">{posology}</p>
-              )}
+              {posology.length > 0 && <p className="mt-0.5 text-xs text-neutral-600">{posology}</p>}
               {item.instructions !== undefined && (
-                <p className="mt-0.5 text-[11px] text-neutral-500">{item.instructions}</p>
+                <p className="mt-0.5 text-xs text-neutral-500">{item.instructions}</p>
               )}
             </div>
             <div className="flex shrink-0 gap-1">
@@ -74,7 +72,7 @@ export function PrescriptionItemList({
                 onClick={() => {
                   onEdit(index);
                 }}
-                className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-primary-700 hover:bg-primary-50"
+                className="rounded px-1.5 py-0.5 text-xs font-semibold text-primary-700 hover:bg-primary-50"
               >
                 Editar
               </button>
@@ -83,7 +81,7 @@ export function PrescriptionItemList({
                 onClick={() => {
                   onRemove(index);
                 }}
-                className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-danger-700 hover:bg-danger-50"
+                className="rounded px-1.5 py-0.5 text-xs font-semibold text-danger-700 hover:bg-danger-50"
               >
                 Remover
               </button>

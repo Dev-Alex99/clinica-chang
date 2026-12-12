@@ -232,7 +232,7 @@ export function EvolutionChart({ entry, start }: EvolutionChartProps) {
       <figcaption>
         <ul
           aria-label="Legenda do gráfico"
-          className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-neutral-900"
+          className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-900"
         >
           {entry.lines.length > 1 &&
             entry.lines.map((line, index) => (

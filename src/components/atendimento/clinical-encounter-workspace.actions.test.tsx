@@ -86,7 +86,7 @@ describe("the workspace header's actions (spec 05, D5)", () => {
     expect(within(header).queryByRole("button", { name: /chamar próximo/ })).toBeNull();
     expect(within(header).queryByRole("button", { name: "Assinar prontuário" })).toBeNull();
     const secondary = within(header).getByRole("group", { name: "Retorno e encaminhamento" });
-    within(secondary).getByRole("button", { name: "Agendar Retorno" });
+    within(secondary).getByRole("button", { name: "Agendar retorno" });
   });
 
   it("makes Iniciar atendimento the one primary action before the encounter starts", async () => {

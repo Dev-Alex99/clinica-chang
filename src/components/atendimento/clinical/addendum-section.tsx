@@ -16,7 +16,7 @@ export function SignedRecordBanner({ record }: SignedRecordBannerProps) {
   return (
     <div className="rounded-2xl border border-success-300 bg-success-50 px-4 py-3 text-success-950">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex rounded-full bg-success-700 px-2 py-0.5 text-[11px] font-bold text-white">
+        <span className="inline-flex rounded-full bg-success-700 px-2 py-0.5 text-xs font-bold text-white">
           Assinado
         </span>
         <span className="text-sm font-bold">Prontuário Assinado</span>
@@ -104,14 +104,14 @@ export function AddendumSection({ record, onFeedback, onAdded }: AddendumSection
                 <span className="text-xs font-bold text-warning-950">
                   Motivo: {addendum.reason}
                 </span>
-                <span className="text-[11px] tabular-nums text-warning-900/75">
+                <span className="text-xs tabular-nums text-warning-900/75">
                   {formatDateTimeBahia(addendum.createdAt).replace(", ", " às ")}
                 </span>
               </div>
               <p className="mt-1 whitespace-pre-wrap text-sm text-neutral-900">
                 {addendum.content}
               </p>
-              <p className="mt-1.5 text-[11px] text-warning-900/80">
+              <p className="mt-1.5 text-xs text-warning-900/80">
                 Registrado por {addendum.author.fullName} ({addendum.author.councilType}{" "}
                 {addendum.author.councilNumber}/{addendum.author.councilUf}) em{" "}
                 {formatDateTimeBahia(addendum.createdAt)}

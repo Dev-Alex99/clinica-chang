@@ -52,8 +52,8 @@ export function SafetyAlertCard({ alert }: { readonly alert: PrescriptionSafetyA
         <p
           className={
             isCritical
-              ? "mt-0.5 text-[11px] leading-snug text-danger-900/90"
-              : "mt-0.5 text-[11px] leading-snug text-warning-900/90"
+              ? "mt-0.5 text-xs leading-snug text-danger-900/90"
+              : "mt-0.5 text-xs leading-snug text-warning-900/90"
           }
         >
           {alert.messagePt}
@@ -146,7 +146,7 @@ export function PrescriptionSafetyDialog({
               {JUSTIFICATION_REQUIRED_MESSAGE}
             </p>
           )}
-          <p className="text-[11px] text-neutral-600">
+          <p className="text-xs text-neutral-600">
             Fica registrada no documento, sem ser impressa na receita.
           </p>
         </div>
