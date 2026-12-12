@@ -54,7 +54,7 @@ test("reception checks a patient in and the doctor records a SOAP note and issue
     await doctor.getByLabel("O — Objetivo").fill("PA 130x85 mmHg, FC 72 bpm.");
     await doctor.getByLabel("A — Avaliação").fill("Hipertensão arterial controlada.");
     await doctor.getByLabel("P — Plano Terapêutico").fill("Manter conduta e retorno em 30 dias.");
-    await doctor.getByRole("button", { name: "Salvar Rascunho" }).click();
+    await doctor.getByRole("button", { name: "Salvar rascunho" }).click();
     await expect(doctor.getByText("Rascunho do prontuário salvo com sucesso.")).toBeVisible();
   });
 

@@ -1,10 +1,14 @@
 "use client";
 
 import type { EncounterStatus } from "@/db/schema/enums";
+import { Button } from "@/components/ui/button";
 
-/** Primary header actions measure at least 44 px from `lg` (tablet) up. */
+/**
+ * The size of the header's secondary actions ("Agendar retorno", "Encaminhar"): 36 px, 44 px on
+ * touch screens, the type of a `sm` Button. Their colours are set by each action.
+ */
 export const HEADER_ACTION_CLASS =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-60 lg:min-h-11";
+  "inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors disabled:opacity-60 pointer-coarse:min-h-11";
 
 interface EncounterActionsProps {
   readonly encounterStatus: EncounterStatus;
@@ -15,16 +19,20 @@ interface EncounterActionsProps {
   readonly isSigning: boolean;
   readonly isTransitioning: boolean;
   readonly onSave: () => void;
-  /** Opens the signature confirmation (sign only). */
+  /** Opens the signature confirmation (sign only), outside an encounter in progress. */
   readonly onSign: () => void;
-  /** Opens the close confirmation: sign and finish, and with `callNext` call the next patient. */
-  readonly onClose: (callNext: boolean) => void;
+  /** Opens the close dialog, which offers calling the next patient and signing only. */
+  readonly onClose: () => void;
   readonly onStart: () => void;
   /** Finishes an encounter whose prontuário is already signed. */
   readonly onFinish: () => void;
 }
 
-/** Save, sign, start and finish: the encounter's lifecycle actions in the header. */
+/**
+ * The encounter's lifecycle actions in the header, with one primary action (spec 05, D5): in an
+ * encounter in progress "Assinar e finalizar…"; before it starts "Iniciar atendimento"; once
+ * signed "Finalizar atendimento". "Salvar rascunho" stays secondary beside the autosave status.
+ */
 export function EncounterActions({
   encounterStatus,
   isSigned,
@@ -39,76 +47,53 @@ export function EncounterActions({
   onFinish,
 }: EncounterActionsProps) {
   const isBusy = isSaving || isSigning;
+  const isInProgress = encounterStatus === "IN_PROGRESS";
+  const canStart = encounterStatus === "WAITING" || encounterStatus === "CALLED";
   return (
     <>
       {canEditDraft && (
-        <>
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={onSave}
-            className={`${HEADER_ACTION_CLASS} border border-primary-600 bg-white text-neutral-900 hover:bg-primary-50`}
-          >
-            {isSaving ? "Salvando..." : "Salvar Rascunho"}
-          </button>
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={onSign}
-            className={`${HEADER_ACTION_CLASS} bg-primary-600 text-white shadow-2xs hover:bg-primary-700`}
-          >
-            Assinar Prontuário
-          </button>
-        </>
-      )}
-
-      {(encounterStatus === "WAITING" || encounterStatus === "CALLED") && (
-        <button
-          type="button"
-          disabled={isTransitioning}
-          onClick={onStart}
-          className={`${HEADER_ACTION_CLASS} border border-primary-600 bg-primary-50 text-primary-700 hover:bg-primary-200/40`}
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={isBusy}
+          aria-keyshortcuts="Control+S"
+          title="Ctrl+S"
+          onClick={onSave}
         >
-          {isTransitioning ? "Atualizando..." : "Iniciar Atendimento"}
-        </button>
+          Salvar rascunho
+        </Button>
       )}
-
-      {encounterStatus === "IN_PROGRESS" && isSigned && (
-        <button
-          type="button"
-          disabled={isTransitioning}
-          onClick={onFinish}
-          className={`${HEADER_ACTION_CLASS} bg-primary-600 text-white shadow-2xs hover:bg-primary-700`}
+      {canEditDraft && !isInProgress && (
+        <Button
+          size="sm"
+          variant={canStart ? "secondary" : "primary"}
+          disabled={isBusy}
+          onClick={onSign}
         >
-          {isTransitioning ? "Finalizando..." : "Finalizar Atendimento"}
-        </button>
+          Assinar prontuário
+        </Button>
       )}
-
-      {encounterStatus === "IN_PROGRESS" && !isSigned && (
-        <>
-          <button
-            type="button"
-            disabled={isTransitioning || !canEditDraft || isBusy}
-            onClick={() => {
-              onClose(false);
-            }}
-            className={`${HEADER_ACTION_CLASS} border border-primary-600 bg-white text-neutral-900 hover:bg-primary-50`}
-          >
-            Assinar e finalizar
-          </button>
-          <button
-            type="button"
-            disabled={isTransitioning || !canEditDraft || isBusy}
-            aria-keyshortcuts="Control+Shift+Enter"
-            title="Ctrl+Shift+Enter"
-            onClick={() => {
-              onClose(true);
-            }}
-            className={`${HEADER_ACTION_CLASS} bg-primary-600 text-white shadow-2xs hover:bg-primary-700`}
-          >
-            Assinar, finalizar e chamar próximo
-          </button>
-        </>
+      {canStart && (
+        <Button size="sm" variant="primary" loading={isTransitioning} onClick={onStart}>
+          Iniciar atendimento
+        </Button>
+      )}
+      {isInProgress && isSigned && (
+        <Button size="sm" variant="primary" loading={isTransitioning} onClick={onFinish}>
+          Finalizar atendimento
+        </Button>
+      )}
+      {isInProgress && !isSigned && (
+        <Button
+          size="sm"
+          variant="primary"
+          disabled={isTransitioning || !canEditDraft || isBusy}
+          aria-keyshortcuts="Control+Shift+Enter"
+          title="Ctrl+Shift+Enter"
+          onClick={onClose}
+        >
+          Assinar e finalizar…
+        </Button>
       )}
     </>
   );

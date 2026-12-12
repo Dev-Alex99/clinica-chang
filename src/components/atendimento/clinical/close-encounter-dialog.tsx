@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { FormEvent } from "react";
-import { ModalDialog } from "@/components/shared/modal-dialog";
+import { Button } from "@/components/ui/button";
+import { DialogFrame } from "@/components/ui/dialog-frame";
 import type { CopyForwardSectionKey } from "@/lib/clinical/copy-forward";
 import type { EncounterImmunotherapy } from "@/lib/immunotherapy/immunotherapy-schemas";
 import { ImmunotherapyCloseNotice } from "../immunotherapy/immunotherapy-close-notice";
@@ -11,6 +12,8 @@ import { CopiedSectionsWarning } from "./copied-sections-warning";
 export interface CloseEncounterChoice {
   readonly followUp: { readonly days: number } | null;
   readonly promotePrimaryCid: boolean;
+  /** Call the next patient of the queue once the encounter is closed. */
+  readonly callNext: boolean;
 }
 
 /** What the dialog shows about the encounter, loaded when it opens. */
@@ -30,11 +33,13 @@ export interface CloseEncounterContext {
 
 export interface CloseEncounterDialogProps {
   readonly context: CloseEncounterContext;
-  /** "Assinar, finalizar e chamar próximo" (`true`) or "Assinar e finalizar". */
+  /** Whether "Chamar o próximo paciente" starts checked. */
   readonly callNext: boolean;
   readonly isClosing: boolean;
   readonly onCancel: () => void;
   readonly onConfirm: (choice: CloseEncounterChoice) => void;
+  /** "Só assinar": signs the prontuário and leaves the encounter open. */
+  readonly onSignOnly: () => void;
 }
 
 const MAX_FOLLOW_UP_DAYS = 3650;
@@ -61,8 +66,9 @@ function parseDays(raw: string): number | null {
 }
 
 /**
- * The one confirmation of "Assinar, finalizar e chamar próximo" and "Assinar e finalizar": CID,
- * documents, the return for the reception and the active problem. `Enter` confirms.
+ * The one confirmation of "Assinar e finalizar…" (spec 05, D5): CID, documents, the return for
+ * the reception, the active problem and whether to call the next patient; "Só assinar" signs
+ * without finishing. `Enter` confirms.
  */
 export function CloseEncounterDialog({
   context,
@@ -70,7 +76,10 @@ export function CloseEncounterDialog({
   isClosing,
   onCancel,
   onConfirm,
+  onSignOnly,
 }: CloseEncounterDialogProps) {
+  const formId = useId();
+  const [shouldCallNext, setShouldCallNext] = useState(callNext);
   const [days, setDays] = useState(
     context.defaultFollowUpDays === null ? "" : String(context.defaultFollowUpDays),
   );
@@ -78,7 +87,9 @@ export function CloseEncounterDialog({
   const [promoteCid, setPromoteCid] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const canPromote = context.primaryCid !== null && context.cidIsActiveProblem === false;
-  const confirmLabel = callNext ? "Assinar, finalizar e chamar próximo" : "Assinar e finalizar";
+  const confirmLabel = shouldCallNext
+    ? "Assinar, finalizar e chamar próximo"
+    : "Assinar e finalizar";
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -94,26 +105,28 @@ export function CloseEncounterDialog({
     onConfirm({
       followUp: parsedDays === null ? null : { days: parsedDays },
       promotePrimaryCid: canPromote && promoteCid,
+      callNext: shouldCallNext,
     });
   }
 
   return (
-    <ModalDialog
-      labelledBy="close-encounter-title"
+    <DialogFrame
+      title="Assinar e finalizar"
+      description="O prontuário assinado torna-se definitivo; correções futuras entram como adendo."
       busy={isClosing}
       onClose={onCancel}
-      className="max-w-lg rounded-2xl border-neutral-200 p-6"
-    >
-      <form onSubmit={handleSubmit} aria-labelledby="close-encounter-title" className="space-y-4">
-        <div>
-          <h2 id="close-encounter-title" className="text-lg font-bold text-neutral-900">
+      actions={
+        <>
+          <Button disabled={isClosing} onClick={onSignOnly}>
+            Só assinar
+          </Button>
+          <Button type="submit" form={formId} variant="primary" data-autofocus loading={isClosing}>
             {confirmLabel}
-          </h2>
-          <p className="mt-1 text-xs text-neutral-600">
-            O prontuário assinado torna-se definitivo; correções futuras entram como adendo.
-          </p>
-        </div>
-
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit} className="space-y-4">
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm text-neutral-900">
           <dt className="font-semibold">CID principal</dt>
           <dd>{context.primaryCid ?? "Não informado"}</dd>
@@ -130,8 +143,8 @@ export function CloseEncounterDialog({
         <CopiedSectionsWarning sections={context.uneditedCopiedSections} />
         <ImmunotherapyCloseNotice immunotherapy={context.immunotherapy} />
 
-        <fieldset className="space-y-2 rounded-xl border border-neutral-200 p-3">
-          <legend className="px-1 text-xs font-semibold text-neutral-900">Retorno</legend>
+        <fieldset className="space-y-2 rounded-lg border border-neutral-200 p-3">
+          <legend className="px-1 text-sm font-semibold text-neutral-900">Retorno</legend>
           <label className="flex items-center gap-2 text-sm text-neutral-900">
             <input
               type="checkbox"
@@ -155,7 +168,7 @@ export function CloseEncounterDialog({
                 setDays(event.target.value);
                 setSendFollowUp(event.target.value.trim().length > 0);
               }}
-              className="w-20 rounded-lg border border-neutral-300 px-2 py-1 text-sm tabular-nums"
+              className="w-20 rounded-md border border-neutral-300 px-2 py-1 text-sm tabular-nums"
             />
             dias
           </label>
@@ -173,31 +186,22 @@ export function CloseEncounterDialog({
           </label>
         )}
 
+        <label className="flex items-center gap-2 text-sm font-medium text-neutral-900">
+          <input
+            type="checkbox"
+            checked={shouldCallNext}
+            onChange={(event) => setShouldCallNext(event.target.checked)}
+            className="size-4 accent-primary-600"
+          />
+          Chamar o próximo paciente
+        </label>
+
         {error !== null && (
-          <p role="alert" className="text-xs font-medium text-danger-800">
+          <p role="alert" className="text-sm font-medium text-danger-800">
             {error}
           </p>
         )}
-
-        <div className="flex justify-end gap-2.5">
-          <button
-            type="button"
-            disabled={isClosing}
-            onClick={onCancel}
-            className="rounded-xl border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-900 hover:bg-neutral-50 disabled:opacity-60 lg:min-h-11"
-          >
-            Revisar Rascunho
-          </button>
-          <button
-            type="submit"
-            data-autofocus
-            disabled={isClosing}
-            className="rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60 lg:min-h-11"
-          >
-            {isClosing ? "Finalizando..." : confirmLabel}
-          </button>
-        </div>
       </form>
-    </ModalDialog>
+    </DialogFrame>
   );
 }

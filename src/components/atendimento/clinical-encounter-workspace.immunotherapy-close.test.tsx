@@ -75,9 +75,9 @@ describe("One-click close with immunotherapy in observation (spec 04, D7)", () =
     renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
     await user.click(await screen.findByRole("textbox", { name: "S — Subjetivo" }));
 
-    await user.click(screen.getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
+    await user.click(screen.getByRole("button", { name: "Assinar e finalizar…" }));
     const dialog = await screen.findByRole("dialog", {
-      name: "Assinar, finalizar e chamar próximo",
+      name: "Assinar e finalizar",
     });
 
     const warning = within(dialog).getByRole("note", { name: "Imunoterapia em observação" });

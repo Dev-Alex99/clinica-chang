@@ -120,6 +120,13 @@ function stubApi(summaries: readonly unknown[]): ReturnType<typeof vi.fn<typeof 
   return fetchMock;
 }
 
+/** The patient's sticky bar: the `<header>` that holds the patient's name (h1). */
+function patientBar(): HTMLElement {
+  const bar = screen.getByRole("heading", { level: 1 }).closest("header");
+  if (bar === null) throw new Error("The patient's name is not inside a header.");
+  return bar;
+}
+
 function requestedUrls(fetchMock: ReturnType<typeof vi.fn<typeof fetch>>): string[] {
   return fetchMock.mock.calls.map(([input]) => String(input));
 }
@@ -145,7 +152,7 @@ describe("EncounterHeader with the patient summary", () => {
     await within(summary).findByText("Hipertensão arterial");
 
     expect(requestedUrls(fetchMock).toSorted()).toEqual([ALLERGIES_URL, SUMMARY_URL]);
-    const header = screen.getByRole("banner");
+    const header = patientBar();
     within(header).getByText("Retorno");
     within(header).getByText("Trouxe os exames de sangue.");
     within(header).getByText("Motivo (triagem): Cefaleia há 3 dias");
@@ -164,6 +171,11 @@ describe("EncounterHeader with the patient summary", () => {
     ).not.toBeNull();
     expect(hemogram === null ? null : within(hemogram).queryByText("Crítico")).toBeNull();
     expect(potassium === null ? null : within(potassium).queryByText("Crítico")).not.toBeNull();
+    // The summary scrolls away; the critical result stays in the sticky bar (spec 05, D4).
+    const critical = within(header).getByRole("region", { name: "Resultados com valor crítico" });
+    within(critical).getByText("Crítico");
+    within(critical).getByText("Potássio");
+    expect(within(critical).queryByText(/Hemograma/)).toBeNull();
 
     const vitals = within(summary).getByRole("region", { name: "Últimos sinais vitais" });
     expect(within(vitals).getByText("PA Sistólica (mmHg)")).toBeDefined();

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { AllergySeverity, AllergyStatus } from "@/db/schema/enums";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { ActionMenu } from "@/components/ui/action-menu";
+import { AlertTriangleIcon, XCircleIcon } from "@/components/ui/icons";
 import { notifyPatientSafetyChanged } from "@/lib/client/patient-safety";
 import { extractApiErrorMessage } from "./types";
 import type { PatientAllergyDto } from "./types";
@@ -172,22 +174,13 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           <span
-            className={`inline-flex shrink-0 items-center gap-1 text-[11px] font-bold uppercase tracking-wide ${
+            className={`inline-flex shrink-0 items-center gap-1 text-xs font-bold uppercase tracking-wide ${
               isAlerting ? "text-danger-800" : "text-neutral-500"
             }`}
           >
-            <svg
-              className={`h-3.5 w-3.5 shrink-0 ${isAlerting ? "text-danger-600" : "text-neutral-500"}`}
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                fillRule="evenodd"
-                d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495ZM10 6a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 10 6Zm0 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"
-                clipRule="evenodd"
-              />
-            </svg>
+            <span className={isAlerting ? "text-danger-600" : "text-neutral-500"}>
+              <AlertTriangleIcon size="sm" />
+            </span>
             Alergias:
           </span>
 
@@ -199,7 +192,7 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
                 onClick={() => {
                   void loadAllergies();
                 }}
-                className="min-h-7 rounded-md border border-current bg-white px-2.5 text-[11px] font-semibold"
+                className="min-h-7 rounded-md border border-current bg-white px-2.5 text-xs font-semibold"
               >
                 Tentar novamente
               </button>
@@ -210,40 +203,36 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
           ) : !hasActive && hasLoadFailed ? null : !hasActive ? (
             <span className="text-xs text-neutral-500">Sem alergias ativas</span>
           ) : (
-            activeAllergies.map((allergy) => {
-              const isDarkChip =
-                allergy.severity === "SEVERE" || allergy.severity === "LIFE_THREATENING";
-              return (
+            activeAllergies.map((allergy) => (
+              <span key={allergy.id} className="inline-flex items-center">
                 <span
-                  key={allergy.id}
                   title={`${CATEGORY_LABELS[allergy.category]}${allergy.reaction !== null ? ` • Reação: ${allergy.reaction}` : ""}`}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold ${SEVERITY_CHIP_CLASSES[allergy.severity]}`}
+                  aria-busy={togglingId === allergy.id || undefined}
+                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${SEVERITY_CHIP_CLASSES[allergy.severity]}`}
                 >
-                  <span>
-                    {allergy.substance} · {SEVERITY_LABELS[allergy.severity]}
-                    {allergy.reaction !== null ? ` (${allergy.reaction})` : ""}
-                    {allergy.verification === "SUSPECTED"
-                      ? ` · ${ALLERGY_VERIFICATION_LABELS.SUSPECTED}`
-                      : ""}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={togglingId === allergy.id}
-                    aria-label={`Desativar alergia a ${allergy.substance}`}
-                    onClick={() => {
-                      setPendingRemoval(allergy);
-                    }}
-                    className={`inline-flex min-h-7 min-w-7 items-center justify-center rounded-full text-base leading-none transition-colors disabled:opacity-50 ${
-                      isDarkChip
-                        ? "text-danger-100 hover:bg-danger-800 hover:text-white"
-                        : "text-danger-700 hover:bg-danger-200 hover:text-danger-950"
-                    }`}
-                  >
-                    {togglingId === allergy.id ? "…" : "×"}
-                  </button>
+                  {allergy.substance} · {SEVERITY_LABELS[allergy.severity]}
+                  {allergy.reaction !== null ? ` (${allergy.reaction})` : ""}
+                  {allergy.verification === "SUSPECTED"
+                    ? ` · ${ALLERGY_VERIFICATION_LABELS.SUSPECTED}`
+                    : ""}
                 </span>
-              );
-            })
+                {/* Deactivating is destructive: it lives in the allergy's menu and still asks to confirm (spec 05, D4). */}
+                <ActionMenu
+                  label={`Ações da alergia a ${allergy.substance}`}
+                  items={[
+                    {
+                      label: "Desativar alergia",
+                      icon: <XCircleIcon size="sm" />,
+                      danger: true,
+                      disabled: togglingId === allergy.id,
+                      onSelect: () => {
+                        setPendingRemoval(allergy);
+                      },
+                    },
+                  ]}
+                />
+              </span>
+            ))
           )}
         </div>
 
@@ -254,7 +243,7 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
               onClick={() => {
                 setShowInactive((prev) => !prev);
               }}
-              className="rounded-md border border-neutral-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-neutral-600 transition-colors hover:bg-neutral-50"
+              className="rounded-md border border-neutral-200 bg-white px-2 py-0.5 text-xs font-semibold text-neutral-600 transition-colors hover:bg-neutral-50"
             >
               {showInactive ? "Ocultar inativas" : `Inativas (${inactiveAllergies.length})`}
             </button>
@@ -265,7 +254,7 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
               setShowForm((prev) => !prev);
               setConfirmingReport(null);
             }}
-            className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-danger-600 ${
+            className={`rounded-md px-2 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-danger-600 ${
               hasActive
                 ? "bg-danger-700 text-white hover:bg-danger-800"
                 : "border border-danger-200 bg-white text-danger-700 hover:bg-danger-50"
@@ -296,11 +285,11 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
 
       {showInactive && inactiveAllergies.length > 0 && (
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-danger-200/70 pt-1.5">
-          <span className="text-[11px] font-semibold text-neutral-500">Inativas:</span>
+          <span className="text-xs font-semibold text-neutral-500">Inativas:</span>
           {inactiveAllergies.map((allergy) => (
             <span
               key={allergy.id}
-              className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-2 py-0.5 text-[11px] text-neutral-500"
+              className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-2 py-0.5 text-xs text-neutral-500"
             >
               <span className="line-through">
                 {allergy.substance} · {SEVERITY_LABELS[allergy.severity]}

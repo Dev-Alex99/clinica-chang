@@ -89,8 +89,9 @@ async function openConsult(doctor: Page, patientName: string): Promise<void> {
 async function signAndFinish(doctor: Page, subjective: string): Promise<void> {
   await test.step("the doctor signs and finishes the consult without calling anyone", async () => {
     await doctor.getByLabel("S — Subjetivo").fill(subjective);
-    await doctor.getByRole("button", { name: "Assinar e finalizar" }).click();
+    await doctor.getByRole("button", { name: "Assinar e finalizar…" }).click();
     const close = doctor.getByRole("dialog", { name: "Assinar e finalizar" });
+    await close.getByRole("checkbox", { name: "Chamar o próximo paciente" }).uncheck();
     await close.getByRole("button", { name: "Assinar e finalizar" }).click();
     await expect(
       doctor.getByText("Prontuário assinado e atendimento finalizado com sucesso."),

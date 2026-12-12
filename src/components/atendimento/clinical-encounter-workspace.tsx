@@ -10,6 +10,7 @@ import { outcomeForStatus } from "@/lib/client/use-draft-autosave";
 import type { PersistOutcome, SaveTrigger } from "@/lib/client/use-draft-autosave";
 import { usePersistedFlag } from "@/lib/client/use-persisted-flag";
 import { patientDisplayName } from "@/lib/patients/patient-display-name";
+import { Button } from "@/components/ui/button";
 import { AddendumSection, SignedRecordBanner } from "./clinical/addendum-section";
 import {
   clinicalRecordListResponseSchema,
@@ -25,12 +26,12 @@ import type { ContextSidebarHandle } from "./clinical/context-sidebar";
 import { DraftAutosave } from "./clinical/draft-autosave";
 import type { DraftAutosaveHandle } from "./clinical/draft-autosave";
 import { createDraftStore } from "./clinical/draft-store";
-import { EncounterActions, HEADER_ACTION_CLASS } from "./clinical/encounter-actions";
+import { EncounterActions } from "./clinical/encounter-actions";
+import { EncounterFollowUpActions } from "./clinical/encounter-follow-up-actions";
 import { EncounterHeader } from "./clinical/encounter-header";
 import { FeedbackMessage } from "./clinical/feedback-message";
 import { FormMismatchNotice } from "./clinical/form-mismatch-notice";
 import { usePromoteCode } from "./clinical/promote-code";
-import { ReferralPopover, ScheduleReturnButton } from "./clinical/referral-popover";
 import { SignConfirmModal } from "./clinical/sign-confirm-modal";
 import {
   draftFollowUpDays,
@@ -42,7 +43,6 @@ import {
 } from "./clinical/soap-draft";
 import { SoapEditor } from "./clinical/soap-editor";
 import { SpecialtySection } from "./clinical/specialty-section";
-import { proposedFollowUpDays } from "./clinical/close-encounter-dialog";
 import { useCloseEncounter } from "./clinical/use-close-encounter";
 import { appendObjectiveLine } from "./clinical/text-append";
 import { extractApiErrorMessage } from "./clinical/types";
@@ -323,6 +323,7 @@ function EncounterWorkspace({
     draftFollowUpDays: () => draftFollowUpDays(store.getSnapshot()),
     uneditedCopiedSections: () => uneditedCopiedSections(store.getSnapshot()),
     onError: (message) => showFeedback(message, null),
+    onSignOnly: () => void handleConfirmSign(),
     onClosed: (result, callNext) => {
       if (callNext) {
         const called = result.nextCalled;
@@ -411,25 +412,15 @@ function EncounterWorkspace({
         encounterStatus={encounterStatus}
         isSigned={isSigned}
         summaryRefreshKey={summaryRefreshKey}
+        secondaryActions={
+          <EncounterFollowUpActions
+            encounter={encounter}
+            store={store}
+            onScheduleReturn={quickReturn.open}
+            onReferralSent={handleReferralSent}
+          />
+        }
       >
-        <ScheduleReturnButton
-          onClick={() => {
-            quickReturn.open(
-              proposedFollowUpDays(
-                draftFollowUpDays(store.getSnapshot()),
-                encounter.specialty.defaultFollowUpDays,
-              ),
-              encounter.specialty.id,
-            );
-          }}
-        />
-        <ReferralPopover
-          patientId={encounter.patient.id}
-          encounterId={encounter.id}
-          specialtyId={encounter.specialty.id}
-          onScheduleReturn={quickReturn.open}
-          onSent={handleReferralSent}
-        />
         <DraftAutosave
           ref={autosaveRef}
           store={store}
@@ -458,8 +449,8 @@ function EncounterWorkspace({
           onSign={() => {
             setShowSignConfirmModal(true);
           }}
-          onClose={(callNext) => {
-            void closeEncounter.request(callNext);
+          onClose={() => {
+            void closeEncounter.request(true);
           }}
           onStart={() => {
             void encounterTransition.transition("IN_PROGRESS");
@@ -497,18 +488,16 @@ function EncounterWorkspace({
         />
       )}
 
-      <div className="hidden justify-end lg:flex">
-        <button
-          type="button"
+      <div className="-my-2 hidden justify-end lg:flex">
+        <Button
+          size="sm"
+          variant="ghost"
           aria-controls={CONTEXT_SIDEBAR_ID}
           aria-expanded={!isSidebarCollapsed}
-          onClick={() => {
-            setSidebarCollapsed(!isSidebarCollapsed);
-          }}
-          className={`${HEADER_ACTION_CLASS} border border-neutral-200 bg-white text-neutral-900 hover:bg-primary-50`}
+          onClick={() => setSidebarCollapsed(!isSidebarCollapsed)}
         >
           {isSidebarCollapsed ? "Mostrar painel" : "Recolher painel"}
-        </button>
+        </Button>
       </div>
 
       {/* From `lg` (tablet landscape) up: form 8/12 beside the sidebar; below it, the sidebar goes under. */}

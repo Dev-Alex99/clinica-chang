@@ -215,19 +215,28 @@ describe("AllergiesBanner", () => {
     ]);
   });
 
-  it("deactivates an allergy only after the doctor confirms", async () => {
+  it("deactivates an allergy from its action menu, only after the doctor confirms", async () => {
     const user = userEvent.setup();
     fakeAllergiesApi([allergy("a1", "Dipirona", "SEVERE")]);
     render(<AllergiesBanner patientId={PATIENT_ID} />);
 
-    await user.click(await screen.findByRole("button", { name: "Desativar alergia a Dipirona" }));
+    // No bare "×" on the chip: deactivating lives in the allergy's menu (spec 05, D4).
+    const menu = await screen.findByRole("button", { name: "Ações da alergia a Dipirona" });
+    expect(screen.queryByRole("button", { name: "Desativar alergia a Dipirona" })).toBeNull();
+    await user.click(menu);
+    await user.click(screen.getByRole("menuitem", { name: "Desativar alergia", hidden: true }));
     const dialog = screen.getByRole("dialog", { name: "Desativar alergia?" });
     await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     screen.getByText("Dipirona · Grave");
 
-    await user.click(screen.getByRole("button", { name: "Desativar alergia a Dipirona" }));
-    await user.click(screen.getByRole("button", { name: "Desativar alergia" }));
+    await user.click(screen.getByRole("button", { name: "Ações da alergia a Dipirona" }));
+    await user.click(screen.getByRole("menuitem", { name: "Desativar alergia", hidden: true }));
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Desativar alergia?" })).getByRole("button", {
+        name: "Desativar alergia",
+      }),
+    );
 
     await screen.findByText("Sem alergias ativas");
     await user.click(screen.getByRole("button", { name: "Inativas (1)" }));
