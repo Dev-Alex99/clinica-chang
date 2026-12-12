@@ -1,5 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { publicPageClinicName } from "./public-page-clinic-name";
+import { findPublicPageClinicName, publicPageClinicName } from "./public-page-clinic-name";
+
+describe("clinic heading a public link page", () => {
+  it("is the clinic that issued the link", async () => {
+    expect(await findPublicPageClinicName(async () => ({ clinicName: "Clínica Beta" }))).toBe(
+      "Clínica Beta",
+    );
+  });
+
+  it("is none when the link has no clinic to show", async () => {
+    expect(
+      await findPublicPageClinicName(async () => {
+        throw new Error("expired link");
+      }),
+    ).toBeNull();
+  });
+});
 
 describe("clinic named in the title of a public link page", () => {
   afterEach(() => {

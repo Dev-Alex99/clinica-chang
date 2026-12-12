@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { OnboardingForm } from "@/components/public/onboarding-form";
-import { publicPageClinicName } from "@/lib/clinic/public-page-clinic-name";
+import {
+  findPublicPageClinicName,
+  publicPageClinicName,
+} from "@/lib/clinic/public-page-clinic-name";
+import { getPlatformName } from "@/lib/env";
 import { validateOnboardingToken } from "@/lib/onboarding/onboarding-service";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +24,7 @@ export async function generateMetadata({ params }: PublicOnboardingPageProps): P
 
 export default async function PublicOnboardingPage({ params }: PublicOnboardingPageProps) {
   const { token } = await params;
-  const brandName = await publicPageClinicName(() => validateOnboardingToken(token));
+  const clinicName = await findPublicPageClinicName(() => validateOnboardingToken(token));
 
-  return <OnboardingForm token={token} brandName={brandName} />;
+  return <OnboardingForm token={token} clinicName={clinicName} platformName={getPlatformName()} />;
 }

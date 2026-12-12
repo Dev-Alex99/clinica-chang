@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectNoSeriousAxeViolations } from "@/test/axe";
 import { ConsentSignClient } from "./consent-sign-client";
 
 const TOKEN = "tok_signer_identity";
@@ -109,7 +110,7 @@ async function fillAndSign(role: string, cpf: string): Promise<void> {
   fireEvent.pointerDown(pad, { pointerId: 1, pointerType: "touch", clientX: 40, clientY: 60 });
   fireEvent.pointerUp(pad, { pointerId: 1, pointerType: "touch", clientX: 90, clientY: 80 });
   fireEvent.click(screen.getByLabelText(/Li e concordo integralmente/));
-  fireEvent.click(screen.getByRole("button", { name: "Assinar Termo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Assinar termo" }));
 }
 
 describe("ConsentSignClient", () => {
@@ -124,7 +125,7 @@ describe("ConsentSignClient", () => {
   it("asks who is signing before the term can be signed", async () => {
     fakeConsentApi(() => jsonResponse({}, 500));
 
-    render(<ConsentSignClient token={TOKEN} brandName="Clínica Aurora" />);
+    render(<ConsentSignClient token={TOKEN} clinicName="Clínica Aurora" platformName="CuraDesk" />);
 
     const group = await screen.findByRole("group", { name: "Quem está assinando?" });
     expect(group).toBeDefined();
@@ -136,7 +137,7 @@ describe("ConsentSignClient", () => {
     fireEvent.pointerUp(pad, { pointerId: 1, pointerType: "touch", clientX: 90, clientY: 80 });
     fireEvent.click(screen.getByLabelText(/Li e concordo integralmente/));
 
-    const submit = screen.getByRole("button", { name: "Assinar Termo" });
+    const submit = screen.getByRole("button", { name: "Assinar termo" });
     expect(submit).toHaveProperty("disabled", true);
     fireEvent.submit(submit.closest("form") ?? submit);
     await screen.findByText("Informe quem está assinando o termo.");
@@ -148,7 +149,7 @@ describe("ConsentSignClient", () => {
       jsonResponse({ error: { code: "CONSENT_SIGNER_CPF_MISMATCH", message: mismatch } }, 422),
     );
 
-    render(<ConsentSignClient token={TOKEN} brandName="Clínica Aurora" />);
+    render(<ConsentSignClient token={TOKEN} clinicName="Clínica Aurora" platformName="CuraDesk" />);
     await fillAndSign("Sou o(a) responsável legal", "52998224725");
 
     expect((await screen.findByRole("alert")).textContent).toContain(mismatch);
@@ -165,7 +166,7 @@ describe("ConsentSignClient", () => {
       jsonResponse({ error: { code: "CONSENT_TERM_BLOCKED", message: blocked } }, 410),
     );
 
-    render(<ConsentSignClient token={TOKEN} brandName="Clínica Aurora" />);
+    render(<ConsentSignClient token={TOKEN} clinicName="Clínica Aurora" platformName="CuraDesk" />);
     await fillAndSign("Sou o(a) paciente", "52998224725");
 
     await screen.findByRole("heading", { name: "Termo bloqueado" });
@@ -174,5 +175,48 @@ describe("ConsentSignClient", () => {
     });
     // With no term to show, the page names the clinic the link was issued by.
     screen.getByText("Clínica Aurora");
+  });
+
+  it("flags an invalid CPF only once the signer leaves the field", async () => {
+    fakeConsentApi(() => jsonResponse({}, 500));
+
+    const { container } = render(
+      <ConsentSignClient token={TOKEN} clinicName="Clínica Aurora" platformName="CuraDesk" />,
+    );
+    const cpf = await screen.findByLabelText("CPF de quem está assinando");
+    await expectNoSeriousAxeViolations(container);
+
+    fireEvent.change(cpf, { target: { value: "11111111111" } });
+    expect(cpf.getAttribute("aria-invalid")).toBeNull();
+    expect(screen.queryByText("CPF inválido. Confira os 11 dígitos.")).toBeNull();
+
+    fireEvent.blur(cpf);
+    expect(cpf.getAttribute("aria-invalid")).toBe("true");
+    screen.getByText("CPF inválido. Confira os 11 dígitos.");
+  });
+
+  it("explains an unknown link under the platform brand", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async () =>
+        jsonResponse(
+          {
+            error: {
+              code: "CONSENT_TERM_NOT_FOUND",
+              message: "Termo de consentimento não encontrado.",
+            },
+          },
+          404,
+        ),
+      ),
+    );
+
+    const { container } = render(
+      <ConsentSignClient token={TOKEN} clinicName={null} platformName="CuraDesk" />,
+    );
+
+    await screen.findByRole("heading", { level: 1, name: "Link não encontrado" });
+    screen.getByRole("img", { name: "CuraDesk" });
+    await expectNoSeriousAxeViolations(container);
   });
 });

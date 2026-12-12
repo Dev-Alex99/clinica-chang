@@ -98,7 +98,7 @@ test("a user of clinic B finds nothing of clinic A, and only a shared link opens
     await expect(
       clinicBUser.getByRole("heading", { level: 1, name: CLINIC_A_DOCUMENT_TITLE }),
     ).toBeVisible();
-    // The issuing clinic, named under the document title (the header logo is the platform's).
+    // The issuing clinic heads the page (spec 05, decision D-B).
     await expect(
       clinicBUser.getByRole("paragraph").filter({ hasText: new RegExp(`^${CLINIC_A_NAME}$`) }),
     ).toBeVisible();

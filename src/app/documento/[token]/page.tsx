@@ -10,21 +10,24 @@ interface PublicDocumentPageProps {
   readonly params: Promise<{ readonly token: string }>;
 }
 
-/** The clinic that issued the link (found by its token), named as on the PDF it shares. */
-async function resolveClinicName(token: string): Promise<string> {
+/**
+ * The clinic that issued the link (found by its token), named as on the PDF it shares; `null`
+ * when the link finds none.
+ */
+async function resolveClinicName(token: string): Promise<string | null> {
   try {
-    return (await findSharedDocumentClinicName(token)) ?? getPlatformName();
+    return await findSharedDocumentClinicName(token);
   } catch (error: unknown) {
-    logger.warn("Clinic unavailable for the shared document page metadata", {
+    logger.warn("Clinic unavailable for the shared document page", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
-    return getPlatformName();
+    return null;
   }
 }
 
 export async function generateMetadata({ params }: PublicDocumentPageProps): Promise<Metadata> {
   const { token } = await params;
-  const clinicName = await resolveClinicName(token);
+  const clinicName = (await resolveClinicName(token)) ?? getPlatformName();
   return {
     title: `Documento Clínico — ${clinicName}`,
     description: `Acesse e baixe com segurança seu documento clínico emitido pela ${clinicName}.`,
@@ -34,5 +37,11 @@ export async function generateMetadata({ params }: PublicDocumentPageProps): Pro
 export default async function PublicDocumentPage({ params }: PublicDocumentPageProps) {
   const { token } = await params;
 
-  return <DocumentDownloadClient token={token} brandName={await resolveClinicName(token)} />;
+  return (
+    <DocumentDownloadClient
+      token={token}
+      clinicName={await resolveClinicName(token)}
+      platformName={getPlatformName()}
+    />
+  );
 }
