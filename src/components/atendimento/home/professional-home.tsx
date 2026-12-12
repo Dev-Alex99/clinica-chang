@@ -2,7 +2,9 @@
 
 import { useCallback, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import { PageHeader } from "@/components/ui/page-header";
 import type { AuthActor } from "@/lib/auth/roles";
+import { formatLongDatePtBr } from "@/lib/format/dates";
 import { DoctorQueueClient } from "../doctor-queue-client";
 import { ImmunotherapyObservations } from "../immunotherapy/immunotherapy-observations";
 import { useInboxTotal } from "./inbox-count-store";
@@ -23,6 +25,7 @@ export interface ProfessionalHomeProps {
 export function ProfessionalHome({ actor }: ProfessionalHomeProps) {
   const [tab, setTab] = useState<HomeTab>("WORK");
   const [agendaRefreshToken, setAgendaRefreshToken] = useState<number>(0);
+  const [today] = useState<Date>(() => new Date());
   const tabRefs = useRef<Partial<Record<HomeTab, HTMLButtonElement | null>>>({});
   const inboxTotal = useInboxTotal();
 
@@ -46,13 +49,13 @@ export function ProfessionalHome({ actor }: ProfessionalHomeProps) {
   }
 
   return (
-    <div className="flex w-full flex-col gap-4">
-      <h1 className="sr-only">Início</h1>
+    <div className="flex w-full min-w-0 flex-col gap-4">
+      <PageHeader title="Início" description={formatLongDatePtBr(today, "sentence-start")} />
 
       <div
         role="tablist"
         aria-label="Seções do início"
-        className="flex gap-1 self-start rounded-xl bg-neutral-100 p-1 xl:hidden"
+        className="flex gap-1 self-start border-b border-neutral-200 xl:hidden"
       >
         {HOME_TABS.map((option) => (
           <button
@@ -67,22 +70,18 @@ export function ProfessionalHome({ actor }: ProfessionalHomeProps) {
             tabIndex={tab === option ? 0 : -1}
             onClick={() => setTab(option)}
             onKeyDown={onTabKeyDown}
-            className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-neutral-600 transition aria-selected:bg-white aria-selected:text-neutral-900 aria-selected:shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
+            className="relative inline-flex h-10 items-center px-3 text-sm font-medium whitespace-nowrap text-neutral-600 hover:text-neutral-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-600 aria-selected:text-primary-700 aria-selected:after:absolute aria-selected:after:inset-x-2 aria-selected:after:bottom-0 aria-selected:after:border-b-2 aria-selected:after:border-primary-600 pointer-coarse:h-11"
           >
-            <span
-              aria-hidden="true"
-              className={`h-1.5 w-1.5 rounded-full ${tab === option ? "bg-primary-600" : "bg-transparent"}`}
-            />
             {tabLabels[option]}
           </button>
         ))}
       </div>
 
-      <div className="grid items-start gap-4 xl:grid-cols-12">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
         <div
           role="tabpanel"
           aria-labelledby="home-tab-WORK"
-          className={`${tab === "WORK" ? "flex" : "hidden"} flex-col gap-4 xl:col-span-8 xl:flex`}
+          className={`${tab === "WORK" ? "flex" : "hidden"} min-w-0 flex-col gap-4 xl:col-span-8 xl:flex`}
         >
           {/* Spec 04, D7: the doctor applies immunotherapy and keeps its observation in sight here. */}
           {actor.roles.includes("DOCTOR") && (
@@ -94,7 +93,7 @@ export function ProfessionalHome({ actor }: ProfessionalHomeProps) {
         <div
           role="tabpanel"
           aria-labelledby="home-tab-INBOX"
-          className={`${tab === "INBOX" ? "block" : "hidden"} xl:col-span-4 xl:block`}
+          className={`${tab === "INBOX" ? "block" : "hidden"} min-w-0 xl:col-span-4 xl:block`}
         >
           <ProfessionalInbox />
         </div>

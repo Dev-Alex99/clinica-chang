@@ -57,7 +57,7 @@ test("reception checks a patient in and the doctor records a SOAP note and issue
       .getByRole("article")
       .filter({ hasText: PATIENT_NAME });
     await current.getByRole("button", { name: "Iniciar Atendimento" }).click();
-    await expect(current).toContainText("Em Atendimento");
+    await expect(current).toContainText("Em atendimento");
     await current.getByRole("link", { name: "Abrir Prontuário Clínico" }).click();
     await expect(doctor.getByRole("heading", { level: 1, name: PATIENT_NAME })).toBeVisible();
   });

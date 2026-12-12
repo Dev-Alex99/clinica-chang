@@ -48,6 +48,7 @@ function fakeTemplatesApi(initial: readonly FakeTemplate[]) {
   const patches: unknown[] = [];
   const deletions: string[] = [];
   const shares: string[] = [];
+  const creations: unknown[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof fetch>(async (input, init) => {
@@ -55,6 +56,22 @@ function fakeTemplatesApi(initial: readonly FakeTemplate[]) {
       const method = init?.method ?? "GET";
       if (method === "GET" && url === "/api/v1/templates") {
         return jsonResponse({ data: stored.map(toDto) });
+      }
+      if (method === "POST" && url === "/api/v1/templates" && typeof init?.body === "string") {
+        const body = createSchema.parse(JSON.parse(init.body));
+        creations.push(body);
+        const created: FakeTemplate = {
+          id: `created-${creations.length}`,
+          category: body.category,
+          scope: "PERSONAL",
+          title: body.title,
+          trigger: body.trigger ?? null,
+          content: body.content,
+          isOwn: true,
+          canEdit: true,
+        };
+        stored = [...stored, created];
+        return jsonResponse({ data: toDto(created) }, 201);
       }
       const match = /^\/api\/v1\/templates\/([^/]+)(\/share)?$/.exec(url);
       const current = stored.find((template) => template.id === match?.[1]);
@@ -88,8 +105,29 @@ function fakeTemplatesApi(initial: readonly FakeTemplate[]) {
       return jsonResponse({ error: { message: "Método não suportado." } }, 405);
     }),
   );
-  return { patches, deletions, shares };
+  return { patches, deletions, shares, creations };
 }
+
+const createSchema = z.object({
+  category: z.string(),
+  title: z.string(),
+  trigger: z.string().nullable().optional(),
+  content: z.record(z.unknown()),
+});
+
+/** Opens the row's "Mais ações" menu and chooses `action`. */
+async function chooseRowAction(
+  user: ReturnType<typeof userEvent.setup>,
+  row: HTMLElement,
+  title: string,
+  action: string,
+): Promise<void> {
+  await user.click(within(row).getByRole("button", { name: `Mais ações para ${title}` }));
+  await user.click(within(row).getByRole("menuitem", { name: action, hidden: true }));
+}
+
+const MEDICAL_WORDS =
+  /SOAP|receita|medicamento|exame|atestado|laudo|ultrassonografia|CID|prescri|imunoterapia|sinais vitais/i;
 
 const SNIPPET: FakeTemplate = {
   id: SNIPPET_ID,
@@ -175,7 +213,7 @@ describe("MyTemplatesClient (Meus modelos)", () => {
     render(<MyTemplatesClient domain="MEDICAL" />);
 
     const row = await screen.findByRole("listitem", { name: "Rinite alérgica" });
-    await user.click(within(row).getByRole("button", { name: "Compartilhar com a clínica" }));
+    await chooseRowAction(user, row, "Rinite alérgica", "Compartilhar com a clínica");
 
     await screen.findByText('Modelo "Rinite alérgica" compartilhado com a clínica.');
     expect(api.shares).toEqual([KIT_ID]);
@@ -190,12 +228,14 @@ describe("MyTemplatesClient (Meus modelos)", () => {
     render(<MyTemplatesClient domain="MEDICAL" />);
 
     const row = await screen.findByRole("listitem", { name: "Rinite alérgica" });
-    await user.click(within(row).getByRole("button", { name: "Excluir" }));
+    // Spec 05, D4: a destructive action is never a row's visible default.
+    expect(within(row).queryByRole("button", { name: "Excluir" })).toBeNull();
+    await chooseRowAction(user, row, "Rinite alérgica", "Excluir");
     const dialog = screen.getByRole("dialog", { name: 'Excluir o modelo "Rinite alérgica"?' });
     await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
     expect(api.deletions).toEqual([]);
 
-    await user.click(within(row).getByRole("button", { name: "Excluir" }));
+    await chooseRowAction(user, row, "Rinite alérgica", "Excluir");
     await user.click(
       within(screen.getByRole("dialog", { name: 'Excluir o modelo "Rinite alérgica"?' })).getByRole(
         "button",
@@ -207,5 +247,63 @@ describe("MyTemplatesClient (Meus modelos)", () => {
     await screen.findByText('Modelo "Rinite alérgica" removido.');
     expect(api.deletions).toEqual([KIT_ID]);
     expect(screen.queryByRole("listitem", { name: "Rinite alérgica" })).toBeNull();
+  });
+
+  it("is the Modelos page, with a creation action for each type a doctor writes here", async () => {
+    const user = userEvent.setup();
+    const api = fakeTemplatesApi([]);
+    render(<MyTemplatesClient domain="MEDICAL" />);
+
+    screen.getByRole("heading", { level: 1, name: "Modelos" });
+    for (const label of [
+      "Novo medicamento favorito",
+      "Novo pedido de exame",
+      "Novo atestado",
+      "Novo laudo de ultrassonografia",
+      "Novo trecho SOAP",
+    ]) {
+      await screen.findByRole("button", { name: label });
+    }
+    // A kit needs its medications, which only the prescription builder adds.
+    const kits = screen.getByRole("region", { name: "Kits de receita" });
+    expect(within(kits).queryByRole("button", { name: /^Novo/ })).toBeNull();
+
+    const exams = screen.getByRole("region", { name: "Pedidos de exame" });
+    await user.click(within(exams).getByRole("button", { name: "Novo pedido de exame" }));
+    await user.type(within(exams).getByRole("textbox", { name: "Título do modelo" }), "Rotina");
+    await user.type(
+      within(exams).getByRole("textbox", { name: "Exames (um por linha)" }),
+      "Hemograma",
+    );
+    await user.click(within(exams).getByRole("button", { name: "Criar modelo" }));
+
+    await screen.findByText('Modelo "Rotina" criado.');
+    expect(api.creations).toEqual([
+      { category: "EXAM_REQUEST", title: "Rotina", content: { exams: ["Hemograma"] } },
+    ]);
+    within(exams).getByRole("listitem", { name: "Rotina" });
+  });
+
+  it("shows a psychologist only session templates, with nothing medical on the page", async () => {
+    fakeTemplatesApi([
+      {
+        id: "session-1",
+        category: "PSYCHOLOGY_SESSION",
+        scope: "PERSONAL",
+        title: "Primeira sessão",
+        trigger: null,
+        content: { fields: { demandOrComplaint: "Ansiedade" } },
+        isOwn: true,
+        canEdit: true,
+      },
+    ]);
+    const { container } = render(<MyTemplatesClient domain="PSYCHOLOGY" />);
+
+    await screen.findByRole("listitem", { name: "Primeira sessão" });
+    screen.getByRole("heading", { level: 1, name: "Modelos" });
+    screen.getByRole("button", { name: "Novo modelo de sessão" });
+    expect(screen.getAllByRole("region")).toHaveLength(1);
+    screen.getByRole("region", { name: "Modelos de sessão" });
+    expect(container.textContent).not.toMatch(MEDICAL_WORDS);
   });
 });

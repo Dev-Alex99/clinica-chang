@@ -18,10 +18,13 @@ import {
   sseEventPayloadSchema,
 } from "./doctor-queue-schemas";
 import type { EncounterStatus, EncounterQueueItemDto } from "./doctor-queue-schemas";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import { LoadingState } from "@/components/ui/loading-state";
+import { Panel } from "@/components/ui/panel";
 import { ActiveEncounterCard } from "./queue/active-encounter-card";
 import { CompletedTodaySection } from "./queue/completed-today-section";
-import { formatBahiaTime, formatBahiaTodayLabel, LockIcon } from "./queue/queue-presentation";
-import { NewArrivalBanner, QueueSummaryPills, RefreshIcon } from "./queue/queue-summary";
+import { QueueHeader } from "./queue/queue-header";
+import { NewArrivalBanner } from "./queue/queue-summary";
 import { WaitingQueueList } from "./queue/waiting-queue-list";
 const TICK_INTERVAL_MS = 30_000;
 const HIGHLIGHT_DURATION_MS = 8_000;
@@ -67,8 +70,8 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
   );
 
   const openRecordPrimaryLabel = isPsychologistOnly
-    ? "Abrir Prontuário Psicológico (CRP)"
-    : "Abrir Prontuário Clínico";
+    ? "Abrir prontuário psicológico"
+    : "Abrir prontuário clínico";
 
   const scheduleHighlightRemoval = useCallback((encounterId: string) => {
     const existingTimer = highlightTimersRef.current.get(encounterId);
@@ -393,95 +396,40 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
     return firstActive !== undefined ? firstActive.roomName : null;
   }, [activeEncounters, waitingEncounters]);
 
+  const callNext = (): void => {
+    const nextPatient = waitingEncounters[0];
+    if (nextPatient !== undefined) {
+      void handleTransition(nextPatient, "CALLED");
+    }
+  };
+
   return (
-    <div className="flex w-full flex-col gap-4">
-      {/* Merged Command Strip */}
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-200 bg-white px-4 py-3 shadow-xs">
-        {/* Left: Title + Date/Room + CRP Badge */}
-        <div className="min-w-0 space-y-0.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold tracking-tight text-neutral-900 sm:text-xl">
-              Minha Fila Hoje
-            </h2>
-            {isPsychologist && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-accent-50 px-2.5 py-0.5 text-[11px] font-semibold text-accent-800 ring-1 ring-inset ring-accent-200">
-                <LockIcon className="h-3 w-3" />
-                Sigilo Psicológico (CRP)
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-neutral-500 capitalize">
-            {formatBahiaTodayLabel(nowMs)}
-            {activeRoomLabel !== null ? (
-              <span className="normal-case text-neutral-600">
-                {" "}
-                • <strong className="font-medium text-neutral-800">{activeRoomLabel}</strong>
-              </span>
-            ) : null}
-            {lastSyncedAt !== null ? (
-              <span className="hidden normal-case text-neutral-500 sm:inline">
-                {" "}
-                • Atualizado às {formatBahiaTime(lastSyncedAt)}
-              </span>
-            ) : null}
-          </p>
-        </div>
-
-        <QueueSummaryPills
-          waiting={waitingEncounters.length}
-          called={calledEncounters.length}
-          inProgress={inProgressEncounters.length}
-          finished={finishedCount}
-        />
-
-        {/* Right: Primary CTA + Compact Refresh */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={!canCallNext}
-            onClick={() => {
-              const nextPatient = waitingEncounters[0];
-              if (nextPatient !== undefined) {
-                void handleTransition(nextPatient, "CALLED");
-              }
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-primary-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <span>Chamar Próximo</span>
-            {/* Dimmed on a disabled button, the hint would fail the contrast check: shown only when it works. */}
-            {canCallNext && (
-              <kbd className="hidden rounded bg-primary-800 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white sm:inline">
-                Alt+C
-              </kbd>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void fetchQueue({ silent: false, detectNewArrivals: false })}
-            disabled={isRefreshing}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-neutral-900 transition hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <RefreshIcon isSpinning={isRefreshing} />
-            Atualizar
-          </button>
-        </div>
-      </header>
+    <div className="flex w-full min-w-0 flex-col gap-4">
+      <QueueHeader
+        counts={{
+          waiting: waitingEncounters.length,
+          called: calledEncounters.length,
+          inProgress: inProgressEncounters.length,
+          finished: finishedCount,
+        }}
+        roomName={activeRoomLabel}
+        lastSyncedAt={lastSyncedAt}
+        isPsychologist={isPsychologist}
+        canCallNext={canCallNext}
+        isRefreshing={isRefreshing}
+        onCallNext={callNext}
+        onRefresh={() => void fetchQueue({ silent: false, detectNewArrivals: false })}
+      />
 
       {isStreamUnstable && <ConnectionNotice />}
 
-      {/* Missing professional profile notice */}
       {actor.professionalId === null && (
-        <div
-          role="alert"
-          className="rounded-xl border border-warning-200 bg-warning-50 px-4 py-2.5 text-xs text-warning-900"
-        >
+        <InlineAlert tone="warning">
           Seu usuário ainda não está vinculado a um cadastro de profissional ativo. Solicite à
           administração a associação do seu registro profissional para receber pacientes na fila.
-        </div>
+        </InlineAlert>
       )}
 
-      {/* Conflict / Error Alert Banner */}
       {alert !== null && <QueueAlertBanner alert={alert} onDismiss={() => setAlert(null)} />}
 
       {/* Always in the DOM, so screen readers announce each new arrival. */}
@@ -496,64 +444,35 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
         )}
       </div>
 
-      {/* Loading Skeleton */}
       {isLoading ? (
-        <div className="grid gap-4 lg:grid-cols-12">
-          <div className="h-44 animate-pulse rounded-2xl border border-neutral-200 bg-white lg:col-span-5" />
-          <div className="h-64 animate-pulse rounded-2xl border border-neutral-200 bg-white lg:col-span-7" />
-        </div>
+        <Panel>
+          <LoadingState label="Carregando sua fila" rows={4} />
+        </Panel>
       ) : (
-        /* 2-Column Desktop Split */
-        <div className="grid items-start gap-4 lg:grid-cols-12">
-          {/* Left Column (5 cols): Atendimento Atual + Collapsible Finalizados Hoje */}
-          <div className="flex flex-col gap-4 lg:col-span-5">
-            {/* Section 1: Atendimento Atual (IN_PROGRESS / CALLED) */}
-            <section aria-labelledby="current-encounter-heading" className="space-y-2.5">
-              <div className="flex items-center justify-between px-0.5">
-                <h2 id="current-encounter-heading" className="text-sm font-bold text-neutral-900">
-                  Atendimento Atual
-                </h2>
-                {activeEncounters.length > 0 && (
-                  <span className="text-xs font-medium text-neutral-500">
-                    {activeEncounters.length}{" "}
-                    {activeEncounters.length === 1 ? "paciente ativo" : "pacientes ativos"}
-                  </span>
-                )}
-              </div>
-
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+          <div className="flex min-w-0 flex-col gap-4 lg:col-span-5">
+            <Panel title="Atendimento atual">
               {activeEncounters.length === 0 ? (
-                <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-neutral-200 bg-neutral-50 p-5">
-                  <div className="space-y-1">
-                    <p className="text-sm font-semibold text-neutral-900">
-                      Nenhum paciente chamado ou em atendimento.
-                    </p>
-                    <p className="text-xs text-neutral-500">
-                      {waitingEncounters.length > 0
-                        ? 'Clique em "Chamar" na fila ao lado ou pressione Alt + C.'
-                        : "Assim que a recepção encaminhar um paciente, ele aparecerá aqui."}
-                    </p>
-                  </div>
-
-                  {waitingEncounters[0] !== undefined && (
-                    <div>
-                      <button
-                        type="button"
-                        disabled={pendingActionId !== null}
-                        onClick={() => {
-                          const nextPatient = waitingEncounters[0];
-                          if (nextPatient !== undefined) {
-                            void handleTransition(nextPatient, "CALLED");
-                          }
-                        }}
-                        className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        Chamar Próximo ({waitingEncounters[0].queueNumber})
-                      </button>
-                    </div>
-                  )}
+                <div className="flex flex-col gap-1 py-2 text-center">
+                  <p className="text-sm font-semibold text-neutral-800">
+                    Nenhum paciente chamado ou em atendimento.
+                  </p>
+                  <p className="text-sm text-neutral-600">
+                    {waitingEncounters.length > 0 ? (
+                      <>
+                        Use “Chamar próximo” ou o atalho{" "}
+                        <kbd className="rounded-sm border border-neutral-300 bg-neutral-50 px-1 font-mono text-xs text-neutral-800">
+                          Alt+C
+                        </kbd>
+                        .
+                      </>
+                    ) : (
+                      "Assim que a recepção encaminhar um paciente, ele aparecerá na fila."
+                    )}
+                  </p>
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div className="divide-y divide-neutral-200">
                   {activeEncounters.map((encounter) => (
                     <ActiveEncounterCard
                       key={encounter.id}
@@ -569,23 +488,23 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
                   ))}
                 </div>
               )}
-            </section>
+            </Panel>
 
-            {/* Section 3: Finalizados Hoje (FINISHED / NO_SHOW / CANCELLED) — Collapsible */}
             <CompletedTodaySection
               encounters={completedEncounters}
               getRecordHref={getClinicalRecordHref}
             />
           </div>
 
-          {/* Right Column (7 cols): Próximos na Fila immediately above the fold */}
-          <WaitingQueueList
-            encounters={waitingEncounters}
-            nowMs={nowMs}
-            highlightedIds={highlightedIds}
-            pendingActionId={pendingActionId}
-            onTransition={(target, status) => void handleTransition(target, status)}
-          />
+          <div className="min-w-0 lg:col-span-7">
+            <WaitingQueueList
+              encounters={waitingEncounters}
+              nowMs={nowMs}
+              highlightedIds={highlightedIds}
+              pendingActionId={pendingActionId}
+              onTransition={(target, status) => void handleTransition(target, status)}
+            />
+          </div>
         </div>
       )}
     </div>

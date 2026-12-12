@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
 import { ExamResultValuesEditor } from "@/components/atendimento/clinical/exam-results/exam-result-values-editor";
@@ -11,6 +10,11 @@ import { countInboxItems, INBOX_ITEM_KINDS, professionalInboxSchema } from "@/li
 import type { InboxItem, InboxItemKind } from "@/lib/home/inbox-items";
 import { publishInboxTotal } from "./inbox-count-store";
 import { CriticalBadge } from "@/components/shared/status-badge";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import { LoadingState } from "@/components/ui/loading-state";
+import { Panel } from "@/components/ui/panel";
 
 const BAHIA_TIMEZONE = "America/Bahia";
 
@@ -85,11 +89,6 @@ async function errorMessageOf(response: Response, fallback: string): Promise<str
   const parsed = errorResponseSchema.safeParse(await response.json().catch(() => null));
   return parsed.success ? parsed.data.error.message : fallback;
 }
-
-const linkClass =
-  "inline-flex items-center rounded-lg border border-neutral-200 bg-primary-50 px-2.5 py-1 text-[11px] font-semibold text-primary-700 transition hover:bg-primary-100 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600";
-const buttonClass =
-  "inline-flex items-center rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-neutral-700 transition hover:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-not-allowed disabled:opacity-60";
 
 /**
  * The professional's inbox (spec 03, D6): what still needs them, by kind, with the actions that
@@ -337,74 +336,75 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
       case "UNSIGNED_DRAFT":
       case "UNSIGNED_PSYCHOLOGY_DRAFT":
         return (
-          <button
-            type="button"
+          <Button
             disabled={isBusy}
             onClick={() => void openDraft(item)}
             aria-label={`${item.kind === "UNSIGNED_DRAFT" ? "Abrir prontuário" : "Abrir sessão"} de ${name}`}
-            className={linkClass}
+            size="sm"
+            variant="secondary"
           >
             Abrir
-          </button>
+          </Button>
         );
       case "EXAM_RESULT_TO_REVIEW":
         return (
           <>
-            <button
-              type="button"
+            <Button
               disabled={isBusy}
               onClick={() => void openResult(item)}
               aria-label={`Abrir resultado de exame de ${name}`}
-              className={linkClass}
+              size="sm"
+              variant="secondary"
             >
               Abrir
-            </button>
+            </Button>
             {valuesOrderId !== item.examOrderId && (
-              <button
-                type="button"
+              <Button
                 disabled={isBusy}
                 onClick={() => void openValues(item)}
                 aria-label={`Lançar valores do resultado de exame de ${name}`}
-                className={buttonClass}
+                size="sm"
+                variant="ghost"
               >
                 Valores
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
+            <Button
               disabled={isBusy}
               onClick={() => void markReviewed(item)}
               aria-label={`Marcar como revisado: resultado de exame de ${name}`}
-              className={buttonClass}
+              size="sm"
+              variant="ghost"
             >
               Marcar como revisado
-            </button>
+            </Button>
           </>
         );
       case "PENDING_CONSENT":
         return (
           <>
-            <Link href={chartHref} aria-label={`Abrir prontuário de ${name}`} className={linkClass}>
-              Abrir
-            </Link>
+            <ButtonLink href={chartHref} size="sm">
+              Abrir <span className="sr-only">prontuário de {name}</span>
+            </ButtonLink>
             {item.blocked && (
-              <button
-                type="button"
+              <Button
                 disabled={isBusy}
                 onClick={() => void reissueConsent(item)}
                 aria-label={`Reenviar TCLE de ${name}`}
-                className={buttonClass}
+                loading={isBusy}
+                size="sm"
+                variant="ghost"
               >
-                {isBusy ? "Gerando..." : "Reenviar"}
-              </button>
+                Reenviar
+              </Button>
             )}
           </>
         );
       case "INCOMING_REFERRAL":
         return (
-          <Link href={chartHref} aria-label={`Abrir prontuário de ${name}`} className={linkClass}>
-            Abrir
-          </Link>
+          <ButtonLink href={chartHref} size="sm">
+            Abrir <span className="sr-only">prontuário de {name}</span>
+          </ButtonLink>
         );
     }
   }
@@ -412,109 +412,96 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
   const total = items?.length ?? 0;
 
   return (
-    <section
-      aria-labelledby="professional-inbox-heading"
-      className="space-y-2.5 rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="professional-inbox-heading" className="text-sm font-bold text-neutral-900">
-          Pendências
-        </h2>
-        {items !== null && (
-          <span className="rounded-full bg-primary-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-neutral-900">
+    <Panel
+      title="Pendências"
+      actions={
+        items === null ? undefined : (
+          <span className="text-sm font-medium tabular-nums text-neutral-600">
             {pendingLabel(total)}
           </span>
-        )}
-      </div>
-
-      <div role="status" aria-live="polite">
+        )
+      }
+    >
+      <div className="flex flex-col gap-4">
         {notice?.kind === "link" && (
-          <p className="rounded-lg border border-success-200 bg-success-50 px-3 py-2 text-xs text-success-900">
-            {notice.message} <span className="break-all font-mono">{notice.url}</span>
-          </p>
+          <InlineAlert tone="success">
+            {notice.message} <span className="font-mono break-all">{notice.url}</span>
+          </InlineAlert>
         )}
-      </div>
-      {notice?.kind === "error" && (
-        <p
-          role="alert"
-          className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-xs text-danger-800"
-        >
-          {notice.message}
-        </p>
-      )}
+        {notice?.kind === "error" && <InlineAlert tone="error">{notice.message}</InlineAlert>}
 
-      {items === null ? (
-        <div className="h-24 animate-pulse rounded-xl bg-neutral-100" />
-      ) : total === 0 ? (
-        <p className="py-4 text-center text-xs text-neutral-500">Nenhuma pendência. Tudo em dia!</p>
-      ) : (
-        INBOX_ITEM_KINDS.map((kind) => {
-          // A result with a critical value goes to the top of its group (ticket 21, L3).
-          const ofKind = items
-            .filter((item) => item.kind === kind)
-            .toSorted((a, b) => Number(isCriticalResult(b)) - Number(isCriticalResult(a)));
-          if (ofKind.length === 0) {
-            return null;
-          }
-          const headingId = `inbox-${kind.toLowerCase()}`;
-          return (
-            <div key={kind} className="space-y-1.5">
-              <h3 id={headingId} className="text-xs font-semibold text-neutral-600">
-                {KIND_HEADINGS[kind]} ({ofKind.length})
-              </h3>
-              <ul
-                aria-labelledby={headingId}
-                className="divide-y divide-neutral-100 rounded-xl border border-neutral-100"
-              >
-                {ofKind.map((item) => (
-                  <li
-                    key={itemKey(item)}
-                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-neutral-900">
-                        {item.patientDisplayName}
-                        {item.kind === "PENDING_CONSENT" && item.blocked && (
-                          <span className="ml-1.5 rounded-full bg-danger-50 px-1.5 py-0.5 text-[10px] font-semibold text-danger-800 ring-1 ring-inset ring-danger-200">
-                            Bloqueado
-                          </span>
-                        )}
-                        {item.kind === "EXAM_RESULT_TO_REVIEW" && item.criticalValues && (
-                          <CriticalBadge className="ml-1.5" />
-                        )}
-                        {item.kind === "EXAM_RESULT_TO_REVIEW" &&
-                          item.abnormalValues &&
-                          !item.criticalValues && (
-                            <span className="ml-1.5 rounded-full bg-warning-50 px-1.5 py-0.5 text-[10px] font-semibold text-warning-900 ring-1 ring-inset ring-warning-300">
-                              Valores alterados
+        {items === null ? (
+          <LoadingState label="Carregando pendências" rows={3} />
+        ) : total === 0 ? (
+          <EmptyState title="Nenhuma pendência." description="Tudo em dia." />
+        ) : (
+          INBOX_ITEM_KINDS.map((kind) => {
+            // A result with a critical value goes to the top of its group (ticket 21, L3).
+            const ofKind = items
+              .filter((item) => item.kind === kind)
+              .toSorted((a, b) => Number(isCriticalResult(b)) - Number(isCriticalResult(a)));
+            if (ofKind.length === 0) {
+              return null;
+            }
+            const headingId = `inbox-${kind.toLowerCase()}`;
+            return (
+              <div key={kind} className="flex flex-col gap-1">
+                <h3 id={headingId} className="text-sm font-semibold text-neutral-700">
+                  {KIND_HEADINGS[kind]} ({ofKind.length})
+                </h3>
+                <ul aria-labelledby={headingId} className="divide-y divide-neutral-200">
+                  {ofKind.map((item) => (
+                    <li
+                      key={itemKey(item)}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold break-words text-neutral-900">
+                          {item.patientDisplayName}
+                          {item.kind === "PENDING_CONSENT" && item.blocked && (
+                            <span className="rounded-full border border-warning-border bg-warning-bg px-2 py-0.5 text-xs font-medium text-warning-text">
+                              Bloqueado
                             </span>
                           )}
-                      </p>
-                      <p className="truncate text-[11px] text-neutral-500">{itemDetail(item)}</p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">{renderActions(item)}</div>
-                    {item.kind === "EXAM_RESULT_TO_REVIEW" &&
-                      valuesOrderId === item.examOrderId && (
-                        <div className="basis-full">
-                          <ExamResultValuesEditor
-                            examOrderId={item.examOrderId}
-                            onSaved={() => {
-                              setValuesOrderId(null);
-                              void loadInbox();
-                            }}
-                            onCancel={() => {
-                              setValuesOrderId(null);
-                            }}
-                          />
-                        </div>
-                      )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })
-      )}
-    </section>
+                          {item.kind === "EXAM_RESULT_TO_REVIEW" && item.criticalValues && (
+                            <CriticalBadge />
+                          )}
+                          {item.kind === "EXAM_RESULT_TO_REVIEW" &&
+                            item.abnormalValues &&
+                            !item.criticalValues && (
+                              <span className="rounded-full border border-warning-border bg-warning-bg px-2 py-0.5 text-xs font-medium text-warning-text">
+                                Valores alterados
+                              </span>
+                            )}
+                        </p>
+                        <p className="text-xs text-neutral-600">{itemDetail(item)}</p>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                        {renderActions(item)}
+                      </div>
+                      {item.kind === "EXAM_RESULT_TO_REVIEW" &&
+                        valuesOrderId === item.examOrderId && (
+                          <div className="basis-full">
+                            <ExamResultValuesEditor
+                              examOrderId={item.examOrderId}
+                              onSaved={() => {
+                                setValuesOrderId(null);
+                                void loadInbox();
+                              }}
+                              onCancel={() => {
+                                setValuesOrderId(null);
+                              }}
+                            />
+                          </div>
+                        )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </Panel>
   );
 }
