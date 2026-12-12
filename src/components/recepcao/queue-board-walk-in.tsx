@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { DialogFrame } from "@/components/ui/dialog-frame";
 import { Field } from "@/components/ui/field";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import { patientSearchContact, patientSearchEmptyMessage } from "./patient-search-results";
 import {
   getPatientDisplayName,
   parseApiError,
@@ -248,7 +249,9 @@ export function WalkInDialog({ catalog, prefill, onClose, onCheckedIn }: WalkInD
             {isSearching ? (
               <p className="px-3 py-2 text-sm text-neutral-600">Buscando pacientes...</p>
             ) : results.length === 0 ? (
-              <p className="px-3 py-2 text-sm text-neutral-600">Nenhum paciente encontrado.</p>
+              <p className="px-3 py-2 text-sm text-neutral-600">
+                {patientSearchEmptyMessage(searchTerm)}
+              </p>
             ) : (
               results.map((patient) => {
                 const age = calculateAgeYears(patient.birthDate);
@@ -270,7 +273,7 @@ export function WalkInDialog({ catalog, prefill, onClose, onCheckedIn }: WalkInD
                       )}
                     </span>
                     <span className="shrink-0 text-xs tabular-nums text-neutral-600">
-                      {patient.cpf ?? patient.phone}
+                      {patientSearchContact(patient)}
                     </span>
                   </button>
                 );

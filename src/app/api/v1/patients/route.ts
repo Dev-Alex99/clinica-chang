@@ -5,11 +5,8 @@ import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
 import { createPatientSchema, searchPatientsQuerySchema } from "@/lib/patients/patient-schemas";
-import {
-  createPatient,
-  DuplicatePatientError,
-  searchPatients,
-} from "@/lib/patients/patient-service";
+import { createPatient, DuplicatePatientError } from "@/lib/patients/patient-service";
+import { searchPatients } from "@/lib/patients/patient-search";
 import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = {

@@ -10,7 +10,7 @@ import {
   createPsychologyRecord,
   listPatientPsychologyRecords,
 } from "@/lib/psychology/psychology-service";
-import { searchPatients } from "@/lib/patients/patient-service";
+import { searchPatients } from "@/lib/patients/patient-search";
 import {
   adminActor,
   adminDoctorActor,
