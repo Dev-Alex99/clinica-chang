@@ -135,7 +135,7 @@ export default async function AtendimentoEncounterPage({ params }: AtendimentoEn
   };
 
   return (
-    <AppShell actor={actor} clinic={tenant.shellClinic} activePath="/atendimento">
+    <AppShell actor={actor} accountName={tenant.accountName} clinic={tenant.shellClinic}>
       <ClinicalEncounterWorkspace encounter={encounterData} />
     </AppShell>
   );

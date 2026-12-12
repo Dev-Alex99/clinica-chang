@@ -10,6 +10,13 @@
 :root {
   color-scheme: light;
   accent-color: var(--color-primary-600);
+  /* The app bar's height, kept current by AppShell (spec 05, D3); 56 px until it measures. */
+  --app-header-h: 3.5rem;
+}
+
+/* Sticky headers inside a page sit right under the app bar, so it never covers them. */
+@utility top-app-header {
+  top: var(--app-header-h);
 }
 
 @theme {
@@ -229,6 +236,69 @@
   }
 
   .ui-action-menu:popover-open {
+    opacity: 1;
+    transition-duration: 0.08s;
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
+
+/* The account menu (src/components/layout/account-menu.tsx): under the app bar, at its right edge. */
+.app-account-menu {
+  position: fixed;
+  inset: auto;
+  top: calc(var(--app-header-h) + 0.25rem);
+  right: 0.75rem;
+  margin: 0;
+  max-height: calc(100dvh - var(--app-header-h) - 1rem);
+  overflow-y: auto;
+}
+
+/*
+ * The navigation drawer (src/components/layout/navigation-drawer.tsx): a modal <dialog> that
+ * slides in from the left edge below 1024 px (guide navigation-drawer).
+ */
+.app-drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(20rem, 85dvw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+}
+
+.app-drawer::backdrop {
+  background: color-mix(in oklab, var(--color-neutral-950) 45%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-drawer[open] {
+    transition: translate 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+
+    @starting-style {
+      translate: -100% 0;
+    }
+  }
+
+  .app-drawer[open]::backdrop {
+    transition: opacity 0.2s ease-out;
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  .app-account-menu {
+    opacity: 0;
+    transition-property: opacity, display, overlay;
+    transition-duration: 0.12s;
+    transition-behavior: allow-discrete;
+  }
+
+  .app-account-menu:popover-open {
     opacity: 1;
     transition-duration: 0.08s;
 

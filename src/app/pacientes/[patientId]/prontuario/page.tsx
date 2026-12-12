@@ -37,7 +37,7 @@ export default async function ProntuarioPage({ params }: ProntuarioPageProps) {
   }
 
   return (
-    <AppShell actor={actor} clinic={tenant.shellClinic} activePath="/atendimento">
+    <AppShell actor={actor} accountName={tenant.accountName} clinic={tenant.shellClinic}>
       <ReadOnlyChart patientId={parsedId.data} variant={isDoctor ? "MEDICAL" : "PSYCHOLOGY"} />
     </AppShell>
   );

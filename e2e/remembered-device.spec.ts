@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signInWithRecoveryCodes } from "./support/staff-session";
+import { openAccountMenu, signInWithRecoveryCodes } from "./support/staff-session";
 
 // Dev-only account created by `src/db/seed-staff.ts`; no other spec signs in with it, so its MFA
 // enrollment here does not disturb them. A psychologist must enroll at the first login.
@@ -10,7 +10,8 @@ const PSYCHOLOGIST = {
 const LANDING = /\/atendimento$/;
 
 async function signOut(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Sair", exact: true }).first().click();
+  const menu = await openAccountMenu(page);
+  await menu.getByRole("button", { name: "Sair", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
 }
 

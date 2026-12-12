@@ -6,6 +6,8 @@ import { z } from "zod";
 import { QueueBoard } from "./queue-board";
 import { clinicCatalogSchema } from "./types";
 import type { ClinicCatalogDto } from "./types";
+import { Button } from "@/components/ui/button";
+import { TvIcon } from "@/components/ui/icons";
 import { apiFetch } from "@/lib/client/api-fetch";
 
 function TabLoading() {
@@ -23,6 +25,12 @@ const AgendaPanel = dynamic(() => import("./agenda-panel").then((module) => modu
 const PatientPanel = dynamic(
   () => import("./patient-panel").then((module) => module.PatientPanel),
   { loading: TabLoading },
+);
+
+// Pairing the waiting-room TVs is rare: its dialog loads when opened (spec 05, D3).
+const TvPairingModal = dynamic(
+  () => import("@/components/layout/tv-pairing-modal").then((module) => module.TvPairingModal),
+  { ssr: false },
 );
 
 type RecepcaoTab = "queue" | "agenda" | "patients";
@@ -55,6 +63,7 @@ export function RecepcaoWorkspace({
   );
   const [catalog, setCatalog] = useState<ClinicCatalogDto>(initialCatalog);
   const [queueRefreshSignal, setQueueRefreshSignal] = useState(0);
+  const [isTvPairingOpen, setIsTvPairingOpen] = useState(false);
 
   useEffect(() => {
     if (initialCatalog.professionals.length > 0 && initialCatalog.specialties.length > 0) {
@@ -88,7 +97,18 @@ export function RecepcaoWorkspace({
   return (
     <div>
       <header className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-2.5">
-        <h1 className="text-xl font-bold tracking-tight text-neutral-900">Recepção</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-xl font-bold tracking-tight text-neutral-900">Recepção</h1>
+          <Button
+            size="sm"
+            icon={<TvIcon />}
+            onClick={() => {
+              setIsTvPairingOpen(true);
+            }}
+          >
+            TVs da sala de espera
+          </Button>
+        </div>
 
         <div
           role="tablist"
@@ -130,6 +150,15 @@ export function RecepcaoWorkspace({
         )}
         {activeTab === "patients" && <PatientPanel openPatientId={openPatientId} />}
       </div>
+
+      {isTvPairingOpen && (
+        <TvPairingModal
+          isOpen
+          onClose={() => {
+            setIsTvPairingOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }

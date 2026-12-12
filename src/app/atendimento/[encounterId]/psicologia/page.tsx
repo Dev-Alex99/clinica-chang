@@ -91,7 +91,7 @@ export default async function PsychologyEncounterPage({ params }: PsychologyEnco
   }
 
   return (
-    <AppShell actor={actor} clinic={tenant.shellClinic} activePath="/atendimento">
+    <AppShell actor={actor} accountName={tenant.accountName} clinic={tenant.shellClinic}>
       <PsychologyEncounterWorkspace
         actor={{
           councilType: actor.councilType,

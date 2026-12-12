@@ -1,8 +1,14 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { useShortcuts } from "@/lib/client/shortcuts/use-shortcuts";
 import { ShortcutsHelp } from "./shortcuts-help";
+
+function Help() {
+  const [isOpen, setIsOpen] = useState(false);
+  return <ShortcutsHelp isOpen={isOpen} onOpenChange={setIsOpen} />;
+}
 
 function HomeScreen() {
   useShortcuts("GLOBAL", { patientSearch: () => undefined });
@@ -17,7 +23,7 @@ function PsychologyScreen() {
 
 async function openHelpRows(): Promise<string[]> {
   await userEvent.setup().keyboard("?");
-  const dialog = screen.getByRole("dialog", { name: "Atalhos do teclado" });
+  const dialog = await screen.findByRole("dialog", { name: "Atalhos do teclado" });
   return within(dialog)
     .getAllByRole("row")
     .slice(1)
@@ -28,7 +34,7 @@ describe("ShortcutsHelp", () => {
   it("opens with ? and lists the shortcuts the screen binds, with where they work", async () => {
     render(
       <>
-        <ShortcutsHelp />
+        <Help />
         <HomeScreen />
       </>,
     );
@@ -43,7 +49,7 @@ describe("ShortcutsHelp", () => {
   it("leaves out the clinical workspace shortcuts on a screen that does not bind them (backlog 4)", async () => {
     render(
       <>
-        <ShortcutsHelp />
+        <Help />
         <PsychologyScreen />
       </>,
     );
@@ -58,7 +64,7 @@ describe("ShortcutsHelp", () => {
     const user = userEvent.setup();
     render(
       <>
-        <ShortcutsHelp />
+        <Help />
         <textarea aria-label="P — Plano Terapêutico" />
       </>,
     );
@@ -72,7 +78,7 @@ describe("ShortcutsHelp", () => {
     const user = userEvent.setup();
     render(
       <>
-        <ShortcutsHelp />
+        <Help />
         <dialog open aria-label="Agendar Retorno">
           <button type="button">Fechar</button>
         </dialog>

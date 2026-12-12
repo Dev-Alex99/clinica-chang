@@ -15,7 +15,7 @@ export default async function FinanceiroPage() {
   }
 
   return (
-    <AppShell actor={actor} clinic={tenant.shellClinic} activePath="/financeiro">
+    <AppShell actor={actor} accountName={tenant.accountName} clinic={tenant.shellClinic}>
       <FinanceiroClient isAdmin={hasRole(actor, "ADMIN")} />
     </AppShell>
   );

@@ -161,6 +161,8 @@ export async function createSession(
 export interface SessionIdentity {
   readonly sessionId: string;
   readonly userId: string;
+  /** The account holder's name, as the app header's account menu shows it. */
+  readonly fullName: string;
   readonly mfaEnabled: boolean;
   /** The account must keep a second factor whatever its roles (it spans several clinics). */
   readonly mfaRequired: boolean;
@@ -192,6 +194,7 @@ export async function findSessionIdentity(
     .select({
       sessionId: sessions.id,
       userId: users.id,
+      fullName: users.fullName,
       mfaEnabled: users.mfaEnabled,
       mfaRequired: users.mfaRequired,
       activeClinicId: sessions.activeClinicId,
@@ -218,6 +221,7 @@ export async function findSessionIdentity(
   return {
     sessionId: row.sessionId,
     userId: row.userId,
+    fullName: row.fullName,
     mfaEnabled: row.mfaEnabled,
     mfaRequired: row.mfaRequired,
     activeClinicId: row.activeClinicId === null ? null : parseClinicId(row.activeClinicId),
