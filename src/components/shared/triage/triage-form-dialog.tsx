@@ -2,7 +2,10 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
-import { ModalDialog } from "@/components/shared/modal-dialog";
+import { Button } from "@/components/ui/button";
+import { DialogFrame } from "@/components/ui/dialog-frame";
+import { Field } from "@/components/ui/field";
+import { InlineAlert } from "@/components/ui/inline-alert";
 import { VITAL_SIGN_CODES, VITAL_SIGN_DEFINITIONS } from "@/lib/clinical/vital-sign-codes";
 import type { VitalSignCode, VitalsField } from "@/lib/clinical/vital-sign-codes";
 import { fetchEncounterTriage, saveEncounterTriage } from "./triage-api";
@@ -12,9 +15,6 @@ const CHIEF_COMPLAINT_LABEL = "Motivo da consulta (relato na recepção)";
 const CHIEF_COMPLAINT_MAX_LENGTH = 500;
 
 type VitalTexts = Partial<Record<VitalsField, string>>;
-
-const INPUT_CLASS =
-  "w-full rounded-lg border border-neutral-200 px-2.5 py-1.5 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent";
 
 function formatValue(value: number): string {
   return String(value).replace(".", ",");
@@ -79,7 +79,7 @@ export function TriageFormDialog({
   onClose,
   onSaved,
 }: TriageFormDialogProps) {
-  const idPrefix = useId();
+  const formId = useId();
   const [chiefComplaint, setChiefComplaint] = useState("");
   const [texts, setTexts] = useState<VitalTexts>({});
   const [asksHeadCircumference, setAsksHeadCircumference] = useState(false);
@@ -155,107 +155,73 @@ export function TriageFormDialog({
   }
 
   return (
-    <ModalDialog
-      labelledBy={`${idPrefix}-title`}
+    <DialogFrame
+      title={`Triagem — ${patientDisplayName}`}
+      description="Ctrl+Enter salva. Os valores alterados ficam registrados como correção."
       onClose={onClose}
       busy={isSaving}
-      className="max-w-xl rounded-2xl border-neutral-200 p-4"
+      size="lg"
+      actions={
+        <>
+          <Button data-dialog-dismiss disabled={isSaving} onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" form={formId} variant="primary" loading={isSaving}>
+            Salvar triagem
+          </Button>
+        </>
+      }
     >
       <form
+        id={formId}
         ref={formRef}
         onSubmit={handleSubmit}
         onKeyDown={handleKeyDown}
         onInput={() => {
           touchedRef.current = true;
         }}
-        className="space-y-3"
+        className="flex flex-col gap-4"
         noValidate
       >
-        <div>
-          <h2 id={`${idPrefix}-title`} className="text-sm font-bold text-neutral-900">
-            Triagem — {patientDisplayName}
-          </h2>
-          <p className="text-[11px] text-neutral-500">
-            Ctrl+Enter salva. Os valores alterados ficam registrados como correção.
-          </p>
-        </div>
+        <Field label={CHIEF_COMPLAINT_LABEL}>
+          {(control) => (
+            <textarea
+              {...control}
+              data-autofocus
+              required
+              rows={2}
+              maxLength={CHIEF_COMPLAINT_MAX_LENGTH}
+              value={chiefComplaint}
+              onChange={(event) => setChiefComplaint(event.target.value)}
+            />
+          )}
+        </Field>
 
-        <div>
-          <label
-            htmlFor={`${idPrefix}-complaint`}
-            className="mb-1 block text-[11px] font-semibold text-neutral-900"
-          >
-            {CHIEF_COMPLAINT_LABEL}
-          </label>
-          <textarea
-            id={`${idPrefix}-complaint`}
-            data-autofocus
-            required
-            rows={2}
-            maxLength={CHIEF_COMPLAINT_MAX_LENGTH}
-            value={chiefComplaint}
-            onChange={(event) => setChiefComplaint(event.target.value)}
-            className={INPUT_CLASS}
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {codes.map((code) => {
             const definition = VITAL_SIGN_DEFINITIONS[code];
-            const inputId = `${idPrefix}-${definition.field}`;
             return (
-              <div key={code}>
-                <label
-                  htmlFor={inputId}
-                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
-                >
-                  {definition.labelPt}
-                </label>
-                <input
-                  id={inputId}
-                  type="text"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={texts[definition.field] ?? ""}
-                  onChange={(event) => {
-                    const next = event.target.value;
-                    setTexts((previous) => ({ ...previous, [definition.field]: next }));
-                  }}
-                  className={INPUT_CLASS}
-                />
-              </div>
+              <Field key={code} label={definition.labelPt}>
+                {(control) => (
+                  <input
+                    {...control}
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={texts[definition.field] ?? ""}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setTexts((previous) => ({ ...previous, [definition.field]: next }));
+                    }}
+                  />
+                )}
+              </Field>
             );
           })}
         </div>
 
-        {error !== null && (
-          <p
-            role="alert"
-            className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-900"
-          >
-            {error}
-          </p>
-        )}
-
-        <div className="flex justify-end gap-2 border-t border-neutral-100 pt-2.5">
-          <button
-            type="button"
-            data-dialog-dismiss
-            onClick={onClose}
-            disabled={isSaving}
-            className="inline-flex min-h-8 items-center rounded-lg border border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-900 hover:bg-neutral-50 disabled:opacity-60"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="inline-flex min-h-8 items-center rounded-lg bg-primary-600 px-3.5 text-xs font-semibold text-white hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
-          >
-            {isSaving ? "Salvando..." : "Salvar triagem"}
-          </button>
-        </div>
+        {error !== null && <InlineAlert tone="error">{error}</InlineAlert>}
       </form>
-    </ModalDialog>
+    </DialogFrame>
   );
 }

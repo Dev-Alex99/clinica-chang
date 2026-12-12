@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { TriageFormDialog } from "@/components/shared/triage/triage-form-dialog";
 import type { EncounterQueueItemDto } from "./types";
 
@@ -81,15 +82,14 @@ export function TriageRowButton({
 }) {
   const recorded = encounter.triage?.recorded === true;
   return (
-    <button
-      type="button"
+    <Button
+      size="sm"
       disabled={disabled}
       onClick={onOpen}
       aria-keyshortcuts="Alt+T"
       title="Triagem (Alt+T)"
-      className="inline-flex h-8 items-center justify-center rounded-lg border border-primary-600 bg-white px-2.5 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:opacity-60"
     >
       {recorded ? "Triagem ✓" : "Triagem"}
-    </button>
+    </Button>
   );
 }

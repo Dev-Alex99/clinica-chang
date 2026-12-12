@@ -8,23 +8,22 @@ import { clinicCatalogSchema } from "./types";
 import type { ClinicCatalogDto } from "./types";
 import { Button } from "@/components/ui/button";
 import { TvIcon } from "@/components/ui/icons";
+import { LoadingState } from "@/components/ui/loading-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { SubNav } from "@/components/ui/sub-nav";
 import { apiFetch } from "@/lib/client/api-fetch";
 
-function TabLoading() {
-  return (
-    <p role="status" className="py-8 text-center text-sm text-neutral-600">
-      Carregando...
-    </p>
-  );
+function ViewLoading() {
+  return <LoadingState label="Carregando" rows={4} />;
 }
 
-// The queue is the default tab; the others load on demand.
+// The waiting room is the reception's home; the agenda and the patients load on their routes.
 const AgendaPanel = dynamic(() => import("./agenda-panel").then((module) => module.AgendaPanel), {
-  loading: TabLoading,
+  loading: ViewLoading,
 });
 const PatientPanel = dynamic(
   () => import("./patient-panel").then((module) => module.PatientPanel),
-  { loading: TabLoading },
+  { loading: ViewLoading },
 );
 
 // Pairing the waiting-room TVs is rare: its dialog loads when opened (spec 05, D3).
@@ -33,36 +32,41 @@ const TvPairingModal = dynamic(
   { ssr: false },
 );
 
-type RecepcaoTab = "queue" | "agenda" | "patients";
+/** The reception's sections, each at its own URL (spec 05, ticket 03). */
+export type RecepcaoView = "queue" | "agenda" | "patients";
+
+const SECTIONS = [
+  { href: "/recepcao", label: "Sala de espera" },
+  { href: "/recepcao/agenda", label: "Agenda" },
+  { href: "/recepcao/pacientes", label: "Pacientes" },
+] as const;
+
+const DESCRIPTIONS: Readonly<Record<RecepcaoView, string>> = {
+  queue: "Quem chegou, quem foi chamado e quem está em atendimento.",
+  agenda: "Os horários do dia e da semana, check-in e encaixes.",
+  patients: "Busca, cadastro e ficha dos pacientes.",
+};
 
 const catalogResponseSchema = z.object({
   data: clinicCatalogSchema,
 });
 
 export interface RecepcaoWorkspaceProps {
+  readonly view: RecepcaoView;
   readonly initialCatalog: ClinicCatalogDto;
-  /** A patient to open in the Pacientes tab (`/recepcao?paciente=`). */
+  /** A patient to open in Pacientes (`/recepcao/pacientes?paciente=`). */
   readonly openPatientId?: string | null;
   /** Whether this user may record pre-triage from the queue (clinic setting, spec 03 D3). */
   readonly canRecordTriage: boolean;
 }
 
-const TABS: readonly { readonly id: RecepcaoTab; readonly label: string }[] = [
-  { id: "queue", label: "Sala de Espera" },
-  { id: "agenda", label: "Agenda do Dia" },
-  { id: "patients", label: "Pacientes" },
-];
-
 export function RecepcaoWorkspace({
+  view,
   initialCatalog,
   openPatientId = null,
   canRecordTriage,
 }: RecepcaoWorkspaceProps) {
-  const [activeTab, setActiveTab] = useState<RecepcaoTab>(
-    openPatientId === null ? "queue" : "patients",
-  );
   const [catalog, setCatalog] = useState<ClinicCatalogDto>(initialCatalog);
-  const [queueRefreshSignal, setQueueRefreshSignal] = useState(0);
   const [isTvPairingOpen, setIsTvPairingOpen] = useState(false);
 
   useEffect(() => {
@@ -90,17 +94,13 @@ export function RecepcaoWorkspace({
     })();
   }, [initialCatalog]);
 
-  function handleAppointmentCheckedIn(): void {
-    setQueueRefreshSignal((prev) => prev + 1);
-  }
-
   return (
-    <div>
-      <header className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-2.5">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-xl font-bold tracking-tight text-neutral-900">Recepção</h1>
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Recepção"
+        description={DESCRIPTIONS[view]}
+        actions={
           <Button
-            size="sm"
             icon={<TvIcon />}
             onClick={() => {
               setIsTvPairingOpen(true);
@@ -108,48 +108,13 @@ export function RecepcaoWorkspace({
           >
             TVs da sala de espera
           </Button>
-        </div>
+        }
+        subNav={<SubNav label="Seções da recepção" items={SECTIONS} />}
+      />
 
-        <div
-          role="tablist"
-          aria-label="Seções da recepção"
-          className="flex flex-wrap items-center gap-1.5"
-        >
-          {TABS.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex h-9 items-center rounded-lg px-3.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1 ${
-                  isActive
-                    ? "bg-primary-600 text-white shadow-xs"
-                    : "border border-neutral-200 bg-white text-neutral-900/80 hover:bg-primary-50 hover:text-neutral-900"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-      </header>
-
-      <div>
-        {activeTab === "queue" && (
-          <QueueBoard
-            catalog={catalog}
-            refreshSignal={queueRefreshSignal}
-            canRecordTriage={canRecordTriage}
-          />
-        )}
-        {activeTab === "agenda" && (
-          <AgendaPanel catalog={catalog} onCheckedIn={handleAppointmentCheckedIn} />
-        )}
-        {activeTab === "patients" && <PatientPanel openPatientId={openPatientId} />}
-      </div>
+      {view === "queue" && <QueueBoard catalog={catalog} canRecordTriage={canRecordTriage} />}
+      {view === "agenda" && <AgendaPanel catalog={catalog} />}
+      {view === "patients" && <PatientPanel openPatientId={openPatientId} />}
 
       {isTvPairingOpen && (
         <TvPairingModal

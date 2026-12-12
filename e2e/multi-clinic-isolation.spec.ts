@@ -64,7 +64,11 @@ test("a user of clinic B finds nothing of clinic A, and only a shared link opens
       .getByRole("navigation", { name: "Principal" })
       .getByRole("link", { name: "Recepção" })
       .click();
-    await clinicBUser.getByRole("tab", { name: "Pacientes" }).click();
+    await clinicBUser
+      .getByRole("navigation", { name: "Seções da recepção" })
+      .getByRole("link", { name: "Pacientes" })
+      .click();
+    await expect(clinicBUser).toHaveURL(/\/recepcao\/pacientes$/);
     const patientList = clinicBUser.getByRole("region", { name: "Busca e cadastro de pacientes" });
 
     // The search works in B: its own patient is found by name.

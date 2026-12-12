@@ -33,15 +33,21 @@ interface CheckInOptions {
 async function checkInWithTriage(browser: Browser, options: CheckInOptions): Promise<void> {
   const reception = await signIn(browser, SECRETARY);
   await test.step("the secretary checks the patient in for Clínica Geral", async () => {
-    await reception.getByRole("button", { name: "Check-in Avulso" }).click();
+    await reception.getByRole("button", { name: "Check-in avulso" }).click();
     const walkIn = reception.getByRole("dialog");
-    await walkIn.getByLabel("Paciente *").fill(PATIENT_NAME);
+    await walkIn.getByLabel("Paciente", { exact: true }).fill(PATIENT_NAME);
     await walkIn.getByRole("button", { name: new RegExp(PATIENT_NAME) }).click();
-    await walkIn.getByLabel("Profissional *").selectOption({ label: DOCTOR_NAME });
-    await walkIn.getByLabel("Especialidade *").selectOption({ label: "Clínica Geral" });
-    await walkIn.getByLabel("Consultório / Sala *").selectOption({ label: "Consultório 2" });
-    await walkIn.getByLabel("Prioridade *").selectOption({ label: options.priority ?? "Normal" });
-    await walkIn.getByRole("button", { name: "Confirmar Check-in" }).click();
+    await walkIn.getByLabel("Profissional", { exact: true }).selectOption({ label: DOCTOR_NAME });
+    await walkIn
+      .getByLabel("Especialidade", { exact: true })
+      .selectOption({ label: "Clínica Geral" });
+    await walkIn
+      .getByLabel("Consultório / sala", { exact: true })
+      .selectOption({ label: "Consultório 2" });
+    await walkIn
+      .getByLabel("Prioridade", { exact: true })
+      .selectOption({ label: options.priority ?? "Normal" });
+    await walkIn.getByRole("button", { name: "Confirmar check-in" }).click();
     await expect(walkIn).toBeHidden();
   });
 
