@@ -6,7 +6,6 @@
     "src/components/atendimento/psychology-encounter-workspace.tsx": 610,
     "src/components/financeiro/financeiro-client.tsx": 1631,
     "src/components/recepcao/agenda-panel.tsx": 2947,
-    "src/components/recepcao/patient-panel.tsx": 1726,
     "src/components/recepcao/schedule-config-modal.tsx": 1386,
     "src/components/shared/quick-schedule-modal.tsx": 1056,
     "src/lib/appointments/appointment-service.test.ts": 744,
@@ -97,7 +96,6 @@
     "src/components/atendimento/immunotherapy/immunotherapy-observations.tsx": 2,
     "src/components/financeiro/financeiro-client.tsx": 2,
     "src/components/recepcao/agenda-panel.tsx": 24,
-    "src/components/recepcao/patient-panel.tsx": 14,
     "src/components/recepcao/schedule-config-modal.tsx": 8,
     "src/components/shared/quick-schedule-modal.tsx": 5,
     "src/components/shared/status-badge.tsx": 1
