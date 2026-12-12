@@ -7,7 +7,7 @@ import {
   medicalFormKeySchema,
 } from "@/lib/clinical/specialty-form-key";
 import type { MedicalFormKey } from "@/lib/clinical/specialty-form-key";
-import { CONTROL_CLASS, LABEL_CLASS, RequiredMark } from "./admin-form-styles";
+import { Field } from "@/components/ui/field";
 
 export type SpecialtyRecordDomain = "MEDICAL" | "PSYCHOLOGY";
 
@@ -18,8 +18,6 @@ export function formatSpecialtyForm(spec: { readonly payloadSchemaKey: string })
 }
 
 interface SpecialtyFormFieldsProps {
-  /** Prefix that keeps the control ids unique between the create form and each edit form. */
-  readonly idPrefix: string;
   readonly duration: string;
   readonly onDurationChange: (next: string) => void;
   readonly recordDomain: SpecialtyRecordDomain;
@@ -31,9 +29,9 @@ interface SpecialtyFormFieldsProps {
 /**
  * Duration, record type and — for medical specialties — the "Formulário clínico" the encounter
  * workspace opens. Psychology always uses the isolated psychology record, so it asks no form.
+ * Control names are the API's fields, so a 422 marks the right one.
  */
 export function SpecialtyFormFields({
-  idPrefix,
   duration,
   onDurationChange,
   recordDomain,
@@ -43,65 +41,61 @@ export function SpecialtyFormFields({
 }: SpecialtyFormFieldsProps) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <div>
-        <label htmlFor={`${idPrefix}Duration`} className={LABEL_CLASS}>
-          Duração padrão (min) <RequiredMark />
-        </label>
-        <input
-          id={`${idPrefix}Duration`}
-          type="number"
-          required
-          min={5}
-          max={240}
-          step={5}
-          value={duration}
-          onChange={(e) => onDurationChange(e.target.value)}
-          className={`${CONTROL_CLASS} tabular-nums`}
-        />
-      </div>
+      <Field label="Duração padrão (min)" name="defaultDurationMinutes" required>
+        {(control) => (
+          <input
+            {...control}
+            type="number"
+            min={5}
+            max={240}
+            step={5}
+            value={duration}
+            onChange={(e) => onDurationChange(e.target.value)}
+            className={`${control.className} tabular-nums`}
+          />
+        )}
+      </Field>
 
-      <div>
-        <label htmlFor={`${idPrefix}Domain`} className={LABEL_CLASS}>
-          Tipo de prontuário <RequiredMark />
-        </label>
-        <select
-          id={`${idPrefix}Domain`}
-          value={recordDomain}
-          onChange={(e) => {
-            const value = e.target.value;
-            if (value === "MEDICAL" || value === "PSYCHOLOGY") {
-              onRecordDomainChange(value);
-            }
-          }}
-          className={CONTROL_CLASS}
-        >
-          <option value="MEDICAL">Médico (CRM)</option>
-          <option value="PSYCHOLOGY">Psicológico (CRP)</option>
-        </select>
-      </div>
+      <Field label="Tipo de prontuário" name="recordDomain" required>
+        {(control) => (
+          <select
+            {...control}
+            value={recordDomain}
+            onChange={(e) => {
+              const value = e.target.value;
+              if (value === "MEDICAL" || value === "PSYCHOLOGY") {
+                onRecordDomainChange(value);
+              }
+            }}
+          >
+            <option value="MEDICAL">Médico (CRM)</option>
+            <option value="PSYCHOLOGY">Psicológico (CRP)</option>
+          </select>
+        )}
+      </Field>
 
       {recordDomain === "MEDICAL" && (
         <div className="sm:col-span-2">
-          <label htmlFor={`${idPrefix}FormKey`} className={LABEL_CLASS}>
-            Formulário clínico <RequiredMark />
-          </label>
-          <select
-            id={`${idPrefix}FormKey`}
-            value={formKey}
-            onChange={(e) => {
-              const parsed = medicalFormKeySchema.safeParse(e.target.value);
-              if (parsed.success) {
-                onFormKeyChange(parsed.data);
-              }
-            }}
-            className={CONTROL_CLASS}
-          >
-            {MEDICAL_FORM_KEYS.map((key) => (
-              <option key={key} value={key}>
-                {MEDICAL_FORM_KEY_LABELS[key]}
-              </option>
-            ))}
-          </select>
+          <Field label="Formulário clínico" name="formKey" required>
+            {(control) => (
+              <select
+                {...control}
+                value={formKey}
+                onChange={(e) => {
+                  const parsed = medicalFormKeySchema.safeParse(e.target.value);
+                  if (parsed.success) {
+                    onFormKeyChange(parsed.data);
+                  }
+                }}
+              >
+                {MEDICAL_FORM_KEYS.map((key) => (
+                  <option key={key} value={key}>
+                    {MEDICAL_FORM_KEY_LABELS[key]}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
         </div>
       )}
     </div>

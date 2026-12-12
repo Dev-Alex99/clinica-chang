@@ -170,4 +170,26 @@ describe("TeamSection", () => {
       }),
     ]);
   });
+
+  it("says in pt-BR, next to the field, that `nao-email` is not an e-mail, and sends nothing", async () => {
+    const mutations = fakeAdminApi();
+    const user = userEvent.setup();
+    render(<TeamSection />);
+
+    await user.click(await screen.findByRole("button", { name: "Novo usuário" }));
+    const dialog = screen.getByRole("dialog", { name: "Novo usuário" });
+    await user.type(within(dialog).getByRole("textbox", { name: "Nome completo" }), "Joana Lima");
+    const email = within(dialog).getByRole("textbox", { name: "E-mail" });
+    await user.type(email, "nao-email");
+    await user.type(within(dialog).getByLabelText(/Senha inicial/), "SenhaForte!2026");
+    await user.click(within(dialog).getByRole("button", { name: "Cadastrar usuário" }));
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(email));
+    expect(email.getAttribute("aria-invalid")).toBe("true");
+    const describedBy = (email.getAttribute("aria-describedby") ?? "").split(" ");
+    expect(describedBy.map((id) => document.getElementById(id)?.textContent)).toContain(
+      "Informe um e-mail válido (ex.: nome@clinica.com.br).",
+    );
+    expect(mutations).toEqual([]);
+  });
 });

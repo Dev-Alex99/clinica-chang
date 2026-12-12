@@ -1,10 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { extractApiErrorMessage } from "@/components/admin/admin-api-errors";
 import { Button } from "@/components/ui/button";
-import { InlineAlert } from "@/components/ui/inline-alert";
+import { Field } from "@/components/ui/field";
+import { Form } from "@/components/ui/form";
+import type { FormErrors } from "@/components/ui/form";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { fieldErrorsFromApiError } from "@/lib/client/validation-details";
 import {
   DEFAULT_MEDICAL_FORM_KEY,
   formKeyForPayloadSchemaKey,
@@ -13,7 +16,6 @@ import { specialtyMutationResponseSchema } from "./specialty-dto";
 import type { SpecialtyDto } from "./specialty-dto";
 import { SpecialtyFormFields } from "./specialty-form-fields";
 import type { SpecialtyRecordDomain } from "./specialty-form-fields";
-import { CONTROL_CLASS, HINT_CLASS, LABEL_CLASS, RequiredMark } from "./admin-form-styles";
 
 interface SpecialtyEditFormProps {
   readonly spec: SpecialtyDto;
@@ -46,9 +48,9 @@ export function SpecialtyEditForm({ spec, onCancel, onSaved }: SpecialtyEditForm
   );
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
+  async function handleSubmit(): Promise<void> {
     if (isSaving) {
       return;
     }
@@ -57,21 +59,24 @@ export function SpecialtyEditForm({ spec, onCancel, onSaved }: SpecialtyEditForm
     const durationNum = Number.parseInt(duration, 10);
     const followUp = parseFollowUpDays(followUpDays);
 
+    const errors: Record<string, string> = {};
     if (trimmedName.length < 2) {
-      setError("Informe o nome da especialidade (mínimo de 2 caracteres).");
-      return;
+      errors.name = "Informe o nome da especialidade (mínimo de 2 caracteres).";
     }
     if (!Number.isInteger(durationNum) || durationNum < 5 || durationNum > 240) {
-      setError("A duração padrão deve estar entre 5 e 240 minutos.");
-      return;
+      errors.defaultDurationMinutes = "A duração padrão deve estar entre 5 e 240 minutos.";
     }
     if (followUp === "invalid") {
-      setError("O retorno padrão deve estar entre 1 e 3650 dias, ou ficar em branco.");
+      errors.defaultFollowUpDays =
+        "O retorno padrão deve estar entre 1 e 3650 dias, ou ficar em branco.";
+    }
+    setError(null);
+    setFieldErrors(errors);
+    if (followUp === "invalid" || Object.keys(errors).length > 0) {
       return;
     }
 
     setIsSaving(true);
-    setError(null);
 
     try {
       const response = await apiFetch(`/api/v1/admin/specialties/${encodeURIComponent(spec.id)}`, {
@@ -99,6 +104,7 @@ export function SpecialtyEditForm({ spec, onCancel, onSaved }: SpecialtyEditForm
       }
       if (!response.ok) {
         setError(extractApiErrorMessage(json, "Não foi possível atualizar a especialidade."));
+        setFieldErrors(fieldErrorsFromApiError(json));
         return;
       }
 
@@ -111,35 +117,29 @@ export function SpecialtyEditForm({ spec, onCancel, onSaved }: SpecialtyEditForm
   }
 
   return (
-    <form
+    <Form
       aria-label="Editar especialidade"
-      onSubmit={(event) => {
-        void handleSubmit(event);
-      }}
+      errors={fieldErrors}
+      error={error}
+      onSubmit={handleSubmit}
       className="flex flex-col gap-4 rounded-lg border border-primary-600 bg-neutral-50 p-4"
     >
       <h3 className="text-sm font-semibold text-neutral-900">Editar {spec.namePt}</h3>
 
-      {error === null ? null : <InlineAlert tone="error">{error}</InlineAlert>}
-
-      <div>
-        <label htmlFor={`editSpecialtyName-${spec.id}`} className={LABEL_CLASS}>
-          Nome <RequiredMark />
-        </label>
-        <input
-          id={`editSpecialtyName-${spec.id}`}
-          type="text"
-          required
-          minLength={2}
-          maxLength={120}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className={CONTROL_CLASS}
-        />
-      </div>
+      <Field label="Nome" name="name" required>
+        {(control) => (
+          <input
+            {...control}
+            type="text"
+            minLength={2}
+            maxLength={120}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        )}
+      </Field>
 
       <SpecialtyFormFields
-        idPrefix={`editSpecialty-${spec.id}-`}
         duration={duration}
         onDurationChange={setDuration}
         recordDomain={recordDomain}
@@ -148,27 +148,25 @@ export function SpecialtyEditForm({ spec, onCancel, onSaved }: SpecialtyEditForm
         onFormKeyChange={setFormKey}
       />
 
-      <div>
-        <label htmlFor={`editSpecialtyFollowUp-${spec.id}`} className={LABEL_CLASS}>
-          Retorno padrão (dias)
-        </label>
-        <input
-          id={`editSpecialtyFollowUp-${spec.id}`}
-          type="number"
-          min={1}
-          max={3650}
-          step={1}
-          inputMode="numeric"
-          placeholder="Sem retorno padrão"
-          aria-describedby={`editSpecialtyFollowUpHint-${spec.id}`}
-          value={followUpDays}
-          onChange={(e) => setFollowUpDays(e.target.value)}
-          className={CONTROL_CLASS}
-        />
-        <p id={`editSpecialtyFollowUpHint-${spec.id}`} className={HINT_CLASS}>
-          Proposto ao finalizar o atendimento quando o médico não informa outro prazo.
-        </p>
-      </div>
+      <Field
+        label="Retorno padrão (dias)"
+        name="defaultFollowUpDays"
+        hint="Proposto ao finalizar o atendimento quando o médico não informa outro prazo."
+      >
+        {(control) => (
+          <input
+            {...control}
+            type="number"
+            min={1}
+            max={3650}
+            step={1}
+            inputMode="numeric"
+            placeholder="Sem retorno padrão"
+            value={followUpDays}
+            onChange={(e) => setFollowUpDays(e.target.value)}
+          />
+        )}
+      </Field>
 
       <div className="flex items-center justify-end gap-2">
         <Button size="sm" disabled={isSaving} onClick={onCancel}>
@@ -178,6 +176,6 @@ export function SpecialtyEditForm({ spec, onCancel, onSaved }: SpecialtyEditForm
           Salvar
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }

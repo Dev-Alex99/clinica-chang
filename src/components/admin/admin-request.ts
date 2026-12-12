@@ -3,11 +3,19 @@
 import { useCallback, useEffect, useState } from "react";
 import type { z } from "zod";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { fieldErrorsFromApiError } from "@/lib/client/validation-details";
+import type { FieldErrors } from "@/lib/client/validation-details";
 import { extractApiErrorMessage } from "./admin-api-errors";
 
 export type AdminResult<T> =
   | { readonly ok: true; readonly data: T }
-  | { readonly ok: false; readonly status: number; readonly message: string };
+  | {
+      readonly ok: false;
+      readonly status: number;
+      readonly message: string;
+      /** A 422's per-field messages, keyed by the API path (the control's `name`). */
+      readonly fieldErrors: FieldErrors;
+    };
 
 type Schema<T> = z.ZodType<T, z.ZodTypeDef, unknown>;
 
@@ -39,15 +47,16 @@ export async function adminRequest<T>(
         ok: false,
         status: response.status,
         message: extractApiErrorMessage(json, fallback),
+        fieldErrors: fieldErrorsFromApiError(json),
       };
     }
     const parsed = schema.safeParse(json);
     return parsed.success
       ? { ok: true, data: parsed.data }
-      : { ok: false, status: response.status, message: fallback };
+      : { ok: false, status: response.status, message: fallback, fieldErrors: {} };
   } catch (error: unknown) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
-    return { ok: false, status: 0, message: NETWORK_ERROR };
+    return { ok: false, status: 0, message: NETWORK_ERROR, fieldErrors: {} };
   }
 }
 

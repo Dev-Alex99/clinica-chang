@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { FormEvent, FormHTMLAttributes, ReactNode } from "react";
+import type { FormEvent, FormHTMLAttributes, ReactNode, Ref } from "react";
 import type { FieldErrors } from "@/lib/client/validation-details";
 import { constraintMessage, controlLabel, isValidatable } from "./form-constraints";
 import { InlineAlert } from "./inline-alert";
@@ -44,6 +44,7 @@ export interface FormProps extends Omit<
    * first field left with an error, or to the summary.
    */
   readonly onSubmit: (event: FormEvent<HTMLFormElement>) => void | Promise<void>;
+  readonly ref?: Ref<HTMLFormElement> | undefined;
   readonly children: ReactNode;
 }
 
@@ -80,10 +81,19 @@ export function Form({
   onSubmit,
   onInput,
   onChange,
+  ref: externalRef,
   children,
   ...rest
 }: FormProps) {
   const formRef = useRef<HTMLFormElement>(null);
+  const setFormRef = useCallback(
+    (node: HTMLFormElement | null) => {
+      formRef.current = node;
+      if (typeof externalRef === "function") externalRef(node);
+      else if (externalRef !== undefined && externalRef !== null) externalRef.current = node;
+    },
+    [externalRef],
+  );
   const summaryRef = useRef<HTMLDivElement>(null);
   const [attempted, setAttempted] = useState(false);
   // Constraint failures found by the kit, per control; rechecked as the user edits.
@@ -212,7 +222,7 @@ export function Form({
     <FormContext.Provider value={context}>
       <form
         {...rest}
-        ref={formRef}
+        ref={setFormRef}
         noValidate
         onSubmit={(event) => {
           void handleSubmit(event);

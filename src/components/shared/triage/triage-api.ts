@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { fieldErrorsFromApiError } from "@/lib/client/validation-details";
+import type { FieldErrors } from "@/lib/client/validation-details";
 import { VITAL_FLAGS } from "@/lib/clinical/vital-flags";
 import { VITAL_SIGN_CODES, VITAL_SIGN_DEFINITIONS } from "@/lib/clinical/vital-sign-codes";
 import type { VitalsField } from "@/lib/clinical/vital-sign-codes";
@@ -74,7 +76,8 @@ export function triageUrl(encounterId: string): string {
 }
 
 export type TriageApiResult<T> =
-  { readonly ok: true; readonly data: T } | { readonly ok: false; readonly message: string };
+  | { readonly ok: true; readonly data: T }
+  | { readonly ok: false; readonly message: string; readonly fieldErrors: FieldErrors };
 
 async function readResult<T>(
   response: Response,
@@ -84,10 +87,16 @@ async function readResult<T>(
   const body: unknown = await response.json().catch(() => null);
   if (response.ok) {
     const parsed = schema.safeParse(body);
-    return parsed.success ? { ok: true, data: parsed.data.data } : { ok: false, message: fallback };
+    return parsed.success
+      ? { ok: true, data: parsed.data.data }
+      : { ok: false, message: fallback, fieldErrors: {} };
   }
   const error = errorResponseSchema.safeParse(body);
-  return { ok: false, message: error.success ? error.data.error.message : fallback };
+  return {
+    ok: false,
+    message: error.success ? error.data.error.message : fallback,
+    fieldErrors: fieldErrorsFromApiError(body),
+  };
 }
 
 export async function fetchEncounterTriage(
@@ -105,7 +114,7 @@ export async function fetchEncounterTriage(
       "Não foi possível carregar a triagem.",
     );
   } catch {
-    return { ok: false, message: "Erro de conexão ao carregar a triagem." };
+    return { ok: false, message: "Erro de conexão ao carregar a triagem.", fieldErrors: {} };
   }
 }
 
@@ -131,6 +140,6 @@ export async function saveEncounterTriage(
       "Não foi possível salvar a triagem.",
     );
   } catch {
-    return { ok: false, message: "Erro de conexão ao salvar a triagem." };
+    return { ok: false, message: "Erro de conexão ao salvar a triagem.", fieldErrors: {} };
   }
 }

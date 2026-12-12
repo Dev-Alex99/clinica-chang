@@ -230,7 +230,11 @@ describe("ratchets.json merge driver", () => {
       { ...BASE, maxLines: { ...BASE.maxLines, "src/c.tsx": 650 } },
     );
     expect(adopted.status, adopted.output).toBe(0);
-    expect(readRatchets().nativeValidation).toEqual({ "src/a.tsx": 3, "src/b.tsx": 1 });
+    expect(readRatchets()).toEqual({
+      maxLines: { "src/a.tsx": 900, "src/b.tsx": 800, "src/c.tsx": 650 },
+      apiJsonCasts: BASE.apiJsonCasts,
+      nativeValidation: { "src/a.tsx": 3, "src/b.tsx": 1 },
+    });
   });
 
   it("lowers the native-validation list per file when both sides have it", () => {

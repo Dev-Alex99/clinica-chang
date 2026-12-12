@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState } from "react";
-import type { FormEvent } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { Form } from "@/components/ui/form";
+import type { FormErrors } from "@/components/ui/form";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { LoadingState } from "@/components/ui/loading-state";
 import { Panel } from "@/components/ui/panel";
@@ -222,10 +223,9 @@ export function ClinicSettingsPanel() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [feedback, setFeedback] = useState<{
-    readonly kind: "success" | "error";
-    readonly message: string;
-  } | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
 
   const applySettings = useCallback((next: ClinicSettingsDto) => {
     setSettings(next);
@@ -248,13 +248,14 @@ export function ClinicSettingsPanel() {
     };
   }, [applySettings]);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
+  async function handleSubmit(): Promise<void> {
     if (isSaving) {
       return;
     }
     setIsSaving(true);
     setFeedback(null);
+    setSaveError(null);
+    setFieldErrors({});
     const result = await adminRequest(
       "/api/v1/admin/settings",
       clinicSettingsResponseSchema,
@@ -263,14 +264,12 @@ export function ClinicSettingsPanel() {
     );
     setIsSaving(false);
     if (!result.ok) {
-      setFeedback({ kind: "error", message: result.message });
+      setSaveError(result.message);
+      setFieldErrors(result.fieldErrors);
       return;
     }
     applySettings(result.data.settings);
-    setFeedback({
-      kind: "success",
-      message: "Dados atualizados — os novos PDFs já usarão estas informações.",
-    });
+    setFeedback("Dados atualizados — os novos PDFs já usarão estas informações.");
   }
 
   if (isLoading) {
@@ -286,11 +285,11 @@ export function ClinicSettingsPanel() {
   }
 
   return (
-    <form
+    <Form
       aria-label="Dados da clínica"
-      onSubmit={(event) => {
-        void handleSubmit(event);
-      }}
+      errors={fieldErrors}
+      error={saveError}
+      onSubmit={handleSubmit}
       className="flex flex-col gap-6"
     >
       <Panel title="Dados impressos nos documentos">
@@ -302,13 +301,16 @@ export function ClinicSettingsPanel() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {FIELDS.map((field) => (
               <div key={field.name} className={field.wide === true ? "sm:col-span-2" : undefined}>
-                <Field label={field.label} hint={field.hint}>
+                <Field
+                  label={field.label}
+                  name={field.name}
+                  required={field.required === true}
+                  hint={field.hint}
+                >
                   {(control) => (
                     <input
                       {...control}
-                      name={field.name}
                       type={field.type ?? "text"}
-                      required={field.required === true}
                       maxLength={field.maxLength}
                       autoComplete={field.autoComplete}
                       inputMode={field.inputMode}
@@ -344,11 +346,7 @@ export function ClinicSettingsPanel() {
       </Panel>
 
       <div className="flex flex-col gap-3">
-        {feedback === null ? null : (
-          <InlineAlert tone={feedback.kind === "success" ? "success" : "error"}>
-            {feedback.message}
-          </InlineAlert>
-        )}
+        {feedback === null ? null : <InlineAlert tone="success">{feedback}</InlineAlert>}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-neutral-600">
             {settings === null
@@ -360,6 +358,6 @@ export function ClinicSettingsPanel() {
           </Button>
         </div>
       </div>
-    </form>
+    </Form>
   );
 }

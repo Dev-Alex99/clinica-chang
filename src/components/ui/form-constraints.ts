@@ -65,7 +65,9 @@ export function constraintMessage(control: ValidatableControl): string | undefin
   if (control instanceof HTMLInputElement) {
     if (validity.rangeUnderflow) return `Informe um valor a partir de ${formatNumber(control.min)}.`;
     if (validity.rangeOverflow) return `Informe um valor até ${formatNumber(control.max)}.`;
-    if (validity.stepMismatch) return "Informe um valor válido para este campo.";
+    if (validity.stepMismatch) {
+      return `Use valores de ${formatNumber(control.step)} em ${formatNumber(control.step)}.`;
+    }
     if (validity.patternMismatch) {
       return control.title.length > 0 ? control.title : "Valor em formato inválido.";
     }
@@ -74,8 +76,28 @@ export function constraintMessage(control: ValidatableControl): string | undefin
   return undefined;
 }
 
-/** The visible name of a control, without the decorative required mark, for the summary. */
+function visibleText(element: Element): string {
+  const copy = element.cloneNode(true);
+  if (!(copy instanceof Element)) return "";
+  for (const hidden of Array.from(copy.querySelectorAll('[aria-hidden="true"]'))) {
+    hidden.remove();
+  }
+  return (copy.textContent ?? "").trim();
+}
+
+/**
+ * The visible name of a control, without the decorative required mark, for the summary. A
+ * checkbox or radio is one option of a group: the group's legend names it.
+ */
 export function controlLabel(control: HTMLElement): string | null {
+  const groupLegend =
+    control instanceof HTMLInputElement && (control.type === "checkbox" || control.type === "radio")
+      ? control.closest("fieldset")?.querySelector("legend")
+      : null;
+  if (groupLegend !== null && groupLegend !== undefined) {
+    const text = visibleText(groupLegend);
+    if (text.length > 0) return text;
+  }
   const label =
     control instanceof HTMLInputElement ||
     control instanceof HTMLSelectElement ||
@@ -83,17 +105,9 @@ export function controlLabel(control: HTMLElement): string | null {
       ? control.labels?.[0]
       : undefined;
   if (label !== undefined) {
-    const copy = label.cloneNode(true);
-    if (copy instanceof HTMLElement) {
-      for (const hidden of Array.from(copy.querySelectorAll('[aria-hidden="true"]'))) {
-        hidden.remove();
-      }
-      const text = copy.textContent.trim();
-      if (text.length > 0) return text;
-    }
+    const text = visibleText(label);
+    if (text.length > 0) return text;
   }
   const ariaLabel = control.getAttribute("aria-label");
-  if (ariaLabel !== null && ariaLabel.length > 0) return ariaLabel;
-  const legend = control.closest("fieldset")?.querySelector("legend")?.textContent.trim();
-  return legend !== undefined && legend.length > 0 ? legend : null;
+  return ariaLabel !== null && ariaLabel.length > 0 ? ariaLabel : null;
 }

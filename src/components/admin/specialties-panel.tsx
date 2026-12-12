@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import type { FormEvent } from "react";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Field } from "@/components/ui/field";
+import { Form } from "@/components/ui/form";
+import type { FormErrors } from "@/components/ui/form";
 import { CheckCircleIcon, PlusIcon, XCircleIcon } from "@/components/ui/icons";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { LoadingState } from "@/components/ui/loading-state";
@@ -12,7 +14,6 @@ import { Panel } from "@/components/ui/panel";
 import { DEFAULT_MEDICAL_FORM_KEY } from "@/lib/clinical/specialty-form-key";
 import { ActiveBadge, TagBadge } from "./admin-badges";
 import { ConfirmActionDialog, DeleteRecordDialog } from "./admin-confirm-dialogs";
-import { CONTROL_CLASS, LABEL_CLASS, RequiredMark } from "./admin-form-styles";
 import { adminRequest } from "./admin-request";
 import { formatSpecialtyFollowUp, specialtyMutationResponseSchema } from "./specialty-dto";
 import type { SpecialtyDto } from "./specialty-dto";
@@ -49,22 +50,23 @@ function CreateSpecialtyForm({
   const [formKey, setFormKey] = useState(DEFAULT_MEDICAL_FORM_KEY);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
 
-  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
+  async function submit(): Promise<void> {
     if (saving) return;
     const trimmedName = name.trim();
     const minutes = Number.parseInt(duration, 10);
+    const errors: Record<string, string> = {};
     if (trimmedName.length < 2) {
-      setError("Informe o nome da especialidade (mínimo de 2 caracteres).");
-      return;
+      errors.name = "Informe o nome da especialidade (mínimo de 2 caracteres).";
     }
     if (!Number.isInteger(minutes) || minutes < 5 || minutes > 240) {
-      setError("A duração padrão deve estar entre 5 e 240 minutos.");
-      return;
+      errors.defaultDurationMinutes = "A duração padrão deve estar entre 5 e 240 minutos.";
     }
-    setSaving(true);
     setError(null);
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+    setSaving(true);
     const result = await adminRequest(
       "/api/v1/admin/specialties",
       specialtyMutationResponseSchema,
@@ -81,39 +83,37 @@ function CreateSpecialtyForm({
       },
     );
     setSaving(false);
-    if (result.ok) onCreated(result.data.data);
-    else setError(result.message);
+    if (result.ok) {
+      onCreated(result.data.data);
+    } else {
+      setError(result.message);
+      setFieldErrors(result.fieldErrors);
+    }
   }
 
   return (
-    <form
+    <Form
       aria-label="Nova especialidade"
-      onSubmit={(event) => {
-        void submit(event);
-      }}
+      errors={fieldErrors}
+      error={error}
+      onSubmit={submit}
       className="flex flex-col gap-4 rounded-lg border border-primary-600 bg-neutral-50 p-4"
     >
       <h3 className="text-sm font-semibold text-neutral-900">Nova especialidade</h3>
-      {error === null ? null : <InlineAlert tone="error">{error}</InlineAlert>}
-      <div>
-        <label htmlFor="newSpecialtyName" className={LABEL_CLASS}>
-          Nome
-          <RequiredMark />
-        </label>
-        <input
-          id="newSpecialtyName"
-          type="text"
-          required
-          minLength={2}
-          maxLength={120}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          placeholder="Ex.: Cardiologia"
-          className={CONTROL_CLASS}
-        />
-      </div>
+      <Field label="Nome" name="name" required>
+        {(control) => (
+          <input
+            {...control}
+            type="text"
+            minLength={2}
+            maxLength={120}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Ex.: Cardiologia"
+          />
+        )}
+      </Field>
       <SpecialtyFormFields
-        idPrefix="newSpecialty"
         duration={duration}
         onDurationChange={setDuration}
         recordDomain={recordDomain}
@@ -129,7 +129,7 @@ function CreateSpecialtyForm({
           Salvar
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }
 
