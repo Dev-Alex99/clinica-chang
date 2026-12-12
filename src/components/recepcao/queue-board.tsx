@@ -391,7 +391,12 @@ export function QueueBoard({
           >
             Atualizar
           </Button>
-          <Button variant="primary" icon={<PlusIcon size="sm" />} onClick={openWalkIn}>
+          <Button
+            variant="primary"
+            data-tour="walk-in-check-in"
+            icon={<PlusIcon size="sm" />}
+            onClick={openWalkIn}
+          >
             Check-in avulso
           </Button>
         </div>

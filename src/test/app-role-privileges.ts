@@ -23,6 +23,8 @@ const READ_WRITE: readonly TablePrivilege[] = ["SELECT", "INSERT", "UPDATE", "DE
 const APPEND_ONLY: readonly TablePrivilege[] = ["SELECT", "INSERT"];
 /** Global catalogues: only migrations change them. */
 const READ_ONLY: readonly TablePrivilege[] = ["SELECT"];
+/** Upserted, never deleted by the app (an account removed from the platform cascades). */
+const UPSERT_ONLY: readonly TablePrivilege[] = ["SELECT", "INSERT", "UPDATE"];
 
 /** Tables and views of `public`; one missing here must give the app role nothing. */
 export const APP_ROLE_TABLE_PRIVILEGES: ReadonlyMap<string, readonly TablePrivilege[]> = new Map([
@@ -69,6 +71,7 @@ export const APP_ROLE_TABLE_PRIVILEGES: ReadonlyMap<string, readonly TablePrivil
   ["patient_onboarding_links", READ_WRITE],
   ["patients", READ_WRITE],
   ["payments", READ_WRITE],
+  ["product_tour_progress", UPSERT_ONLY],
   ["professional_schedules", READ_WRITE],
   ["professional_specialties", READ_WRITE],
   ["professionals", READ_WRITE],

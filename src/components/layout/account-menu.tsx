@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import {
   ArrowLeftRightIcon,
   ChevronDownIcon,
+  CompassIcon,
   KeyboardIcon,
   KeyIcon,
   LockIcon,
@@ -22,6 +23,7 @@ export interface AccountMenuProps {
   readonly onChangePassword: () => void;
   readonly onMfaSettings: () => void;
   readonly onShortcuts: () => void;
+  readonly onReviewTour: () => void;
   readonly onLock: () => void;
   readonly onLogout: () => void;
 }
@@ -88,6 +90,7 @@ export function AccountMenu({
   onChangePassword,
   onMfaSettings,
   onShortcuts,
+  onReviewTour,
   onLock,
   onLogout,
 }: AccountMenuProps) {
@@ -178,6 +181,7 @@ export function AccountMenu({
             shortcut="?"
             onSelect={choose(onShortcuts)}
           />
+          <MenuButton icon={<CompassIcon />} label="Rever o tour" onSelect={choose(onReviewTour)} />
           <MenuButton icon={<LockIcon />} label="Bloquear tela" onSelect={choose(onLock)} />
         </ul>
         <ul className="border-t border-neutral-200 pt-1">

@@ -245,6 +245,84 @@
   }
 }
 
+/*
+ * ProductTour (src/components/ui/product-tour.tsx): a modal <dialog> over the whole viewport. The
+ * spotlight's huge spread shadow is the scrim, so the highlighted element stays bright; without a
+ * target the scrim is a plain layer. The card sits under or over the target, centred, or as a
+ * sheet at the bottom below 640 px (the component sets `data-placement`).
+ */
+.ui-tour {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+.ui-tour::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+
+.ui-tour-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgb(20 26 24 / 0.45);
+}
+
+.ui-tour-spotlight {
+  position: absolute;
+  border-radius: var(--radius-lg);
+  box-shadow:
+    0 0 0 2px var(--color-white),
+    0 0 0 200vmax rgb(20 26 24 / 0.45);
+  pointer-events: none;
+}
+
+.ui-tour-card {
+  position: absolute;
+  width: min(23rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  overflow-y: auto;
+}
+
+.ui-tour-card[data-placement="centered"] {
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+}
+
+.ui-tour-card[data-placement="sheet"] {
+  inset: auto 0.75rem 0.75rem;
+  width: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The one moving part: the spotlight glides from one element to the next. */
+  .ui-tour-spotlight {
+    transition-property: top, left, width, height;
+    transition-duration: 0.32s;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .ui-tour-card {
+    transition:
+      opacity 0.18s ease-out,
+      transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+
+    @starting-style {
+      opacity: 0;
+      transform: translateY(0.25rem);
+    }
+  }
+}
+
 /* The account menu (src/components/layout/account-menu.tsx): under the app bar, at its right edge. */
 .app-account-menu {
   position: fixed;

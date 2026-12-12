@@ -470,6 +470,13 @@
       "when": 1797112687745,
       "tag": "0066_patient_search_unaccent",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797114451014,
+      "tag": "0067_product_tour_progress",
+      "breakpoints": true
     }
   ]
 }

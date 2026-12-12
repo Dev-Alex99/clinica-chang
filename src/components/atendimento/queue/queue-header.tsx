@@ -38,6 +38,7 @@ export function QueueHeader({
       actions={
         <Button
           variant="primary"
+          data-tour="call-next"
           icon={<MegaphoneIcon size="sm" />}
           disabled={!canCallNext}
           onClick={onCallNext}

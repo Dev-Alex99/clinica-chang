@@ -51,6 +51,7 @@ export function RecepcaoWorkspace({ view, children }: RecepcaoWorkspaceProps) {
         actions={
           <Button
             icon={<TvIcon />}
+            data-tour="tv-pairing"
             onClick={() => {
               setIsTvPairingOpen(true);
             }}
