@@ -23,45 +23,64 @@ export function watchLostFocus(): void {
     return (label?.textContent ?? dialog.getAttribute("aria-label") ?? "").trim();
   }
 
+  function openDialogsIn(node: Node): Element[] {
+    if (!(node instanceof Element)) {
+      return [];
+    }
+    const self = node.matches("dialog[open]") ? [node] : [];
+    return [...self, ...Array.from(node.querySelectorAll("dialog[open]"))];
+  }
+
+  /** The route each open dialog opened on. */
+  const openedOn = new WeakMap<Element, string>();
+
+  interface ClosedDialog {
+    readonly name: string;
+    readonly path: string | undefined;
+  }
+
   /** Dialogs that were open and closed (or left the page open); closed ones are no news. */
-  function closedDialogs(records: readonly MutationRecord[]): string[] {
-    const names: string[] = [];
+  function closedDialogs(records: readonly MutationRecord[]): ClosedDialog[] {
+    const closed: ClosedDialog[] = [];
+    const close = (dialog: Element): void => {
+      closed.push({ name: dialogName(dialog), path: openedOn.get(dialog) });
+    };
     for (const record of records) {
+      const target = record.target;
       if (record.type === "attributes") {
-        const target = record.target;
-        if (
-          target instanceof HTMLDialogElement &&
-          record.oldValue !== null &&
-          !target.hasAttribute("open")
-        ) {
-          names.push(dialogName(target));
+        if (!(target instanceof HTMLDialogElement)) {
+          continue;
+        }
+        if (target.hasAttribute("open")) {
+          openedOn.set(target, window.location.pathname);
+        } else if (record.oldValue !== null) {
+          close(target);
         }
         continue;
       }
-      for (const node of Array.from(record.removedNodes)) {
-        if (!(node instanceof Element)) {
-          continue;
+      for (const node of Array.from(record.addedNodes)) {
+        for (const dialog of openDialogsIn(node)) {
+          openedOn.set(dialog, window.location.pathname);
         }
-        const dialogs = node.matches("dialog[open]")
-          ? [node]
-          : Array.from(node.querySelectorAll("dialog[open]"));
-        names.push(...dialogs.map(dialogName));
       }
+      Array.from(record.removedNodes).flatMap(openDialogsIn).forEach(close);
     }
-    return names;
+    return closed;
   }
 
   const observer = new MutationObserver((records) => {
-    const names = closedDialogs(records);
-    if (names.length === 0) {
+    // A dialog that closed because the route changed (a sign-out, a redirect) leaves the focus
+    // to the new page: only dialogs closed on the route they opened on count.
+    const onSameRoute = (dialog: ClosedDialog): boolean => dialog.path === window.location.pathname;
+    const closed = closedDialogs(records).filter(onSameRoute);
+    if (closed.length === 0) {
       return;
     }
-    const path = window.location.pathname;
     window.setTimeout(() => {
       const lost = document.activeElement === null || document.activeElement === document.body;
       const stillOpen = document.querySelector("dialog[open]") !== null;
-      if (lost && !stillOpen && window.location.pathname === path) {
-        window.__reportLostFocus?.(names.join(", "));
+      if (lost && !stillOpen && closed.every(onSameRoute)) {
+        window.__reportLostFocus?.(closed.map((dialog) => dialog.name).join(", "));
       }
     }, SETTLE_MS);
   });
