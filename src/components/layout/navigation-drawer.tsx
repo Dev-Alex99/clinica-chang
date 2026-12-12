@@ -12,7 +12,6 @@ export interface NavigationDrawerProps {
   readonly groups: readonly NavGroup[];
   readonly pathname: string;
   readonly clinicName: string;
-  readonly onSearch: () => void;
   readonly onClose: () => void;
   /** The Menu button, which gets the focus back when the drawer closes. */
   readonly returnFocusRef: RefObject<HTMLElement | null>;
@@ -39,7 +38,6 @@ export function NavigationDrawer({
   groups,
   pathname,
   clinicName,
-  onSearch,
   onClose,
   returnFocusRef,
 }: NavigationDrawerProps) {
@@ -117,10 +115,6 @@ export function NavigationDrawer({
                 entries={group.entries}
                 pathname={pathname}
                 variant="drawer"
-                onSearch={() => {
-                  onClose();
-                  onSearch();
-                }}
                 onNavigate={onClose}
               />
             </ul>

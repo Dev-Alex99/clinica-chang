@@ -133,4 +133,19 @@ test("reception checks a patient in and the doctor records a SOAP note and issue
     expect(pdf.headers()["content-type"]).toContain("application/pdf");
     expect((await pdf.body()).subarray(0, 5).toString("latin1")).toBe("%PDF-");
   });
+
+  await test.step("the doctor finds the patient in Meus pacientes and opens the chart", async () => {
+    await doctor.setViewportSize({ width: 1440, height: 900 });
+    await doctor
+      .getByRole("navigation", { name: "Principal" })
+      .getByRole("link", { name: "Pacientes" })
+      .click();
+    await expect(doctor).toHaveURL(/\/pacientes$/);
+    await expect(doctor.getByRole("heading", { level: 1, name: "Meus pacientes" })).toBeVisible();
+
+    const patients = doctor.getByRole("table", { name: "Pacientes atendidos" });
+    await patients.getByRole("link", { name: PATIENT_NAME }).click();
+    await expect(doctor).toHaveURL(/\/pacientes\/[0-9a-f-]+\/prontuario$/);
+    await expect(doctor.getByRole("heading", { level: 1, name: PATIENT_NAME })).toBeVisible();
+  });
 });

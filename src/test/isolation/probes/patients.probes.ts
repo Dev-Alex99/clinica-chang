@@ -9,6 +9,7 @@ import {
   listDailyPayments,
   listServicePrices,
 } from "@/lib/finance/finance-service";
+import { listMyPatients } from "@/lib/patients/my-patients-service";
 import { exportPatientIntegralProntuarioPdf } from "@/lib/patients/prontuario-export";
 import { createPatient, getPatientById, updatePatient } from "@/lib/patients/patient-service";
 import { searchPatients } from "@/lib/patients/patient-search";
@@ -32,6 +33,18 @@ export const PATIENT_PROBES: readonly ServiceProbe[] = [
     scenario: "searches by the other clinic's patient name",
     expect: "noLeak",
     run: (w) => searchPatients(w.scope, w.actors.secretary, { q: w.targetTag }, META),
+  },
+  {
+    operation: listMyPatients,
+    scenario: "lists the doctor's attended patients, searching the other clinic's name",
+    expect: "noLeak",
+    run: (w) => listMyPatients(w.scope, w.actors.doctor, { period: "90", q: w.targetTag }, META),
+  },
+  {
+    operation: listMyPatients,
+    scenario: "lists the psychologist's attended patients",
+    expect: "noLeak",
+    run: (w) => listMyPatients(w.scope, w.actors.psychologist, { period: "90" }, META),
   },
   {
     operation: getPatientById,
