@@ -85,7 +85,8 @@ Estas normas no dependen solo de la disciplina:
 - Si un archivo figura en ambos lados, queda el tope **menor** de los dos. El resultado nunca sube un tope.
 - Si un archivo falta en alguno de los lados, se elimina, porque ese lado ya pagó la deuda. Por la misma razón no se adopta una entrada que solo añadió un lado (por ejemplo, un *rebaseline*). Si hace falta, quien aprueba los *rebaselines* lo repite tras el merge.
 - Si un lado no tiene la sección `rawDbImports` (una rama anterior a esa regla), se conserva la del otro lado. Por la misma razón, `pnpm lint:ratchets` registra la deuda actual cuando la sección aún no existe, y el chequeo de CI solo compara esa sección cuando el *merge-base* ya la tenía.
-- Si algún lado no es un `ratchets.json` válido, el *driver* falla y git marca el conflicto de la forma habitual.
+- Git ejecuta la copia del *driver* del lado propio (el árbol de trabajo antes del merge), que puede no conocer una sección que trae la otra rama. Por eso el *driver* fusiona cualquier sección con la misma regla y no valida sus nombres; la validación estricta la hace `parseRatchets` al cargar el lint ya fusionado. Una regla nueva con trinquete no necesita tocar el *driver*.
+- Si algún lado no es un objeto de secciones con enteros ≥ 1, el *driver* falla y git marca el conflicto de la forma habitual.
 - Después del merge, `pnpm lint:ratchets` baja los topes que el código fusionado ya no alcanza.
 
 El *driver* se registra una sola vez por clon con `pnpm setup:git`, que escribe `merge.ratchets.*` en `.git/config`. Los *worktrees* comparten esa configuración. Sin ese registro, git ignora el atributo y el archivo vuelve a dar conflictos normales.
