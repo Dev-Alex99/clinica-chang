@@ -1,7 +1,9 @@
-import { readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { ESLint } from "eslint";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(__dirname, "..");
 const eslint = new ESLint({ cwd: repoRoot });
@@ -14,8 +16,36 @@ async function messages(relativePath: string, code: string): Promise<string[]> {
     .map((message) => message.message);
 }
 
-/** A legacy screen that still holds an allowance for tiny text (spec 05, D2). */
+/**
+ * A legacy screen with an allowance for one tiny text, recorded in a fixture ratchets file: the
+ * real `tinyText` list is empty since spec 05/17 brought every screen to 12 px. The file must
+ * exist (`ratchets.json` may only list files that do); its source comes through stdin.
+ */
 const legacyFile = "src/components/shared/status-badge.tsx";
+const LEGACY_SOURCE = 'export const badge = "text-[10px] font-bold";\n';
+
+/** Lints `code` at `relativePath` through the ESLint CLI with the fixture ratchets file. */
+function messagesWithAllowance(ratchetsFile: string, relativePath: string, code: string): string[] {
+  const run = spawnSync(
+    "pnpm",
+    ["exec", "eslint", "--format", "json", "--stdin", "--stdin-filename", relativePath],
+    {
+      cwd: repoRoot,
+      input: code,
+      encoding: "utf8",
+      env: { ...process.env, CLINICA_RATCHETS_FILE: ratchetsFile },
+    },
+  );
+  const results: unknown = JSON.parse(run.stdout);
+  if (!Array.isArray(results)) throw new Error("Unexpected ESLint output");
+  return results.flatMap(
+    (result: { messages: Array<{ ruleId: string | null; message: string }> }) =>
+      result.messages
+        .filter((message) => message.ruleId === RULE)
+        .map((message) => message.message),
+  );
+}
+
 const newFile = "src/components/ui/sample-card.tsx";
 
 describe("minimum text size ratchet", () => {
@@ -33,24 +63,42 @@ describe("minimum text size ratchet", () => {
 
     expect(await messages(newFile, code)).toEqual([]);
   });
+});
 
-  it("accepts a legacy file at its recorded count", async () => {
-    const source = await readFile(path.join(repoRoot, legacyFile), "utf8");
+describe("minimum text size ratchet with a recorded allowance (a fixture ratchets file)", () => {
+  let fixtureDir = "";
+  let fixtureFile = "";
 
-    expect(await messages(legacyFile, source)).toEqual([]);
+  beforeAll(() => {
+    fixtureDir = mkdtempSync(path.join(tmpdir(), "tiny-text-fixture-"));
+    fixtureFile = path.join(fixtureDir, "ratchets.json");
+    writeFileSync(
+      fixtureFile,
+      JSON.stringify({ maxLines: {}, apiJsonCasts: {}, tinyText: { [legacyFile]: 1 } }, null, 2),
+    );
   });
 
-  it("fails when a legacy file adds one more tiny size", async () => {
-    const source = await readFile(path.join(repoRoot, legacyFile), "utf8");
+  afterAll(() => {
+    rmSync(fixtureDir, { recursive: true, force: true });
+  });
 
-    const found = await messages(legacyFile, `${source}\nexport const extra = "text-[11px]";\n`);
+  it("accepts a legacy file at its recorded count", () => {
+    expect(messagesWithAllowance(fixtureFile, legacyFile, LEGACY_SOURCE)).toEqual([]);
+  });
+
+  it("fails when a legacy file adds one more tiny size", () => {
+    const found = messagesWithAllowance(
+      fixtureFile,
+      legacyFile,
+      `${LEGACY_SOURCE}export const extra = "text-[11px]";\n`,
+    );
 
     expect(found.length).toBeGreaterThan(0);
     expect(found[0]).toContain("allowance");
   });
 
-  it("asks for the allowance to shrink when a legacy file drops a tiny size", async () => {
-    const found = await messages(legacyFile, "export {};\n");
+  it("asks for the allowance to shrink when a legacy file drops a tiny size", () => {
+    const found = messagesWithAllowance(fixtureFile, legacyFile, "export {};\n");
 
     expect(found).toHaveLength(1);
     expect(found[0]).toContain("pnpm lint:ratchets");

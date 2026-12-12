@@ -176,7 +176,7 @@ Una paleta de jade con neutros teñidos de verde, un acento lavanda para el foco
 - **Label** (Plex 500, 14 px): etiquetas de campos y botones.
 - **Meta** (Plex 400, 12 px / 16 px, `text-xs`): solo metadatos (hora de llegada, autor, badges).
 
-**The 12 px Floor Rule.** Nada por debajo de `text-xs` (12 px). `clinica/no-tiny-text` rechaza `text-[10px]`, `text-[11px]` y sus equivalentes en `rem`; los ficheros heredados están congelados en `eslint-rules/ratchets.json` y solo pueden bajar.
+**The 12 px Floor Rule.** Nada por debajo de `text-xs` (12 px). La regla de lint `no-tiny-text` (`eslint-rules/no-tiny-text.mjs`) rechaza `text-[10px]`, `text-[11px]` y sus equivalentes en `rem`. Desde el 2026-12-12 ningún fichero los usa y la lista `tinyText` de `eslint-rules/ratchets.json` está vacía: no se añaden excepciones.
 
 **The Sentence Case Rule.** Títulos, botones, pestañas y badges en *sentence case* ("Sala de espera", no "Sala De Espera"). Sin `uppercase` ni `capitalize` de CSS: las fechas se escriben con `formatLongDatePtBr`/`formatWeekdayPtBr` (`src/lib/format/dates.ts`), con mayúscula solo cuando abren la frase.
 
@@ -234,7 +234,7 @@ Todas viven en `src/components/ui/` y se importan desde su fichero. Ninguna acep
 
 ### Navigation
 - **SubNav:** enlaces con `aria-current="page"` para secciones con URL propia; la actual en jade profundo con un subrayado jade de 2 px.
-- **Tabs:** pestañas para paneles de la misma página; una sola parada de Tab, flechas, Inicio y Fin; solo se monta el panel visible.
+- **Tabs:** pestañas para paneles de la misma página; una sola parada de Tab, flechas, Inicio y Fin; solo se monta el panel visible (`mount="visited"` conserva los ya abiertos). Con `splitFrom="xl"` la fila de pestañas desaparece desde 1280 px y todos los paneles se ven a la vez como columnas de la rejilla de `panelsClassName` (Início: fila y agenda a la izquierda, pendencias a la derecha). Es la única forma de pestañas de la app: no se escriben `role="tab"` a mano.
 
 ### Feedback
 - **InlineAlert:** info, éxito, aviso y error con icono y texto; los errores se anuncian con `role="alert"`, el resto con `role="status"`.
@@ -265,7 +265,7 @@ Todas viven en `src/components/ui/` y se importan desde su fichero. Ninguna acep
 | record | `SIGNED` | Assinado | éxito |
 | payment | `PENDING` | Pendente | aviso |
 | payment | `PAID` | Pago | éxito |
-| payment | `CANCELLED` | Cancelado | neutro |
+| payment | `CANCELLED` | Estornado | neutro |
 
 `WAITING` se llama "Aguardando" en todas partes; "Na fila" deja de usarse (una cita con check-in es "Chegou" y el paciente en la fila es "Aguardando"). Un estado nuevo en un enum sin etiqueta rompe el *typecheck* y `status-badge.test.tsx`.
 

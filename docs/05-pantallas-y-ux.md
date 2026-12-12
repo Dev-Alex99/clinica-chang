@@ -46,6 +46,42 @@
 
 ---
 
+## 2.1 Navegación por rol y sistema de componentes (spec 05, 2026-12-12)
+
+La pulida completa de la UI (spec 05) fijó una sola gramática de navegación. Lo que sigue describe lo que hay en el código a esa fecha.
+
+### Barra de la aplicación
+
+De izquierda a derecha: marca CuraDesk → nombre de la clínica activa (solo texto) → navegación del rol → "Buscar paciente" (`Ctrl K`) → menú de cuenta. Desde 1024 px ocupa **una sola fila de 64 px**; con más de cinco entradas (ADMIN + DOCTOR) las agrupa en dos menús, "Atendimento" y "Clínica", en lugar de partir la fila. Por debajo de 1024 px es una barra de **56 px** con el botón "Menu" (cajón de navegación sobre `<dialog>` modal), la marca, la búsqueda y la cuenta. Su altura se publica en `--app-header-h`, y las cabeceras pegajosas del workspace (paciente, alergias) se colocan debajo con la utilidad `top-app-header`, así la franja de alergias nunca queda tapada al hacer scroll.
+
+El **menú de cuenta** agrupa nombre, conselho, roles (texto), clínica activa y "Trocar clínica ou usar convite", "Alterar senha", "Verificação em duas etapas" (con los dispositivos lembrados), "Atalhos do teclado (?)", "Bloquear tela" y "Sair".
+
+### Mapa por rol
+
+| Rol | Navegación principal | Sub-navegación | Aterriza en |
+| :--- | :--- | :--- | :--- |
+| `SECRETARY` | Recepção · Agenda · Pacientes · Caixa | Agenda: Dia / Semana / Lista | `/recepcao` |
+| `DOCTOR` | Início · Pacientes (abre la búsqueda) · Modelos | Início: "Fila e agenda" y "Pendências" (columnas desde 1280 px, pestañas por debajo) | `/atendimento` |
+| `PSYCHOLOGIST` | Início · Pacientes · Modelos | Igual que `DOCTOR`, sin nada médico | `/atendimento` |
+| `ADMIN` (solo) | Administração | Visão geral · Equipe e convites · Clínica · Consultórios e especialidades · Registro de atividades | `/admin` |
+| `ADMIN` + `DOCTOR` | Atendimento (Início · Pacientes · Modelos) · Clínica (Recepção · Agenda · Caixa · Administração; "Pacientes" ya está en Atendimento) | Como arriba | `/atendimento` |
+| `ADMIN` + `SECRETARY` | Recepção · Agenda · Pacientes · Caixa · Administração | Como arriba | `/recepcao` |
+
+### Rutas de recepción y administración
+
+- Recepción: `/recepcao` (sala de espera; "Painel TV" vive en su cabecera), `/recepcao/agenda` (día), `/recepcao/agenda/semana`, `/recepcao/agenda/lista` y `/recepcao/pacientes`. Son rutas con `Link` y `aria-current`, no pestañas: se pueden enlazar y el botón "Atrás" funciona. La ficha de un paciente sigue en `/recepcao?paciente=<id>` (la abre la búsqueda `Ctrl+K`).
+- Administración: `/admin` (Visão geral), `/admin/equipe`, `/admin/clinica`, `/admin/consultorios` y `/admin/auditoria`, con la sub-navegación lateral desde 1024 px y desplegable por debajo.
+
+### Componentes
+
+Las pantallas se construyen con las primitivas de `src/components/ui/` (documentadas en `DESIGN.md`): `Button`/`ButtonLink` (una sola acción primaria jade por contexto), `StatusBadge` (vocabulario único de estados: `WAITING` es "Aguardando" en todas partes; un pago cancelado es "Estornado", también en el recibo PDF y el CSV), `Panel`, `PageHeader`, `SubNav` (secciones con URL), `Tabs` (paneles en la misma URL; con `splitFrom="xl"` se vuelven columnas en pantallas anchas), `EmptyState`, `LoadingState`, `InlineAlert`, `Field`, `DialogFrame` y `ActionMenu` (acciones secundarias y destructivas de filas y tarjetas). Nada baja de 12 px (`text-xs`): el trinquete `tinyText` de `eslint-rules/ratchets.json` está vacío y no admite excepciones nuevas.
+
+### Responsive
+
+Escritorio 1280 px+ (recepción), tablet horizontal 1024 px (profesionales) y móvil 390 px "sin desbordamiento y legible" (decisión D-A). La puerta `e2e/ui-responsive.spec.ts` recorre cada ruta de `SECRETARY`, `DOCTOR`, `PSYCHOLOGIST` (con MFA) y `ADMIN` + `DOCTOR` a 1440, 1024 y 390 px y falla si hay desbordamiento horizontal, una violación axe `serious`/`critical`, una barra más alta de 64 px (≥ 1024) o 56 px (390), o si la franja de alergias del workspace sale de la vista tras hacer scroll.
+
+---
+
 ## 3. Especificación Funcional y Wireframes por Workspace
 
 ### 3.1 Workspace da Secretária (Recepção)
@@ -176,7 +212,7 @@
 
 ### 3.4 Painel Administrativo (`SCR-12` a `SCR-16`)
 
-- **Navegación lateral clara:** *Profissionais & Usuários*, *Consultórios & Especialidades*, *Horários & Bloqueios*, *Templates*, *Indicadores*, *Auditoria*.
+- **Navegación lateral clara** (rutas `/admin/<sección>` desde la spec 05, ver §2.1): *Visão geral*, *Equipe e convites*, *Clínica*, *Consultórios e especialidades* y *Registro de atividades*. Los horarios y bloqueios se configuran desde la Agenda de recepción.
 - **Gestión de Usuarios (`SCR-12`):** Permite asignar múltiples roles (ej. marcar `ADMIN` + `MEDICO` con registro CRM), activar/inactivar usuarios y ver estado de sesiones activas.
 - **Auditoría (`SCR-16`):** Tabla filtrable por fecha, usuario, paciente (por nombre/CPF) y tipo de evento (`VIEW_PRONTUARIO`, `SIGN_LAUDO`, `ACCESS_DENIED`). **Nunca** muestra contenido clínico, solo metadatos de acceso y botón de exportación CSV para cumplimiento LGPD.
 
