@@ -11,6 +11,7 @@ import {
   examOrders,
   internalReferrals,
   payments,
+  productTourProgress,
   scheduleBlocks,
   servicePrices,
   tvDisplayDevices,
@@ -22,7 +23,10 @@ import { hashConsentToken } from "@/lib/consents/consent-service";
 import { hashTvDeviceToken } from "@/lib/painel/tv-device-service";
 import type { ClinicGraphTokens, TeamRows } from "./clinic-graph";
 
-/** Documents, consent, referral, template, exam order, finance, blocks and TV of a clinic graph. */
+/**
+ * Documents, consent, referral, template, exam order, finance, blocks, TV and the admin's
+ * first-run tour progress of a clinic graph.
+ */
 
 function sha256Hex(value: string): string {
   return createHash("sha256").update(value).digest("hex");
@@ -188,6 +192,9 @@ export async function insertPaperwork(
     pairedByUserId: team.adminUserId,
     pairedAt: new Date(),
   });
+  await tx
+    .insert(productTourProgress)
+    .values({ userId: team.adminUserId, outcome: "COMPLETED", tourVersion: 1 });
   return {
     documentId,
     shareLinkId,

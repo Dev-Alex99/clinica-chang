@@ -23,6 +23,8 @@ export interface AppHeaderProps {
   readonly onChangePassword: () => void;
   readonly onMfaSettings: () => void;
   readonly onShortcuts: () => void;
+  /** "Rever o tour": the first-run tour again (spec 07, ticket 03). */
+  readonly onReviewTour: () => void;
   readonly onLock: () => void;
   readonly onLogout: () => void;
 }
@@ -49,6 +51,7 @@ export function AppHeader({
   onChangePassword,
   onMfaSettings,
   onShortcuts,
+  onReviewTour,
   onLock,
   onLogout,
 }: AppHeaderProps) {
@@ -75,6 +78,7 @@ export function AppHeader({
           <button
             ref={menuButtonRef}
             type="button"
+            data-tour="menu"
             aria-label="Menu"
             aria-expanded={isDrawerOpen}
             aria-controls={isDrawerOpen ? NAVIGATION_DRAWER_ID : undefined}
@@ -111,6 +115,7 @@ export function AppHeader({
           <button
             type="button"
             aria-keyshortcuts="Control+K"
+            data-tour="patient-search"
             onPointerEnter={preloadPatientSearch}
             onFocus={preloadPatientSearch}
             onClick={onSearch}
@@ -141,6 +146,7 @@ export function AppHeader({
             onChangePassword={onChangePassword}
             onMfaSettings={onMfaSettings}
             onShortcuts={onShortcuts}
+            onReviewTour={onReviewTour}
             onLock={onLock}
             onLogout={onLogout}
           />

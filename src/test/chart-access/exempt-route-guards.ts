@@ -90,6 +90,8 @@ export const EXEMPT_API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   ),
   "GET /api/v1/patients/[id]/psychology-records": exempt(PSYCHOLOGY),
   "POST /api/v1/patients/[id]/psychology-records": exempt(PSYCHOLOGY),
+  "GET /api/v1/product-tour": exempt("the account's own first-run tour flags (spec 07/03)"),
+  "PUT /api/v1/product-tour": exempt("the account's own first-run tour flags (spec 07/03)"),
   "GET /api/v1/psychology-records/[id]": exempt(PSYCHOLOGY),
   "PATCH /api/v1/psychology-records/[id]": exempt(PSYCHOLOGY),
   "POST /api/v1/psychology-records/[id]/addendums": exempt(PSYCHOLOGY),

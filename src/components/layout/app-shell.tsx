@@ -18,6 +18,7 @@ import { hasAnyRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import { councilLabel, roleSummary } from "./account-identity";
 import { AppHeader } from "./app-header";
+import { useProductTourHost } from "./product-tour-host";
 
 // The account's dialogs load on first use (spec 05, D3): most sessions never open them.
 const ChangePasswordDialog = dynamic(
@@ -50,6 +51,7 @@ export function AppShell({ actor, accountName, clinic, children }: AppShellProps
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const { confirm, confirmDialog } = useConfirm();
+  const productTour = useProductTourHost(actor, clinic.clinicId);
 
   const isClinician = hasAnyRole(actor, ["DOCTOR", "PSYCHOLOGIST"]);
   const council = councilLabel(actor);
@@ -119,6 +121,7 @@ export function AppShell({ actor, accountName, clinic, children }: AppShellProps
           onShortcuts={() => {
             setIsHelpOpen(true);
           }}
+          onReviewTour={productTour.review}
           onLock={() => {
             setIsScreenLocked(true);
           }}
@@ -159,6 +162,7 @@ export function AppShell({ actor, accountName, clinic, children }: AppShellProps
           isLocked={isScreenLocked}
           onLockChange={setIsScreenLocked}
         />
+        {productTour.node}
         <ShortcutsHelp isOpen={isHelpOpen} onOpenChange={setIsHelpOpen} />
         <PatientSearchPalette
           audience={isClinician ? "CLINICIAN" : "RECEPTION"}
