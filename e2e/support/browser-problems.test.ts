@@ -53,6 +53,16 @@ describe("BrowserProblems", () => {
     ]);
   });
 
+  it("reports a dialog that closed and left the focus on <body>", () => {
+    const problems = new BrowserProblems();
+
+    problems.recordLostFocus("Confirmar estorno");
+
+    expect(problems.report()).toBe(
+      'focus lost to <body> after closing the dialog "Confirmar estorno"',
+    );
+  });
+
   it("accepts an error the test declared it provokes", () => {
     const problems = new BrowserProblems();
     problems.expect(/ChunkLoadError/);

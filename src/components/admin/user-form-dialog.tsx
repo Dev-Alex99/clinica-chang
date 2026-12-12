@@ -186,7 +186,6 @@ export function UserFormDialog({
       description={isEdit ? user.email : "A pessoa recebe um código de convite para entrar."}
       onClose={onClose}
       busy={saving}
-      dismissOnBackdrop
       size="lg"
       actions={
         <>

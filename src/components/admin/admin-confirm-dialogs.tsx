@@ -50,7 +50,6 @@ export function ConfirmActionDialog({
       title={title}
       onClose={onClose}
       busy={busy}
-      dismissOnBackdrop
       size="sm"
       actions={
         <>
@@ -140,7 +139,6 @@ export function DeleteRecordDialog(props: DeleteRecordDialogProps) {
       title={props.title}
       onClose={props.onClose}
       busy={busy}
-      dismissOnBackdrop
       size="sm"
       actions={
         <>

@@ -97,7 +97,6 @@ export function RegisterPaymentDialog({
       description="O recibo em PDF fica disponível assim que o pagamento é registrado."
       onClose={onClose}
       busy={isSubmitting}
-      dismissOnBackdrop
       size="lg"
       actions={
         <>

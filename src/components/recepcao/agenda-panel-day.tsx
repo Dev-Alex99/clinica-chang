@@ -90,6 +90,7 @@ function ProfessionalColumn({
   return (
     <section
       aria-label={`Grade de ${prof.professionalName}`}
+      data-focus-return={`agenda-${prof.professionalId}`}
       className="min-w-0 rounded-lg border border-neutral-200 bg-white"
     >
       <header className="border-b border-neutral-200 px-4 py-3">

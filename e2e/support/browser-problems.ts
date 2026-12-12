@@ -1,9 +1,11 @@
 /**
  * What a browser does that no E2E test may let pass silently: a native dialog (the app asks in
- * its own ConfirmDialog), an uncaught page error, or an error in the console.
+ * its own ConfirmDialog), an uncaught page error, an error in the console, or a dialog that
+ * closed and left the focus on `<body>`.
  */
 export type BrowserProblem =
   | { readonly kind: "dialog"; readonly dialogType: string; readonly message: string }
+  | { readonly kind: "lostfocus"; readonly dialogName: string }
   | { readonly kind: "pageerror"; readonly message: string }
   | { readonly kind: "console"; readonly message: string };
 
@@ -47,6 +49,11 @@ export class BrowserProblems {
     }
   }
 
+  /** Records a dialog whose closing left the focus on `<body>` (see `lost-focus.ts`). */
+  recordLostFocus(dialogName: string): void {
+    this.#problems.push({ kind: "lostfocus", dialogName });
+  }
+
   get problems(): readonly BrowserProblem[] {
     return this.#problems;
   }
@@ -54,11 +61,16 @@ export class BrowserProblems {
   /** One line per problem, for the failure message; empty when there is none. */
   report(): string {
     return this.#problems
-      .map((problem) =>
-        problem.kind === "dialog"
-          ? `native ${problem.dialogType}() dialog: ${problem.message}`
-          : `${problem.kind}: ${problem.message}`,
-      )
+      .map((problem) => {
+        switch (problem.kind) {
+          case "dialog":
+            return `native ${problem.dialogType}() dialog: ${problem.message}`;
+          case "lostfocus":
+            return `focus lost to <body> after closing the dialog "${problem.dialogName}"`;
+          default:
+            return `${problem.kind}: ${problem.message}`;
+        }
+      })
       .join("\n");
   }
 

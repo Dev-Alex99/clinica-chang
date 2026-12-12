@@ -73,7 +73,6 @@ export function PriceEditorDialog({ price, onClose, onSaved }: PriceEditorDialog
       title={price === null ? "Novo serviço" : "Editar serviço"}
       onClose={onClose}
       busy={isSubmitting}
-      dismissOnBackdrop
       size="sm"
       actions={
         <>

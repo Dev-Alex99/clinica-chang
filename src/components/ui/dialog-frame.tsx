@@ -13,10 +13,12 @@ export interface DialogFrameProps {
   readonly title: string;
   /** One line under the title, when the title alone does not say what happens. */
   readonly description?: string | undefined;
-  /** Escape, the × button and (when enabled) the backdrop call it; never while `busy`. */
+  /**
+   * Escape, the × button and a click outside call it, never while `busy`; with typed data they
+   * ask first.
+   */
   readonly onClose: () => void;
   readonly busy?: boolean;
-  readonly dismissOnBackdrop?: boolean;
   readonly size?: DialogSize;
   /**
    * The footer buttons, secondary first and primary last (it lands on the right). Mark the
@@ -41,7 +43,6 @@ export function DialogFrame({
   description,
   onClose,
   busy = false,
-  dismissOnBackdrop = false,
   size = "md",
   actions,
   children,
@@ -53,7 +54,6 @@ export function DialogFrame({
       labelledBy={titleId}
       onClose={onClose}
       busy={busy}
-      dismissOnBackdrop={dismissOnBackdrop}
       className={`${SIZE_CLASS[size]} rounded-lg border-neutral-200 p-0`}
     >
       <div className="flex max-h-[calc(92dvh-2px)] flex-col">
