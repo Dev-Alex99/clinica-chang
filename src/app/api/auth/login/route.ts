@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getPlatformDb } from "@/db";
 import { recordPlatformAuditEvent } from "@/lib/audit/audit-service";
 import { loginBodySchema, loginWithPassword } from "@/lib/auth/login-service";
+import { LOGIN_SECOND_FACTOR_STEP } from "@/lib/auth/login-step";
 import {
   getRememberedDeviceCookieName,
   getRememberedDeviceCookieOptions,
@@ -14,13 +15,15 @@ import {
 } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
 import {
+  LOGIN_ACCOUNT_RATE_LIMIT_ROUTE,
+  LOGIN_IP_RATE_LIMIT_ROUTE,
+} from "@/lib/rate-limit/login-rate-limit-routes";
+import {
   getRateLimitStore,
   PLATFORM_RATE_LIMIT_SCOPE,
   rateLimitKey,
 } from "@/lib/rate-limit/rate-limit-store";
 
-const LOGIN_IP_ROUTE = "POST /api/auth/login";
-const LOGIN_ACCOUNT_ROUTE = "POST /api/auth/login#account";
 /**
  * A ceiling for the clinic's shared public IP, not the brute-force guard: a login with
  * MFA is two requests and unlocking the inactivity screen is one more, so a shift start
@@ -64,10 +67,10 @@ export async function POST(request: NextRequest) {
 
   try {
     const rateLimitStore = getRateLimitStore();
-    const ipKey = rateLimitKey(PLATFORM_RATE_LIMIT_SCOPE, LOGIN_IP_ROUTE, clientIp);
+    const ipKey = rateLimitKey(PLATFORM_RATE_LIMIT_SCOPE, LOGIN_IP_RATE_LIMIT_ROUTE, clientIp);
     const accountKey = rateLimitKey(
       PLATFORM_RATE_LIMIT_SCOPE,
-      LOGIN_ACCOUNT_ROUTE,
+      LOGIN_ACCOUNT_RATE_LIMIT_ROUTE,
       normalizedIdentifier,
     );
     const rateLimit = await rateLimitStore.consume(ipKey, {
@@ -153,10 +156,11 @@ export async function POST(request: NextRequest) {
           { status: 403, headers: NO_STORE_HEADERS },
         );
       case "MFA_REQUIRED":
-        return NextResponse.json(
-          { error: "Informe o código do aplicativo autenticador.", code: "MFA_REQUIRED" },
-          { status: 401, headers: NO_STORE_HEADERS },
-        );
+        // The next step of a normal login, not a failure: 401 is for wrong credentials only.
+        return NextResponse.json(LOGIN_SECOND_FACTOR_STEP, {
+          status: 200,
+          headers: NO_STORE_HEADERS,
+        });
       case "MFA_INVALID":
         return NextResponse.json(
           { error: "Código de verificação inválido.", code: "MFA_INVALID" },

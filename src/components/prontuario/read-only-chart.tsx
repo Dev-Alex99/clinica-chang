@@ -22,6 +22,11 @@ export type ReadOnlyChartVariant = "MEDICAL" | "PSYCHOLOGY";
 
 const errorCodeSchema = z.object({ error: z.object({ code: z.string() }) });
 
+/** `GET /api/v1/patients/:id/chart-access`: why this professional may open the chart, if at all. */
+const chartAccessStatusSchema = z.object({
+  data: z.object({ basis: z.enum(["ASSIGNED_ENCOUNTER", "GRANT", "NONE"]) }),
+});
+
 type ChartState =
   | { readonly kind: "loading" }
   | { readonly kind: "reason-required" }
@@ -80,7 +85,7 @@ export function ReadOnlyChart({
   const router = useRouter();
   const [state, setState] = useState<ChartState>({ kind: "loading" });
 
-  const load = useCallback(async (): Promise<void> => {
+  const loadSummary = useCallback(async (): Promise<void> => {
     try {
       const response = await apiFetch(`/api/v1/patients/${encodeURIComponent(patientId)}/summary`, {
         cache: "no-store",
@@ -91,6 +96,7 @@ export function ReadOnlyChart({
         setState({ kind: "ready", summary: summary.data.data });
         return;
       }
+      // The grant can lapse between the access check and this read (the clinic day ended).
       const error = errorCodeSchema.safeParse(body);
       if (
         response.status === 403 &&
@@ -106,6 +112,31 @@ export function ReadOnlyChart({
     }
   }, [patientId]);
 
+  /**
+   * Asks first whether this professional may open the chart, so the summary is requested only
+   * with a basis: without one the reason dialog opens and no read is refused with a 403 (F15).
+   */
+  const load = useCallback(async (): Promise<void> => {
+    try {
+      const response = await apiFetch(
+        `/api/v1/patients/${encodeURIComponent(patientId)}/chart-access`,
+        { cache: "no-store" },
+      );
+      const access = chartAccessStatusSchema.safeParse(await response.json().catch(() => null));
+      if (response.ok && access.success) {
+        if (access.data.data.basis === "NONE") {
+          setState({ kind: "reason-required" });
+        } else {
+          await loadSummary();
+        }
+        return;
+      }
+      setState({ kind: response.status === 404 ? "not-found" : "error" });
+    } catch {
+      setState({ kind: "error" });
+    }
+  }, [patientId, loadSummary]);
+
   useEffect(() => {
     void load();
   }, [load]);
@@ -116,7 +147,7 @@ export function ReadOnlyChart({
         patientId={patientId}
         onGranted={() => {
           setState({ kind: "loading" });
-          void load();
+          void loadSummary();
         }}
         onCancel={() => router.push("/atendimento")}
       />

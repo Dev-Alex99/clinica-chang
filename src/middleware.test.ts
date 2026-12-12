@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { REQUESTED_PAGE_HEADER } from "@/lib/auth/next-path";
 import { middleware } from "./middleware";
 
 const CANONICAL = "app.curadesk.com.br";
@@ -103,5 +104,31 @@ describe("middleware canonical host", () => {
     );
 
     expect(response.status).toBe(403);
+  });
+});
+
+describe("middleware requested page", () => {
+  /** What the page's own request headers hold after the middleware rewrote them. */
+  function forwardedPath(response: Response): string | null {
+    return response.headers.get(`x-middleware-request-${REQUESTED_PAGE_HEADER}`);
+  }
+
+  it("hands the page its own path and query, for the login's next=", () => {
+    const response = middleware(
+      requestTo("http://localhost:3000/recepcao/agenda/semana?data=2026-12-14"),
+    );
+
+    expect(response.status).toBe(200);
+    expect(forwardedPath(response)).toBe("/recepcao/agenda/semana?data=2026-12-14");
+  });
+
+  it("overwrites a value the browser sent itself", () => {
+    const response = middleware(
+      new NextRequest("http://localhost:3000/recepcao", {
+        headers: { host: "localhost:3000", [REQUESTED_PAGE_HEADER]: "https://evil.example" },
+      }),
+    );
+
+    expect(forwardedPath(response)).toBe("/recepcao");
   });
 });

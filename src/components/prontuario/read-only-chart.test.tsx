@@ -76,14 +76,20 @@ const ALLERGIES = {
 };
 
 interface ChartApiOptions {
+  /** Today's encounter with this professional: the chart opens without a reason. */
+  readonly assignedEncounter?: boolean;
   readonly summary?: unknown;
   readonly allergiesFail?: boolean;
   readonly sessions?: readonly unknown[];
 }
 
-/** The chart API: the summary answers 403 CHART_ACCESS_REASON_REQUIRED until a reason is posted. */
+/**
+ * The chart API: without today's encounter, the access status is NONE and the summary answers 403
+ * CHART_ACCESS_REASON_REQUIRED until a reason is posted.
+ */
 function stubChartApi(options: ChartApiOptions = {}): { readonly grants: unknown[] } {
   const grants: unknown[] = [];
+  const hasAccess = (): boolean => options.assignedEncounter === true || grants.length > 0;
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof fetch>(async (input, init) => {
@@ -95,8 +101,18 @@ function stubChartApi(options: ChartApiOptions = {}): { readonly grants: unknown
           { status: 201 },
         );
       }
+      if (url.pathname.endsWith("/chart-access")) {
+        return Response.json({
+          data:
+            options.assignedEncounter === true
+              ? { basis: "ASSIGNED_ENCOUNTER", encounterId: "enc-1" }
+              : grants.length > 0
+                ? { basis: "GRANT", grantId: "g1" }
+                : { basis: "NONE" },
+        });
+      }
       if (url.pathname.endsWith("/summary")) {
-        return grants.length === 0
+        return !hasAccess()
           ? Response.json(
               { error: { code: "CHART_ACCESS_REASON_REQUIRED", message: "Informe o motivo." } },
               { status: 403 },
@@ -273,6 +289,45 @@ describe("ReadOnlyChart", () => {
     expect(
       paths.some((path) => /allergies|exam-orders|documents|clinical-records/.test(path)),
     ).toBe(false);
+  });
+
+  it("requests no summary before the reason is recorded, so a normal visit gets no 403 (F15)", async () => {
+    stubChartApi();
+    const user = userEvent.setup();
+    render(<ReadOnlyChart patientId={PATIENT_ID} variant="MEDICAL" />);
+
+    await screen.findByRole("dialog", { name: "Motivo do acesso ao prontuário" });
+    expect(requestedPaths().filter((path) => path.endsWith("/summary"))).toEqual([]);
+
+    await openWithReason(user);
+    const statuses = await Promise.all(
+      vi
+        .mocked(fetch)
+        .mock.results.map(async (result) =>
+          result.type === "return" ? (await result.value).status : 0,
+        ),
+    );
+    expect(statuses.filter((status) => status >= 400)).toEqual([]);
+  });
+
+  it("opens straight away with today's encounter, without asking for a reason", async () => {
+    stubChartApi({ assignedEncounter: true });
+    render(<ReadOnlyChart patientId={PATIENT_ID} variant="MEDICAL" />);
+
+    await screen.findByRole("heading", { level: 1, name: "Maria da Silva" });
+    expect(screen.queryByRole("dialog", { name: "Motivo do acesso ao prontuário" })).toBeNull();
+  });
+
+  it("says the patient was not found when the clinic does not have them", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async () =>
+        Response.json({ error: { code: "NOT_FOUND", message: "Paciente." } }, { status: 404 }),
+      ),
+    );
+    render(<ReadOnlyChart patientId={PATIENT_ID} variant="MEDICAL" />);
+
+    expect(await screen.findByText("Paciente não encontrado.")).toBeDefined();
   });
 
   it("goes back to the queue when the professional gives no reason", async () => {
