@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { ConsentSignClient } from "@/components/public/consent-sign-client";
-import { publicPageClinicName } from "@/lib/clinic/public-page-clinic-name";
+import {
+  findPublicPageClinicName,
+  publicPageClinicName,
+} from "@/lib/clinic/public-page-clinic-name";
 import { getPublicConsentByToken } from "@/lib/consents/consent-service";
+import { getPlatformName } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +30,9 @@ export async function generateMetadata({ params }: PublicConsentPageProps): Prom
 
 export default async function PublicConsentPage({ params }: PublicConsentPageProps) {
   const { token } = await params;
-  const brandName = await publicPageClinicName(() => getPublicConsentByToken(token));
+  const clinicName = await findPublicPageClinicName(() => getPublicConsentByToken(token));
 
-  return <ConsentSignClient token={token} brandName={brandName} />;
+  return (
+    <ConsentSignClient token={token} clinicName={clinicName} platformName={getPlatformName()} />
+  );
 }

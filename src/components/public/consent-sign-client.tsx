@@ -1,108 +1,27 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
-import { ClinicaChangLogo } from "@/components/brand/clinica-chang-logo";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { ClockIcon, ShieldCheckIcon } from "@/components/ui/icons";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import { LoadingState } from "@/components/ui/loading-state";
 import type { ConsentSignerRole } from "@/db/schema/enums";
-import {
-  AlertCircleIcon,
-  CheckCircleIcon,
-  ClockIcon,
-  PenLineIcon,
-  RotateCcwIcon,
-  ShieldCheckIcon,
-} from "./consent-sign-icons";
+import { isValidCpf, stripNonDigits } from "@/lib/validators/br";
+import { ConsentSignedReceipt } from "./consent-signed-receipt";
 import { ConsentSignerRoleField } from "./consent-signer-role-field";
 import { formatCpfInput } from "./input-masks";
-
-interface PublicConsentData {
-  readonly id: string;
-  readonly clinicName: string;
-  readonly title: string;
-  readonly bodyText: string;
-  readonly patientDisplayName: string;
-  readonly professionalName: string;
-  readonly councilLabel: string;
-  readonly expiresAt: string;
-}
-
-interface SignedConsentData {
-  readonly id: string;
-  readonly status: "SIGNED";
-  readonly signedAt: string;
-  readonly contentHash: string;
-}
-
-interface ApiErrorDetail {
-  readonly path: string;
-  readonly message: string;
-}
-
-interface ApiErrorPayload {
-  readonly code: string;
-  readonly message: string;
-  readonly details?: readonly ApiErrorDetail[];
-}
-
-type PageState =
-  | { readonly kind: "loading" }
-  | { readonly kind: "ready"; readonly data: PublicConsentData }
-  | {
-      readonly kind: "signed";
-      readonly data: PublicConsentData;
-      readonly result: SignedConsentData;
-      readonly signerName: string;
-    }
-  | {
-      readonly kind: "error";
-      readonly status: number;
-      readonly code: string;
-      readonly message: string;
-    };
-
-interface Point {
-  readonly x: number;
-  readonly y: number;
-}
-
-const INK_COLOR = "#141a18";
-const CANVAS_BG = "#FFFFFF";
-const STROKE_WIDTH = 2.4;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function parseApiError(payload: unknown, fallbackMessage: string): ApiErrorPayload {
-  if (isRecord(payload) && isRecord(payload.error)) {
-    const err = payload.error;
-    const code = typeof err.code === "string" ? err.code : "UNKNOWN_ERROR";
-    const message =
-      typeof err.message === "string" && err.message.trim().length > 0
-        ? err.message
-        : fallbackMessage;
-
-    const details: ApiErrorDetail[] = [];
-    if (Array.isArray(err.details)) {
-      for (const item of err.details) {
-        if (isRecord(item) && typeof item.path === "string" && typeof item.message === "string") {
-          details.push({ path: item.path, message: item.message });
-        }
-      }
-    }
-
-    return details.length > 0 ? { code, message, details } : { code, message };
-  }
-
-  return { code: "UNKNOWN_ERROR", message: fallbackMessage };
-}
+import {
+  NETWORK_ERROR,
+  isAbortError,
+  parsePublicApiError,
+  readJson,
+  type PublicApiError,
+} from "./public-api";
+import { PublicLinkStatus, problemFromApiError } from "./public-link-status";
+import { PublicPageShell, TOUCH_CONTROL_TEXT } from "./public-page-shell";
+import { SignaturePad } from "./signature-pad";
 
 const publicConsentResponseSchema = z.object({
   data: z.object({
@@ -117,32 +36,29 @@ const publicConsentResponseSchema = z.object({
   }),
 });
 
-function parsePublicConsentData(payload: unknown): PublicConsentData | null {
-  const parsed = publicConsentResponseSchema.safeParse(payload);
-  return parsed.success ? parsed.data.data : null;
-}
+type PublicConsentData = z.infer<typeof publicConsentResponseSchema>["data"];
 
-function parseSignedConsentData(payload: unknown): SignedConsentData | null {
-  if (!isRecord(payload) || !isRecord(payload.data)) {
-    return null;
-  }
-  const d = payload.data;
-  if (
-    typeof d.id !== "string" ||
-    d.status !== "SIGNED" ||
-    typeof d.signedAt !== "string" ||
-    typeof d.contentHash !== "string"
-  ) {
-    return null;
-  }
+const signedConsentResponseSchema = z.object({
+  data: z.object({
+    id: z.string(),
+    status: z.literal("SIGNED"),
+    signedAt: z.string(),
+    contentHash: z.string(),
+  }),
+});
 
-  return {
-    id: d.id,
-    status: d.status,
-    signedAt: d.signedAt,
-    contentHash: d.contentHash,
-  };
-}
+type SignedConsentData = z.infer<typeof signedConsentResponseSchema>["data"];
+
+type PageState =
+  | { readonly kind: "loading" }
+  | { readonly kind: "ready"; readonly data: PublicConsentData }
+  | {
+      readonly kind: "signed";
+      readonly data: PublicConsentData;
+      readonly result: SignedConsentData;
+      readonly signerName: string;
+    }
+  | { readonly kind: "error"; readonly error: PublicApiError };
 
 function formatDateTimePtBr(isoString: string): string {
   const date = new Date(isoString);
@@ -158,28 +74,25 @@ function formatDateTimePtBr(isoString: string): string {
   }).format(date);
 }
 
-function formatFullTimestampPtBr(isoString: string): string {
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return isoString;
-  }
-  return new Intl.DateTimeFormat("pt-BR", {
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).format(date);
+function signerNameError(name: string): string | undefined {
+  return name.trim().length < 2 ? "Informe o nome completo de quem está assinando." : undefined;
+}
+
+function signerCpfError(cpf: string): string | undefined {
+  const digits = stripNonDigits(cpf);
+  return digits.length > 0 && !isValidCpf(digits)
+    ? "CPF inválido. Confira os 11 dígitos."
+    : undefined;
 }
 
 export interface ConsentSignClientProps {
   readonly token: string;
-  /** The clinic that issued the link (or the platform name when the token finds none), for the logo. */
-  readonly brandName: string;
+  /** The clinic that issued the link; `null` when the token finds none. */
+  readonly clinicName: string | null;
+  readonly platformName: string;
 }
 
-export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) {
+export function ConsentSignClient({ token, clinicName, platformName }: ConsentSignClientProps) {
   const [pageState, setPageState] = useState<PageState>({ kind: "loading" });
   const [signerName, setSignerName] = useState("");
   const [signerRole, setSignerRole] = useState<ConsentSignerRole | null>(null);
@@ -190,40 +103,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const logicalSizeRef = useRef<{ width: number; height: number }>({
-    width: 600,
-    height: 220,
-  });
-  const isDrawingRef = useRef(false);
-  const activePointerIdRef = useRef<number | null>(null);
-  const lastPointRef = useRef<Point | null>(null);
-  const lastMidPointRef = useRef<Point | null>(null);
-
-  const initializeCanvas = useCallback(() => {
-    const canvas = canvasRef.current;
-    if (canvas === null) return;
-
-    const rect = canvas.getBoundingClientRect();
-    const logicalWidth = Math.max(300, Math.round(rect.width));
-    const logicalHeight = Math.max(180, Math.round(rect.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    logicalSizeRef.current = { width: logicalWidth, height: logicalHeight };
-    canvas.width = Math.round(logicalWidth * dpr);
-    canvas.height = Math.round(logicalHeight * dpr);
-
-    const ctx = canvas.getContext("2d");
-    if (ctx === null) return;
-
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = CANVAS_BG;
-    ctx.fillRect(0, 0, logicalWidth, logicalHeight);
-    ctx.strokeStyle = INK_COLOR;
-    ctx.fillStyle = INK_COLOR;
-    ctx.lineWidth = STROKE_WIDTH;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-  }, []);
+  const formRef = useRef<HTMLFormElement | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -236,52 +116,38 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
           cache: "no-store",
           signal: controller.signal,
         });
-
-        let payload: unknown = null;
-        try {
-          payload = await response.json();
-        } catch {
-          payload = null;
-        }
+        const payload = await readJson(response);
 
         if (!response.ok) {
-          const parsedError = parseApiError(
-            payload,
-            "Não foi possível carregar o termo de consentimento.",
-          );
           setPageState({
             kind: "error",
-            status: response.status,
-            code: parsedError.code,
-            message: parsedError.message,
+            error: parsePublicApiError(
+              response.status,
+              payload,
+              "Não foi possível carregar o termo de consentimento.",
+            ),
           });
           return;
         }
 
-        const consentData = parsePublicConsentData(payload);
-        if (consentData === null) {
+        const parsed = publicConsentResponseSchema.safeParse(payload);
+        if (!parsed.success) {
           setPageState({
             kind: "error",
-            status: 500,
-            code: "INVALID_RESPONSE",
-            message: "Recebemos uma resposta inesperada do servidor. Tente recarregar a página.",
+            error: parsePublicApiError(
+              500,
+              null,
+              "Recebemos uma resposta inesperada do servidor. Tente recarregar a página.",
+            ),
           });
           return;
         }
 
-        setSignerName(consentData.patientDisplayName);
-        setPageState({ kind: "ready", data: consentData });
+        setSignerName(parsed.data.data.patientDisplayName);
+        setPageState({ kind: "ready", data: parsed.data.data });
       } catch (error: unknown) {
-        if (error instanceof DOMException && error.name === "AbortError") {
-          return;
-        }
-        setPageState({
-          kind: "error",
-          status: 0,
-          code: "NETWORK_ERROR",
-          message:
-            "Não foi possível conectar ao servidor. Verifique sua conexão com a internet e tente novamente.",
-        });
+        if (isAbortError(error)) return;
+        setPageState({ kind: "error", error: NETWORK_ERROR });
       }
     }
 
@@ -292,684 +158,296 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
     };
   }, [token]);
 
-  useEffect(() => {
-    if (pageState.kind !== "ready") return;
-    const rafId = window.requestAnimationFrame(() => {
-      initializeCanvas();
-    });
-    return () => {
-      window.cancelAnimationFrame(rafId);
-    };
-  }, [pageState.kind, initializeCanvas]);
+  const focusField = (name: string): void => {
+    const element = formRef.current?.elements.namedItem(name);
+    if (element instanceof HTMLElement) element.focus();
+  };
 
-  const getCanvasPoint = useCallback(
-    (event: ReactPointerEvent<HTMLCanvasElement>): Point | null => {
-      const canvas = canvasRef.current;
-      if (canvas === null) return null;
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (pageState.kind !== "ready" || isSubmitting) return;
 
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return null;
+    // The fields show their own errors once the form is submitted.
+    if (signerNameError(signerName) !== undefined) {
+      focusField("signerName");
+      return;
+    }
+    if (signerCpfError(signerCpf) !== undefined) {
+      focusField("signerCpf");
+      return;
+    }
+    if (signerRole === null) {
+      setSubmitError("Informe quem está assinando o termo.");
+      return;
+    }
+    if (!hasDrawn) {
+      setSubmitError("Desenhe sua assinatura na área indicada antes de confirmar.");
+      return;
+    }
+    if (!accepted) {
+      setSubmitError("Marque a confirmação de leitura e aceite do termo para prosseguir.");
+      return;
+    }
 
-      const { width, height } = logicalSizeRef.current;
-      return {
-        x: ((event.clientX - rect.left) / rect.width) * width,
-        y: ((event.clientY - rect.top) / rect.height) * height,
-      };
-    },
-    [],
-  );
-
-  const handlePointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLCanvasElement>) => {
-      if (isSubmitting) return;
-      if (event.pointerType === "mouse" && event.button !== 0) return;
-
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext("2d") ?? null;
-      const point = getCanvasPoint(event);
-      if (canvas === null || ctx === null || point === null) return;
-
-      event.preventDefault();
-      try {
-        canvas.setPointerCapture(event.pointerId);
-      } catch {
-        // Ignore capture failures on browsers without full pointer capture support
-      }
-
-      isDrawingRef.current = true;
-      activePointerIdRef.current = event.pointerId;
-      lastPointRef.current = point;
-      lastMidPointRef.current = point;
-
-      ctx.fillStyle = INK_COLOR;
-      ctx.beginPath();
-      ctx.arc(point.x, point.y, STROKE_WIDTH * 0.52, 0, Math.PI * 2);
-      ctx.fill();
-
-      setHasDrawn(true);
-      setSubmitError(null);
-    },
-    [getCanvasPoint, isSubmitting],
-  );
-
-  const handlePointerMove = useCallback(
-    (event: ReactPointerEvent<HTMLCanvasElement>) => {
-      if (!isDrawingRef.current || activePointerIdRef.current !== event.pointerId) {
-        return;
-      }
-
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext("2d") ?? null;
-      const point = getCanvasPoint(event);
-      const prevPoint = lastPointRef.current;
-      const prevMid = lastMidPointRef.current;
-
-      if (
-        canvas === null ||
-        ctx === null ||
-        point === null ||
-        prevPoint === null ||
-        prevMid === null
-      ) {
-        return;
-      }
-
-      event.preventDefault();
-
-      const midPoint: Point = {
-        x: (prevPoint.x + point.x) / 2,
-        y: (prevPoint.y + point.y) / 2,
-      };
-
-      ctx.strokeStyle = INK_COLOR;
-      ctx.lineWidth = STROKE_WIDTH;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.beginPath();
-      ctx.moveTo(prevMid.x, prevMid.y);
-      ctx.quadraticCurveTo(prevPoint.x, prevPoint.y, midPoint.x, midPoint.y);
-      ctx.stroke();
-
-      lastPointRef.current = point;
-      lastMidPointRef.current = midPoint;
-    },
-    [getCanvasPoint],
-  );
-
-  const finishStroke = useCallback(
-    (event: ReactPointerEvent<HTMLCanvasElement>) => {
-      if (!isDrawingRef.current || activePointerIdRef.current !== event.pointerId) {
-        return;
-      }
-
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext("2d") ?? null;
-      const point = getCanvasPoint(event);
-      const prevMid = lastMidPointRef.current;
-
-      if (ctx !== null && point !== null && prevMid !== null) {
-        ctx.strokeStyle = INK_COLOR;
-        ctx.lineWidth = STROKE_WIDTH;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.beginPath();
-        ctx.moveTo(prevMid.x, prevMid.y);
-        ctx.lineTo(point.x, point.y);
-        ctx.stroke();
-      }
-
-      if (canvas !== null) {
-        try {
-          if (canvas.hasPointerCapture(event.pointerId)) {
-            canvas.releasePointerCapture(event.pointerId);
-          }
-        } catch {
-          // Ignore release failures
-        }
-      }
-
-      isDrawingRef.current = false;
-      activePointerIdRef.current = null;
-      lastPointRef.current = null;
-      lastMidPointRef.current = null;
-    },
-    [getCanvasPoint],
-  );
-
-  const handleClearSignature = useCallback(() => {
     const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d") ?? null;
-    if (canvas === null || ctx === null) return;
+    if (canvas === null) {
+      setSubmitError(
+        "Não foi possível capturar a assinatura. Recarregue a página e tente novamente.",
+      );
+      return;
+    }
 
-    const { width, height } = logicalSizeRef.current;
-    ctx.fillStyle = CANVAS_BG;
-    ctx.fillRect(0, 0, width, height);
-    isDrawingRef.current = false;
-    activePointerIdRef.current = null;
-    lastPointRef.current = null;
-    lastMidPointRef.current = null;
-    setHasDrawn(false);
+    const trimmedName = signerName.trim();
+    const trimmedCpf = signerCpf.trim();
+    setIsSubmitting(true);
     setSubmitError(null);
-  }, []);
 
-  const handleSubmit = useCallback(
-    async (event: FormEvent<HTMLFormElement>) => {
-      event.preventDefault();
-      if (pageState.kind !== "ready" || isSubmitting) return;
-
-      const trimmedName = signerName.trim();
-      if (trimmedName.length < 2) {
-        setSubmitError("Informe o nome completo de quem está assinando.");
-        return;
-      }
-
-      if (signerRole === null) {
-        setSubmitError("Informe quem está assinando o termo.");
-        return;
-      }
-
-      if (!hasDrawn) {
-        setSubmitError("Desenhe sua assinatura na área indicada antes de confirmar.");
-        return;
-      }
-
-      if (!accepted) {
-        setSubmitError("Marque a confirmação de leitura e aceite do termo para prosseguir.");
-        return;
-      }
-
-      const canvas = canvasRef.current;
-      if (canvas === null) {
-        setSubmitError(
-          "Não foi possível capturar a assinatura. Recarregue a página e tente novamente.",
-        );
-        return;
-      }
-
-      const signatureDataUrl = canvas.toDataURL("image/png");
-      const trimmedCpf = signerCpf.trim();
-
-      setIsSubmitting(true);
-      setSubmitError(null);
-
-      try {
-        const response = await fetch(`/api/public/termo/${encodeURIComponent(token)}/sign`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            signerName: trimmedName,
-            signerRole,
-            signerCpf: trimmedCpf.length > 0 ? trimmedCpf : null,
-            signatureDataUrl,
-            accepted: true,
-          }),
-        });
-
-        let payload: unknown = null;
-        try {
-          payload = await response.json();
-        } catch {
-          payload = null;
-        }
-
-        if (!response.ok) {
-          const parsedError = parseApiError(
-            payload,
-            "Não foi possível registrar sua assinatura. Tente novamente.",
-          );
-
-          if (response.status === 404 || response.status === 410) {
-            setPageState({
-              kind: "error",
-              status: response.status,
-              code: parsedError.code,
-              message: parsedError.message,
-            });
-            return;
-          }
-
-          const firstDetail = parsedError.details?.[0]?.message;
-          setSubmitError(firstDetail ?? parsedError.message);
-          return;
-        }
-
-        const signedData = parseSignedConsentData(payload);
-        if (signedData === null) {
-          setSubmitError(
-            "A assinatura foi enviada, mas recebemos uma resposta inesperada. Confirme com a recepção.",
-          );
-          return;
-        }
-
-        setPageState({
-          kind: "signed",
-          data: pageState.data,
-          result: signedData,
+    try {
+      const response = await fetch(`/api/public/termo/${encodeURIComponent(token)}/sign`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           signerName: trimmedName,
-        });
-      } catch {
-        setSubmitError(
-          "Falha de conexão ao enviar sua assinatura. Verifique sua internet e tente novamente.",
+          signerRole,
+          signerCpf: trimmedCpf.length > 0 ? trimmedCpf : null,
+          signatureDataUrl: canvas.toDataURL("image/png"),
+          accepted: true,
+        }),
+      });
+      const payload = await readJson(response);
+
+      if (!response.ok) {
+        const error = parsePublicApiError(
+          response.status,
+          payload,
+          "Não foi possível registrar sua assinatura. Tente novamente.",
         );
-      } finally {
-        setIsSubmitting(false);
+        if (response.status === 404 || response.status === 410) {
+          setPageState({ kind: "error", error });
+          return;
+        }
+        setSubmitError(error.details[0]?.message ?? error.message);
+        return;
       }
-    },
-    [accepted, hasDrawn, isSubmitting, pageState, signerCpf, signerName, signerRole, token],
-  );
 
-  if (pageState.kind === "loading") {
-    return (
-      <main className="min-h-screen bg-neutral-50 px-4 py-8 sm:px-6 sm:py-12">
-        <div className="mx-auto max-w-2xl">
-          <div className="mb-6 flex items-center justify-center sm:justify-start">
-            <ClinicaChangLogo variant="full" aquaAccent name={brandName} />
-          </div>
-          <div
-            role="status"
-            aria-live="polite"
-            className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-[0_12px_36px_-14px_rgba(20,26,24,0.12)] sm:p-8"
-          >
-            <div className="flex items-center gap-3 text-primary-700">
-              <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary-300 border-t-primary-600" />
-              <span className="text-sm font-medium text-neutral-900">
-                Carregando termo de consentimento...
-              </span>
-            </div>
-            <div className="mt-6 space-y-3">
-              <div className="h-6 w-3/4 animate-pulse rounded-md bg-primary-50" />
-              <div className="h-4 w-1/2 animate-pulse rounded-md bg-primary-50/80" />
-              <div className="mt-5 h-44 w-full animate-pulse rounded-xl bg-neutral-50" />
-            </div>
-          </div>
-        </div>
-      </main>
-    );
-  }
+      const signed = signedConsentResponseSchema.safeParse(payload);
+      if (!signed.success) {
+        setSubmitError(
+          "A assinatura foi enviada, mas recebemos uma resposta inesperada. Confirme com a recepção.",
+        );
+        return;
+      }
 
-  if (pageState.kind === "error") {
-    const isAlreadySigned = pageState.code === "CONSENT_TERM_ALREADY_SIGNED";
-    const isExpired = pageState.code === "CONSENT_TERM_EXPIRED";
-    const isBlocked = pageState.code === "CONSENT_TERM_BLOCKED";
+      setPageState({
+        kind: "signed",
+        data: pageState.data,
+        result: signed.data.data,
+        signerName: trimmedName,
+      });
+    } catch {
+      setSubmitError(
+        "Falha de conexão ao enviar sua assinatura. Verifique sua internet e tente novamente.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
-    const heading = isAlreadySigned
-      ? "Este termo já foi assinado"
-      : isExpired
-        ? "Link de assinatura expirado"
-        : isBlocked
-          ? "Termo bloqueado"
-          : "Termo de consentimento indisponível";
-
-    const recoveryText = isAlreadySigned
-      ? "A assinatura já foi registrada e o documento encontra-se anexado ao prontuário na clínica. Não é necessário assinar novamente."
-      : isExpired
-        ? "Por segurança, cada link de assinatura é válido por 24 horas. Solicite um novo link à recepção ou ao profissional responsável."
-        : isBlocked
-          ? "Por segurança, este link não aceita novas tentativas. A equipe da clínica pode gerar um novo link de assinatura."
-          : "Verifique se o endereço foi copiado por completo ou solicite um novo link de assinatura à equipe da clínica.";
-
-    return (
-      <main className="min-h-screen bg-neutral-50 px-4 py-8 sm:px-6 sm:py-12">
-        <div className="mx-auto max-w-2xl">
-          <header className="mb-6 flex items-center justify-center sm:justify-start">
-            <ClinicaChangLogo variant="full" aquaAccent name={brandName} />
-          </header>
-
-          <section className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-[0_12px_36px_-14px_rgba(20,26,24,0.12)] sm:p-8">
-            <div
-              className={`inline-flex h-12 w-12 items-center justify-center rounded-full ${
-                isAlreadySigned ? "bg-primary-50 text-primary-700" : "bg-danger-50 text-danger-800"
-              }`}
-            >
-              {isAlreadySigned ? (
-                <CheckCircleIcon className="h-6 w-6" />
-              ) : isExpired ? (
-                <ClockIcon className="h-6 w-6" />
-              ) : (
-                <AlertCircleIcon className="h-6 w-6" />
-              )}
-            </div>
-
-            <h1 className="mt-4 text-balance text-xl font-bold tracking-[-0.02em] text-neutral-900 sm:text-2xl">
-              {heading}
-            </h1>
-
-            <p className="mt-2.5 text-[15px] leading-relaxed text-neutral-700">
-              {pageState.message}
-            </p>
-
-            <p className="mt-3 text-sm leading-relaxed text-neutral-600">{recoveryText}</p>
-
-            {pageState.status === 0 && (
-              <div className="mt-6">
-                <button
-                  type="button"
-                  onClick={() => window.location.reload()}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
-                >
-                  Tentar novamente
-                </button>
-              </div>
-            )}
-          </section>
-        </div>
-      </main>
-    );
-  }
-
-  if (pageState.kind === "signed") {
-    const { data, result, signerName: confirmedSignerName } = pageState;
-    const verificationCode = result.contentHash.slice(0, 16).toUpperCase();
-
-    return (
-      <main className="min-h-screen bg-neutral-50 px-4 py-8 sm:px-6 sm:py-12">
-        <div className="mx-auto max-w-2xl">
-          <header className="mb-6 flex items-center justify-center sm:justify-start">
-            <ClinicaChangLogo variant="full" aquaAccent name={data.clinicName} />
-          </header>
-
-          <section
-            aria-live="polite"
-            className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-[0_14px_40px_-14px_rgba(20,26,24,0.14)] sm:p-8"
-          >
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-primary-50 text-primary-700">
-              <CheckCircleIcon className="h-7 w-7" />
-            </div>
-
-            <h1 className="mt-4 text-balance text-2xl font-bold tracking-[-0.025em] text-neutral-900">
-              Termo assinado com sucesso!
-            </h1>
-
-            <p className="mt-2.5 text-[15px] leading-relaxed text-neutral-700">
-              O documento já foi anexado ao seu prontuário na {data.clinicName}.
-            </p>
-
-            <dl className="mt-6 divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-1 text-sm sm:px-5">
-              <div className="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                <dt className="font-medium text-neutral-600">Documento</dt>
-                <dd className="font-semibold text-neutral-900 sm:text-right">{data.title}</dd>
-              </div>
-              <div className="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                <dt className="font-medium text-neutral-600">Paciente</dt>
-                <dd className="font-semibold text-neutral-900 sm:text-right">
-                  {data.patientDisplayName}
-                </dd>
-              </div>
-              <div className="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                <dt className="font-medium text-neutral-600">Assinado por</dt>
-                <dd className="font-semibold text-neutral-900 sm:text-right">
-                  {confirmedSignerName}
-                </dd>
-              </div>
-              <div className="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                <dt className="font-medium text-neutral-600">Data e horário</dt>
-                <dd className="font-semibold tabular-nums text-neutral-900 sm:text-right">
-                  {formatFullTimestampPtBr(result.signedAt)}
-                </dd>
-              </div>
-              <div className="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                <dt className="font-medium text-neutral-600">Código de integridade</dt>
-                <dd className="font-mono text-xs font-semibold tracking-wider text-primary-700 sm:text-right">
-                  {verificationCode}
-                </dd>
-              </div>
-            </dl>
-
-            <p className="mt-5 flex items-center gap-2 text-xs text-neutral-600">
-              <ShieldCheckIcon className="h-4 w-4 shrink-0 text-primary-700" />
-              <span>
-                Você já pode fechar esta janela ou devolver o dispositivo à equipe da clínica.
-              </span>
-            </p>
-          </section>
-        </div>
-      </main>
-    );
-  }
-
-  const { data } = pageState;
-  const canSubmit =
-    !isSubmitting && signerName.trim().length >= 2 && signerRole !== null && hasDrawn && accepted;
+  const headerClinic =
+    pageState.kind === "ready" || pageState.kind === "signed"
+      ? pageState.data.clinicName
+      : clinicName;
 
   return (
-    <main className="min-h-screen bg-neutral-50 px-4 py-6 sm:px-6 sm:py-10">
-      <div className="mx-auto max-w-2xl">
-        <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <ClinicaChangLogo variant="full" aquaAccent name={data.clinicName} />
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-primary-50 px-3 py-1 text-xs font-medium tabular-nums text-primary-700">
-            <ClockIcon className="h-3.5 w-3.5 shrink-0" />
-            <span>Válido até {formatDateTimePtBr(data.expiresAt)}</span>
-          </span>
-        </header>
+    <PublicPageShell clinicName={headerClinic} platformName={platformName} width="lg">
+      {pageState.kind === "loading" ? (
+        <div className="rounded-lg border border-neutral-200 bg-white p-6">
+          <LoadingState label="Carregando termo de consentimento" rows={6} />
+        </div>
+      ) : null}
 
-        <article className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-[0_14px_40px_-14px_rgba(20,26,24,0.12)]">
-          <div className="px-5 pt-6 pb-5 sm:px-8 sm:pt-7">
-            <h1 className="text-balance text-xl font-bold leading-snug tracking-[-0.02em] text-neutral-900 sm:text-2xl">
-              {data.title}
-            </h1>
+      {pageState.kind === "error" ? (
+        <PublicLinkStatus
+          subject="termo"
+          problem={problemFromApiError(pageState.error.status, pageState.error.code)}
+          message={pageState.error.message}
+          onRetry={() => window.location.reload()}
+        />
+      ) : null}
+
+      {pageState.kind === "signed" ? (
+        <ConsentSignedReceipt
+          clinicName={pageState.data.clinicName}
+          title={pageState.data.title}
+          patientDisplayName={pageState.data.patientDisplayName}
+          signerName={pageState.signerName}
+          signedAt={pageState.result.signedAt}
+          contentHash={pageState.result.contentHash}
+        />
+      ) : null}
+
+      {pageState.kind === "ready" ? (
+        <article className="rounded-lg border border-neutral-200 bg-white">
+          <div className="flex flex-col gap-2 px-5 pt-6 pb-5 sm:px-8 sm:pt-8">
+            <h1 className="text-2xl font-semibold text-neutral-900">{pageState.data.title}</h1>
+            <p className="flex items-center gap-1.5 text-sm text-neutral-600 tabular-nums">
+              <ClockIcon size="sm" />
+              Válido até {formatDateTimePtBr(pageState.data.expiresAt)}
+            </p>
           </div>
 
-          <dl className="grid grid-cols-1 gap-4 border-y border-neutral-200/80 bg-primary-50/55 px-5 py-4 sm:grid-cols-2 sm:px-8">
+          <dl className="grid grid-cols-1 gap-4 border-y border-neutral-200 bg-neutral-50 px-5 py-4 sm:grid-cols-2 sm:px-8">
             <div>
-              <dt className="text-xs font-semibold text-primary-700">Paciente</dt>
+              <dt className="text-sm text-neutral-600">Paciente</dt>
               <dd className="mt-0.5 text-sm font-semibold text-neutral-900">
-                {data.patientDisplayName}
+                {pageState.data.patientDisplayName}
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-semibold text-primary-700">Profissional responsável</dt>
+              <dt className="text-sm text-neutral-600">Profissional responsável</dt>
               <dd className="mt-0.5 text-sm font-semibold text-neutral-900">
-                {data.professionalName}
+                {pageState.data.professionalName}
               </dd>
-              <dd className="text-xs font-medium text-neutral-700">{data.councilLabel}</dd>
+              <dd className="text-sm text-neutral-700">{pageState.data.councilLabel}</dd>
             </div>
           </dl>
 
-          <div className="px-5 py-6 sm:px-8">
-            <h2 className="text-sm font-semibold text-neutral-900">
-              Leia atentamente o termo completo
-            </h2>
-
-            <div
-              role="region"
-              tabIndex={0}
-              aria-label="Texto completo do Termo de Consentimento"
-              className="mt-2.5 max-h-[380px] overflow-y-auto rounded-xl border border-neutral-200 bg-neutral-50 p-4 text-[15px] leading-[1.68] whitespace-pre-wrap text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:max-h-[420px] sm:p-5"
-            >
-              {data.bodyText}
-            </div>
+          <div className="flex flex-col gap-8 px-5 py-6 sm:px-8">
+            <section aria-labelledby="consent-body-title" className="flex flex-col gap-2">
+              <h2 id="consent-body-title" className="text-base font-semibold text-neutral-900">
+                Leia o termo completo
+              </h2>
+              <div
+                role="region"
+                tabIndex={0}
+                aria-label="Texto completo do Termo de Consentimento"
+                className="max-h-[380px] overflow-y-auto rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-base whitespace-pre-wrap text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 sm:max-h-[420px] sm:p-5"
+              >
+                {pageState.data.bodyText}
+              </div>
+            </section>
 
             <form
+              ref={formRef}
               onSubmit={handleSubmit}
               noValidate
-              className="mt-7 space-y-5 border-t border-neutral-100 pt-6"
+              className="flex flex-col gap-6 border-t border-neutral-200 pt-6"
             >
               <ConsentSignerRoleField
                 value={signerRole}
                 disabled={isSubmitting}
                 onChange={(role) => {
                   setSignerRole(role);
-                  if (role === "LEGAL_GUARDIAN" && signerName === data.patientDisplayName) {
+                  if (
+                    role === "LEGAL_GUARDIAN" &&
+                    signerName === pageState.data.patientDisplayName
+                  ) {
                     setSignerName("");
                   }
                   if (submitError !== null) setSubmitError(null);
                 }}
               />
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="sm:col-span-2">
-                  <label
-                    htmlFor="signer-name"
-                    className="block text-sm font-semibold text-neutral-900"
-                  >
-                    Nome completo do assinante
-                  </label>
+              <Field
+                label="Nome completo do assinante"
+                hint="Se o responsável legal estiver assinando, informe o nome dele."
+                error={signerNameError(signerName)}
+              >
+                {(control) => (
                   <input
-                    id="signer-name"
+                    {...control}
+                    className={`${control.className} ${TOUCH_CONTROL_TEXT}`}
                     name="signerName"
                     type="text"
                     required
                     autoComplete="name"
                     enterKeyHint="next"
-                    aria-describedby="signer-name-hint"
                     maxLength={160}
                     value={signerName}
+                    disabled={isSubmitting}
                     onChange={(event) => {
                       setSignerName(event.target.value);
                       if (submitError !== null) setSubmitError(null);
                     }}
-                    disabled={isSubmitting}
-                    placeholder="Digite o nome completo"
-                    className="mt-1.5 block min-h-[46px] w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-[15px] text-neutral-900 placeholder:text-neutral-600 caret-primary-600 transition-colors focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60 disabled:cursor-not-allowed disabled:bg-neutral-50"
                   />
-                  <p id="signer-name-hint" className="mt-1 text-xs text-neutral-600">
-                    Caso o responsável legal esteja assinando, informe o nome completo do
-                    responsável.
-                  </p>
-                </div>
+                )}
+              </Field>
 
-                <div className="sm:col-span-2">
-                  <label
-                    htmlFor="signer-cpf"
-                    className="block text-sm font-semibold text-neutral-900"
-                  >
-                    CPF de quem está assinando
-                  </label>
+              <Field
+                label="CPF de quem está assinando"
+                hint="Obrigatório quando o CPF de quem assina consta no cadastro da clínica."
+                error={signerCpfError(signerCpf)}
+              >
+                {(control) => (
                   <input
-                    id="signer-cpf"
+                    {...control}
+                    className={`${control.className} ${TOUCH_CONTROL_TEXT} tabular-nums sm:max-w-xs`}
                     name="signerCpf"
                     type="text"
                     inputMode="numeric"
                     autoComplete="off"
                     enterKeyHint="done"
-                    aria-describedby="signer-cpf-hint"
                     maxLength={14}
+                    placeholder="000.000.000-00"
                     value={signerCpf}
+                    disabled={isSubmitting}
                     onChange={(event) => {
                       setSignerCpf(formatCpfInput(event.target.value));
                       if (submitError !== null) setSubmitError(null);
                     }}
-                    disabled={isSubmitting}
-                    placeholder="000.000.000-00"
-                    className="mt-1.5 block min-h-[46px] w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-[15px] tabular-nums text-neutral-900 placeholder:text-neutral-600 caret-primary-600 transition-colors focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60 disabled:cursor-not-allowed disabled:bg-neutral-50 sm:max-w-xs"
                   />
-                  <p id="signer-cpf-hint" className="mt-1 text-xs text-neutral-600">
-                    Obrigatório quando o CPF de quem assina consta no cadastro da clínica.
-                  </p>
-                </div>
-              </div>
+                )}
+              </Field>
 
-              <div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-900">
-                    <PenLineIcon className="h-4 w-4 text-primary-700" />
-                    <span>Assinatura</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleClearSignature}
-                    disabled={!hasDrawn || isSubmitting}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-900 transition-colors hover:border-primary-300 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    <RotateCcwIcon className="h-3.5 w-3.5" />
-                    <span>Limpar assinatura</span>
-                  </button>
-                </div>
+              <SignaturePad
+                canvasRef={canvasRef}
+                hasDrawn={hasDrawn}
+                disabled={isSubmitting}
+                onDrawnChange={(drawn) => {
+                  setHasDrawn(drawn);
+                  setSubmitError(null);
+                }}
+              />
 
-                <div
-                  className={`relative mt-2 overflow-hidden rounded-xl border-2 bg-white transition-colors ${
-                    hasDrawn ? "border-primary-600" : "border-dashed border-primary-300"
-                  }`}
-                >
-                  <canvas
-                    ref={canvasRef}
-                    onPointerDown={handlePointerDown}
-                    onPointerMove={handlePointerMove}
-                    onPointerUp={finishStroke}
-                    onPointerCancel={finishStroke}
-                    aria-label="Área para desenhar sua assinatura"
-                    style={{ touchAction: "none" }}
-                    className="block h-[200px] w-full cursor-crosshair select-none sm:h-[220px]"
-                  />
-
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-6 bottom-9 left-6 border-b border-neutral-200"
-                  />
-
-                  {!hasDrawn && (
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center"
-                    >
-                      <span className="text-sm font-medium text-neutral-600">
-                        Assine aqui com o dedo, caneta ou mouse
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <label
-                htmlFor="consent-accepted"
-                className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-3.5 transition-colors hover:bg-primary-50/60"
-              >
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-neutral-200 bg-neutral-50 p-3.5 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50">
                 <input
-                  id="consent-accepted"
                   name="accepted"
                   type="checkbox"
                   checked={accepted}
+                  disabled={isSubmitting}
                   onChange={(event) => {
                     setAccepted(event.target.checked);
                     if (submitError !== null) setSubmitError(null);
                   }}
-                  disabled={isSubmitting}
-                  className="mt-0.5 h-5 w-5 shrink-0 rounded border-primary-300 accent-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
                 />
-                <span className="text-sm leading-snug font-medium text-neutral-900">
+                <span className="text-sm font-medium text-neutral-900">
                   Li e concordo integralmente com o Termo de Consentimento acima
                 </span>
               </label>
 
-              {submitError !== null && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2.5 rounded-xl border border-danger-200 bg-danger-50 px-4 py-3 text-sm text-danger-800"
-                >
-                  <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{submitError}</span>
-                </div>
-              )}
+              {submitError !== null ? <InlineAlert tone="error">{submitError}</InlineAlert> : null}
 
-              <div className="pt-1">
-                <button
+              <div className="grid gap-3">
+                <Button
                   type="submit"
-                  disabled={!canSubmit}
-                  className="inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-6 py-3 text-base font-semibold text-white shadow-[0_8px_20px_-8px_rgba(20,26,24,0.45)] transition-colors hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:bg-primary-600/45 disabled:shadow-none"
+                  variant="primary"
+                  loading={isSubmitting}
+                  disabled={signerRole === null || !hasDrawn || !accepted}
                 >
-                  {isSubmitting ? (
-                    <>
-                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                      <span>Registrando assinatura...</span>
-                    </>
-                  ) : (
-                    <span>Assinar Termo</span>
-                  )}
-                </button>
-
-                <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-neutral-600">
-                  <ShieldCheckIcon className="h-3.5 w-3.5 shrink-0 text-primary-700" />
-                  <span>
-                    Documento protegido e arquivado diretamente no prontuário da {data.clinicName}.
+                  Assinar termo
+                </Button>
+                <p className="flex items-center justify-center gap-1.5 text-center text-xs text-neutral-600">
+                  <span className="text-primary-700">
+                    <ShieldCheckIcon size="sm" />
                   </span>
+                  Arquivado diretamente no seu prontuário na {pageState.data.clinicName}.
                 </p>
               </div>
             </form>
           </div>
         </article>
-      </div>
-    </main>
+      ) : null}
+    </PublicPageShell>
   );
 }

@@ -324,8 +324,21 @@ describe("measurement for `pnpm lint:ratchets`", () => {
     );
   }
 
-  /** A legacy file that still has a recorded `apiJsonCasts` allowance in `ratchets.json`. */
-  const legacyCastPath = "src/components/public/onboarding-form.tsx";
+  /**
+   * A legacy file that still has a recorded `apiJsonCasts` allowance in `ratchets.json`: the
+   * first one listed, so the test follows the list as files drop their casts.
+   */
+  const recordedCasts: unknown = JSON.parse(
+    readFileSync(path.join(repoRoot, "eslint-rules/ratchets.json"), "utf8"),
+  );
+  const legacyCastPath =
+    typeof recordedCasts === "object" &&
+    recordedCasts !== null &&
+    "apiJsonCasts" in recordedCasts &&
+    typeof recordedCasts.apiJsonCasts === "object" &&
+    recordedCasts.apiJsonCasts !== null
+      ? (Object.keys(recordedCasts.apiJsonCasts)[0] ?? "")
+      : "";
 
   const castCode = [
     "type Dto = { readonly id: string };",
