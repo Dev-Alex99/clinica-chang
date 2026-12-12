@@ -7,6 +7,15 @@ import { contrastRatio } from "./contrast";
 const ROOT = path.resolve(__dirname, "../../..");
 const GLOBALS_CSS = readFileSync(path.join(ROOT, "src/app/globals.css"), "utf8");
 
+/**
+ * The navy/aqua colours of the retired identity, and its `brand-*` utilities. The hex must not
+ * continue as a hex digit, but may be followed by `_`: a Tailwind arbitrary value such as
+ * `bg-[radial-gradient(#263547_0%,…)]` writes the space between stops as `_`, which a `\b`
+ * boundary would skip over.
+ */
+const LEGACY_IDENTITY =
+  /#(263547|16212e|1b2735|1e7a84|9ed8df|c3e7ec|e6f6f8|f4fafb)(?![0-9a-f])|brand-(navy|aqua|teal)/i;
+
 /** The `--color-*` custom properties `@theme` declares in globals.css, in source order. */
 function declaredColorTokens(): Record<string, string> {
   const tokens: Record<string, string> = {};
@@ -74,12 +83,27 @@ describe("CuraDesk Acolhida theme tokens", () => {
     expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(minimum);
   });
 
+  it.each([
+    [
+      "a Tailwind arbitrary gradient",
+      "bg-[radial-gradient(ellipse_at_top,#263547_0%,#16212E_72%)]",
+    ],
+    ["a Tailwind arbitrary background", "bg-[#263547]"],
+    ["a CSS declaration", "color: #1e7a84;"],
+    ["a retired brand utility", "text-brand-navy"],
+  ])("recognizes the old identity in %s", (_label, source) => {
+    expect(LEGACY_IDENTITY.test(source)).toBe(true);
+  });
+
+  it("does not mistake a longer hex that starts like a retired colour for it", () => {
+    expect(LEGACY_IDENTITY.test("#263547aa")).toBe(false);
+  });
+
   it("leaves no navy/aqua colour of the old identity in the platform UI", () => {
-    const legacy = /#(263547|1b2735|1e7a84|9ed8df|c3e7ec|e6f6f8|f4fafb)\b|brand-(navy|aqua|teal)/i;
     const offenders = ["src/app", "src/components"]
       .flatMap((directory) => filesUnder(path.join(ROOT, directory)))
       .filter((file) => /\.(tsx?|css)$/.test(file))
-      .filter((file) => legacy.test(readFileSync(file, "utf8")))
+      .filter((file) => LEGACY_IDENTITY.test(readFileSync(file, "utf8")))
       .map((file) => path.relative(ROOT, file));
     expect(offenders).toEqual([]);
   });
