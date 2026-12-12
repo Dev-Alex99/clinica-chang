@@ -13,3 +13,4 @@ src/lib/clinical/calculators/who-growth/*.json
 # Agent worktrees are full copies of the repo; scratch notes are not code.
 .claude/
 .scratch/
+.impeccable/
