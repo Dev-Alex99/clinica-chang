@@ -70,6 +70,14 @@ function renderEditor() {
 }
 
 describe("SoapEditor snippets", () => {
+  it("links to the templates page, even before the doctor has any snippet", async () => {
+    stubTemplatesApi(undefined, []);
+    renderEditor();
+
+    const link = await screen.findByRole("link", { name: "Gerenciar modelos" });
+    expect(link.getAttribute("href")).toBe("/atendimento/modelos");
+  });
+
   it("expands .exn + Tab into the snippet text at the cursor", async () => {
     stubTemplatesApi();
     const user = userEvent.setup();

@@ -174,7 +174,10 @@ describe("PsychologyEncounterWorkspace: previous focus and session templates", (
     const user = userEvent.setup();
     renderInClinic(<PsychologyEncounterWorkspace {...props} />);
 
-    expect(await screen.findByText("Modelos não devem conter dados de pacientes.")).toBeTruthy();
+    expect(await screen.findByText(/Mantenha os modelos genéricos/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Gerenciar modelos" }).getAttribute("href")).toBe(
+      "/atendimento/modelos",
+    );
     const picker = await screen.findByRole("combobox", { name: "Modelo de sessão" });
     await screen.findByRole("option", { name: "Sessão de acolhimento" });
     await user.selectOptions(picker, "Sessão de acolhimento");

@@ -79,6 +79,9 @@ describe("TemplateStrip", () => {
     );
 
     await screen.findByRole("button", { name: "Check-up da clínica" });
+    expect(screen.getByRole("link", { name: "Gerenciar modelos" }).getAttribute("href")).toBe(
+      "/atendimento/modelos",
+    );
     screen.getByText("Clínica");
     expect(screen.queryByRole("button", { name: "Editar modelo Check-up da clínica" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Modelo antigo" })).toBeNull();

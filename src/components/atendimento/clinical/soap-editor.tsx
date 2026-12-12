@@ -15,6 +15,7 @@ import type { SoapTextField } from "./soap-snippets";
 import { formatDateTimeBahia } from "./types";
 import { TriageCard } from "./triage-card";
 import { VitalSignsSection } from "./vital-signs-section";
+import { ManageTemplatesLink } from "../templates/manage-templates-link";
 
 const SOAP_SECTIONS: readonly {
   readonly field: SoapTextField;
@@ -93,14 +94,19 @@ export const SoapEditor = memo(function SoapEditor({
               : "Salve como rascunho durante a consulta e assine ao concluir."}
           </p>
         </div>
-        {!isSigned && snippets.length > 0 && (
+        {!isSigned && (
           <span className="text-xs text-neutral-900/70">
-            <span>
-              {snippets.length === 1
-                ? "1 trecho SOAP disponível"
-                : `${snippets.length} trechos SOAP disponíveis`}
-            </span>
-            {" · Ctrl+Espaço ou .atalho + Tab"}
+            {snippets.length > 0 && (
+              <>
+                <span>
+                  {snippets.length === 1
+                    ? "1 trecho SOAP disponível"
+                    : `${snippets.length} trechos SOAP disponíveis`}
+                </span>
+                {" · Ctrl+Espaço ou .atalho + Tab · "}
+              </>
+            )}
+            <ManageTemplatesLink />
           </span>
         )}
         {draftUpdatedAt !== null && (
