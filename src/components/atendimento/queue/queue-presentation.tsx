@@ -24,24 +24,6 @@ export const PRIORITY_META: Record<
   },
 };
 
-export const COMPLETED_STATUS_META: Record<
-  "FINISHED" | "NO_SHOW" | "CANCELLED",
-  { readonly label: string; readonly badgeClass: string }
-> = {
-  FINISHED: {
-    label: "Finalizado",
-    badgeClass: "bg-success-50 text-success-800 ring-1 ring-inset ring-success-200",
-  },
-  NO_SHOW: {
-    label: "Não Compareceu",
-    badgeClass: "bg-warning-50 text-warning-800 ring-1 ring-inset ring-warning-200",
-  },
-  CANCELLED: {
-    label: "Cancelado",
-    badgeClass: "bg-neutral-100 text-neutral-600 ring-1 ring-inset ring-neutral-200",
-  },
-};
-
 export function formatBahiaTime(isoTimestamp: string): string {
   const date = new Date(isoTimestamp);
   if (Number.isNaN(date.getTime())) {
@@ -52,15 +34,6 @@ export function formatBahiaTime(isoTimestamp: string): string {
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
-}
-
-export function formatBahiaTodayLabel(nowMs: number): string {
-  return new Intl.DateTimeFormat("pt-BR", {
-    timeZone: BAHIA_TIMEZONE,
-    weekday: "long",
-    day: "2-digit",
-    month: "long",
-  }).format(new Date(nowMs));
 }
 
 export function computeElapsedMinutes(isoTimestamp: string, nowMs: number): number {
@@ -134,17 +107,5 @@ export function PriorityBadge({ priority }: { readonly priority: EncounterPriori
       )}
       {meta.label}
     </span>
-  );
-}
-/** The padlock that marks psychology's confidentiality (CFP/CRP). */
-export function LockIcon({ className }: { readonly className: string }) {
-  return (
-    <svg className={className} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-      <path
-        fillRule="evenodd"
-        d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z"
-        clipRule="evenodd"
-      />
-    </svg>
   );
 }

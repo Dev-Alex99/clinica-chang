@@ -296,6 +296,6 @@ describe("ProfessionalInbox", () => {
 
     render(<ProfessionalInbox />);
 
-    await screen.findByText("Nenhuma pendência. Tudo em dia!");
+    await screen.findByText("Nenhuma pendência.");
   });
 });

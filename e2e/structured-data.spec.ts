@@ -290,13 +290,9 @@ test("the Pediatria, Gineco, Alergologia and USG screens have no serious axe vio
     await doctor.goto("/atendimento");
     const observations = doctor.getByRole("region", { name: "Imunoterapia em observação" });
     await expect(observations).toContainText(allergic);
-    // The queue loads on its own: axe reads the "Chamar Próximo" buttons (header and queue) once
-    // they have faded in, not mid-transition.
-    await expect(doctor.getByRole("button", { name: "Chamar Próximo Alt+C" })).toHaveCSS(
-      "opacity",
-      "1",
-    );
-    await expect(doctor.getByRole("button", { name: /^Chamar Próximo \(/ })).toHaveCSS(
+    // The queue loads on its own: axe reads the page's one "Chamar próximo" once it has faded in,
+    // not mid-transition.
+    await expect(doctor.getByRole("button", { name: "Chamar próximo Alt+C" })).toHaveCSS(
       "opacity",
       "1",
     );

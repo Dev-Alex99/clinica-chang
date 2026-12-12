@@ -163,7 +163,7 @@ test.describe("typical Clínica Geral consult", () => {
         current.getByRole("button", { name: "Iniciar Atendimento" }),
         "Iniciar Atendimento",
       );
-      await expect(current).toContainText("Em Atendimento");
+      await expect(current).toContainText("Em atendimento");
       await actions.click(
         current.getByRole("link", { name: "Abrir Prontuário Clínico" }),
         "Abrir Prontuário Clínico",

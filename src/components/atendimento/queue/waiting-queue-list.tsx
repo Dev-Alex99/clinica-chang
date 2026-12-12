@@ -1,4 +1,7 @@
 import { QueueVisitFacts } from "@/components/shared/queue-visit-facts";
+import { Button } from "@/components/ui/button";
+import { ClockIcon } from "@/components/ui/icons";
+import { Panel } from "@/components/ui/panel";
 import { EmptyWaitingQueue } from "../called-encounter-focus";
 import type { EncounterQueueItemDto, EncounterStatus } from "../doctor-queue-schemas";
 import {
@@ -17,7 +20,10 @@ export interface WaitingQueueListProps {
   readonly onTransition: (encounter: EncounterQueueItemDto, targetStatus: EncounterStatus) => void;
 }
 
-/** "Próximos na Fila": who waits, in legal priority and arrival order, with "Chamar". */
+/**
+ * "Próximos na fila": who waits, in legal priority and arrival order. Each row's "Chamar" is
+ * secondary: the page's one primary action is "Chamar próximo" in the queue's header.
+ */
 export function WaitingQueueList({
   encounters,
   nowMs,
@@ -26,105 +32,92 @@ export function WaitingQueueList({
   onTransition,
 }: WaitingQueueListProps) {
   return (
-    <section aria-labelledby="waiting-queue-heading" className="space-y-2.5 lg:col-span-7">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-        <div className="flex items-center gap-2">
-          <h2 id="waiting-queue-heading" className="text-sm font-bold text-neutral-900">
-            Próximos na Fila
-          </h2>
-          <span className="rounded-full bg-primary-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-neutral-900">
-            {encounters.length}
-          </span>
-        </div>
-        <p className="text-xs text-neutral-500">Prioridade legal e ordem de chegada</p>
-      </div>
-
+    <Panel
+      title="Próximos na fila"
+      actions={
+        <span className="text-sm tabular-nums text-neutral-600">
+          {encounters.length === 1 ? "1 aguardando" : `${encounters.length} aguardando`}
+        </span>
+      }
+    >
       {encounters.length === 0 ? (
         <EmptyWaitingQueue />
       ) : (
-        <ul className="divide-y divide-neutral-100 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-xs">
-          {encounters.map((encounter, index) => {
-            const waitMinutes = computeElapsedMinutes(encounter.checkedInAt, nowMs);
-            const isHighlighted = highlightedIds.has(encounter.id);
-            const isBusy = pendingActionId === encounter.id;
+        <div className="flex flex-col gap-2">
+          <p className="text-xs text-neutral-600">Prioridade legal e ordem de chegada.</p>
+          <ul className="divide-y divide-neutral-200">
+            {encounters.map((encounter, index) => {
+              const waitMinutes = computeElapsedMinutes(encounter.checkedInAt, nowMs);
+              const isHighlighted = highlightedIds.has(encounter.id);
+              const isBusy = pendingActionId === encounter.id;
 
-            return (
-              <li
-                key={encounter.id}
-                className={`flex flex-col gap-3 px-4 py-3 transition-colors sm:flex-row sm:items-center sm:justify-between ${
-                  isHighlighted ? "bg-primary-50/80" : "hover:bg-primary-50/35"
-                }`}
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-50 font-mono text-xs font-bold text-neutral-900">
-                    {encounter.queueNumber}
+              return (
+                <li
+                  key={encounter.id}
+                  className={`-mx-2 flex flex-col gap-3 rounded-md px-2 py-3 transition-colors sm:flex-row sm:items-center sm:justify-between ${
+                    isHighlighted ? "bg-primary-50" : ""
+                  }`}
+                >
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="inline-flex h-9 min-w-12 shrink-0 items-center justify-center rounded-md bg-neutral-100 px-1.5 font-mono text-xs font-semibold text-neutral-800">
+                      {encounter.queueNumber}
+                    </span>
+
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-semibold break-words text-neutral-900">
+                          {encounter.patientDisplayName}
+                        </span>
+                        <PriorityBadge priority={encounter.priorityLevel} />
+                        {index === 0 && (
+                          <span className="rounded-full border border-primary-200 bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-800">
+                            Próximo
+                          </span>
+                        )}
+                        {isHighlighted && (
+                          <span className="rounded-full bg-primary-600 px-2 py-0.5 text-xs font-medium text-white">
+                            Novo
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-600">
+                        <span>{encounter.specialtyName}</span>
+                        <span aria-hidden="true">•</span>
+                        <span>{encounter.roomName}</span>
+                        <span aria-hidden="true">•</span>
+                        <span className="tabular-nums">
+                          Check-in {formatBahiaTime(encounter.checkedInAt)}
+                        </span>
+                      </p>
+                      <QueueVisitFacts {...encounter} />
+                    </div>
                   </div>
 
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate text-sm font-semibold text-neutral-900">
-                        {encounter.patientDisplayName}
-                      </span>
-                      <PriorityBadge priority={encounter.priorityLevel} />
-                      {index === 0 && (
-                        <span className="rounded-full bg-primary-50 px-2 py-0.5 text-[10px] font-semibold text-primary-700 ring-1 ring-inset ring-neutral-200">
-                          Próximo
-                        </span>
-                      )}
-                      {isHighlighted && (
-                        <span className="rounded-full bg-primary-600 px-2 py-0.5 text-[10px] font-semibold text-white">
-                          Novo
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-500">
-                      <span>{encounter.specialtyName}</span>
-                      <span aria-hidden="true">•</span>
-                      <span>{encounter.roomName}</span>
-                      <span aria-hidden="true">•</span>
-                      <span className="tabular-nums">
-                        Check-in {formatBahiaTime(encounter.checkedInAt)}
-                      </span>
-                    </div>
-                    <QueueVisitFacts {...encounter} />
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 items-center justify-between gap-2.5 sm:justify-end">
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums ${getWaitBadgeClass(waitMinutes)}`}
-                  >
-                    <svg
-                      className="h-3 w-3"
-                      viewBox="0 0 20 20"
-                      fill="currentColor"
-                      aria-hidden="true"
+                  <div className="flex shrink-0 items-center justify-between gap-2.5 sm:justify-end">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${getWaitBadgeClass(waitMinutes)}`}
                     >
-                      <path
-                        fillRule="evenodd"
-                        d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm.75-13a.75.75 0 0 0-1.5 0v5c0 .414.336.75.75.75h4a.75.75 0 0 0 0-1.5h-3.25V5Z"
-                        clipRule="evenodd"
-                      />
-                    </svg>
-                    {formatWaitDuration(waitMinutes)}
-                  </span>
+                      <ClockIcon size="sm" />
+                      {formatWaitDuration(waitMinutes)}
+                    </span>
 
-                  <button
-                    type="button"
-                    disabled={pendingActionId !== null}
-                    onClick={() => onTransition(encounter, "CALLED")}
-                    aria-label={`Chamar ${encounter.patientDisplayName}`}
-                    className="inline-flex items-center justify-center rounded-lg bg-primary-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {isBusy ? "Chamando..." : "Chamar"}
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                    <Button
+                      size="sm"
+                      disabled={pendingActionId !== null && !isBusy}
+                      loading={isBusy}
+                      onClick={() => onTransition(encounter, "CALLED")}
+                      aria-label={`Chamar ${encounter.patientDisplayName}`}
+                    >
+                      Chamar
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
-    </section>
+    </Panel>
   );
 }

@@ -88,7 +88,7 @@ describe("DoctorQueueClient", () => {
 
     render(<DoctorQueueClient actor={doctor} />);
 
-    const waiting = await screen.findByRole("region", { name: "Próximos na Fila" });
+    const waiting = await screen.findByRole("region", { name: "Próximos na fila" });
     const row = await within(waiting).findByRole("listitem");
     within(row).getByText("Retorno");
     within(row).getByText("42 anos");
@@ -132,7 +132,7 @@ describe("DoctorQueueClient", () => {
     expect(link.getAttribute("href")).toBe(`/atendimento/${ENCOUNTER_ID}`);
   });
 
-  it('arrives from "Assinar, finalizar e chamar próximo" with the called patient\'s "Iniciar Atendimento" focused', async () => {
+  it('arrives from "Assinar, finalizar e chamar próximo" with the called patient\'s "Iniciar atendimento" focused', async () => {
     const calledId = "0193a1b2-0000-7000-8000-000000000031";
     vi.stubGlobal(
       "fetch",
@@ -156,7 +156,7 @@ describe("DoctorQueueClient", () => {
       render(<DoctorQueueClient actor={doctor} />);
 
       const start = await screen.findByRole("button", {
-        name: "Iniciar Atendimento de João Souza",
+        name: "Iniciar atendimento de João Souza",
       });
       await vi.waitFor(() => {
         expect(document.activeElement).toBe(start);
@@ -166,7 +166,7 @@ describe("DoctorQueueClient", () => {
     }
   });
 
-  it("keeps the keyboard on the next step: Alt+C focuses Iniciar Atendimento, Enter then focuses the prontuário link", async () => {
+  it("keeps the keyboard on the next step: Alt+C focuses Iniciar atendimento, Enter then focuses the prontuário link", async () => {
     const waitingId = "0193a1b2-0000-7000-8000-000000000041";
     const waitingEncounter = {
       ...inProgressEncounter,
@@ -210,23 +210,23 @@ describe("DoctorQueueClient", () => {
     const user = userEvent.setup();
 
     render(<DoctorQueueClient actor={doctor} />);
-    await screen.findByRole("region", { name: "Próximos na Fila" });
+    await screen.findByRole("region", { name: "Próximos na fila" });
     await screen.findByText("Ana Lima");
     await user.keyboard("{Alt>}c{/Alt}");
 
-    const start = await screen.findByRole("button", { name: "Iniciar Atendimento de Ana Lima" });
+    const start = await screen.findByRole("button", { name: "Iniciar atendimento de Ana Lima" });
     await vi.waitFor(() => {
       expect(document.activeElement).toBe(start);
     });
     await user.keyboard("{Enter}");
 
-    const open = await screen.findByRole("link", { name: "Abrir Prontuário Clínico de Ana Lima" });
+    const open = await screen.findByRole("link", { name: "Abrir prontuário clínico de Ana Lima" });
     await vi.waitFor(() => {
       expect(document.activeElement).toBe(open);
     });
   });
 
-  it('shows the Alt+C hint on "Chamar Próximo" only while someone waits to be called', async () => {
+  it('shows the Alt+C hint on "Chamar próximo" only while someone waits to be called', async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn<typeof fetch>(async () => jsonResponse({ data: [inProgressEncounter] })),
@@ -236,8 +236,103 @@ describe("DoctorQueueClient", () => {
 
     // A disabled button's dimmed hint fails the contrast axe checks (spec 04, ticket 20): no hint.
     await screen.findByRole("button", { name: "Finalizar atendimento de Maria da Silva" });
-    const callNext = screen.getByRole("button", { name: /^Chamar Próximo/ });
+    const callNext = screen.getByRole("button", { name: /^Chamar próximo/ });
     expect(callNext).toHaveProperty("disabled", true);
     expect(within(callNext).queryByText("Alt+C")).toBeNull();
+  });
+
+  it('has one "Chamar próximo"; the empty current panel explains the shortcut without repeating it', async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async () =>
+        jsonResponse({
+          data: [
+            {
+              ...inProgressEncounter,
+              status: "WAITING",
+              calledAt: null,
+              startedAt: null,
+              version: 1,
+            },
+          ],
+        }),
+      ),
+    );
+
+    render(<DoctorQueueClient actor={doctor} />);
+
+    await screen.findByRole("button", { name: "Chamar Maria da Silva" });
+    expect(screen.getAllByRole("button", { name: /^Chamar próximo/ })).toHaveLength(1);
+    const current = screen.getByRole("region", { name: "Atendimento atual" });
+    expect(within(current).queryByRole("button")).toBeNull();
+    within(current).getByText(/Alt\+C/);
+  });
+
+  it("counts the day's queue with the same status labels the rows use", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async () =>
+        jsonResponse({
+          data: [
+            inProgressEncounter,
+            {
+              ...inProgressEncounter,
+              id: "0193a1b2-0000-7000-8000-000000000051",
+              patientDisplayName: "Rita Souza",
+              status: "WAITING",
+              calledAt: null,
+              startedAt: null,
+            },
+          ],
+        }),
+      ),
+    );
+
+    render(<DoctorQueueClient actor={doctor} />);
+
+    const summary = await screen.findByRole("list", { name: "Resumo da fila de hoje" });
+    await within(summary).findByRole("listitem", { name: "Aguardando: 1" });
+    within(summary).getByRole("listitem", { name: "Em atendimento: 1" });
+    within(summary).getByRole("listitem", { name: "Chamado: 0" });
+    within(summary).getByRole("listitem", { name: "Finalizado: 0" });
+    const current = screen.getByRole("region", { name: "Atendimento atual" });
+    within(current).getByText("Em atendimento");
+  });
+
+  it('keeps "Faltou" out of the called card\'s visible buttons and confirms it before sending', async () => {
+    const calledId = "0193a1b2-0000-7000-8000-000000000061";
+    const sent: unknown[] = [];
+    const called = {
+      ...inProgressEncounter,
+      id: calledId,
+      patientDisplayName: "Lia Costa",
+      status: "CALLED",
+      startedAt: null,
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input, init) => {
+        if (String(input) === `/api/v1/encounters/${calledId}/transition`) {
+          sent.push(JSON.parse(String(init?.body)));
+          return jsonResponse({ data: { ...called, status: "NO_SHOW", version: 4 } });
+        }
+        return jsonResponse({ data: [called] });
+      }),
+    );
+    const user = userEvent.setup();
+
+    render(<DoctorQueueClient actor={doctor} />);
+
+    const card = await screen.findByRole("article", { name: "Lia Costa" });
+    expect(within(card).queryByRole("button", { name: /Faltou|falta/ })).toBeNull();
+    await user.click(within(card).getByRole("button", { name: "Mais ações para Lia Costa" }));
+    await user.click(within(card).getByRole("menuitem", { name: "Registrar falta", hidden: true }));
+    const dialog = screen.getByRole("dialog", { name: "Registrar falta de Lia Costa?" });
+    expect(sent).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Registrar falta" }));
+
+    await vi.waitFor(() => {
+      expect(sent).toEqual([{ targetStatus: "NO_SHOW", version: 3 }]);
+    });
   });
 });

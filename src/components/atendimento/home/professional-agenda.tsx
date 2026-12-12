@@ -3,8 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { z } from "zod";
-import { APPOINTMENT_STATUS_LABELS, APPOINTMENT_STATUS_STYLES } from "@/components/recepcao/types";
 import { QUEUE_VISIT_TYPE_LABELS } from "@/components/shared/queue-visit-facts";
+import { EmptyState } from "@/components/ui/empty-state";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import { LoadingState } from "@/components/ui/loading-state";
+import { Panel } from "@/components/ui/panel";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { formatLongDatePtBr } from "@/lib/format/dates";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
 import { AGENDA_RANGES, professionalAgendaSchema } from "@/lib/home/agenda-items";
@@ -31,13 +36,9 @@ function clinicDay(iso: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: BAHIA_TIMEZONE }).format(new Date(iso));
 }
 
+/** "Sábado, 12 de dezembro": a clinic day (`YYYY-MM-DD`) read at noon, so no zone moves it. */
 function formatDayHeading(isoDate: string): string {
-  return new Intl.DateTimeFormat("pt-BR", {
-    timeZone: "UTC",
-    weekday: "long",
-    day: "2-digit",
-    month: "2-digit",
-  }).format(new Date(`${isoDate}T12:00:00.000Z`));
+  return formatLongDatePtBr(new Date(`${isoDate}T12:00:00.000Z`), "sentence-start");
 }
 
 /** The appointments grouped by clinic day, in the order the server sent them. */
@@ -56,36 +57,30 @@ function groupByDay(
 
 function AgendaRow({ item }: { readonly item: AgendaItem }) {
   return (
-    <li className="flex flex-wrap items-start justify-between gap-2 px-3 py-2">
-      <div className="min-w-0 space-y-0.5">
-        <p className="text-xs font-semibold text-neutral-900">
-          <span className="mr-1.5 font-mono tabular-nums text-neutral-600">
+    <li className="flex flex-wrap items-start justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
+      <div className="min-w-0 flex-1 space-y-1">
+        <p className="text-sm font-semibold break-words text-neutral-900">
+          <span className="mr-2 font-mono font-medium tabular-nums text-neutral-600">
             {formatTime(item.scheduledStart)}
           </span>
           {item.patientDisplayName}
         </p>
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-600">
-          <span className="rounded-full bg-neutral-100 px-2 py-0.5 font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-neutral-600">
+          <span className="rounded-full border border-neutral-200 bg-neutral-100 px-2 py-0.5 font-medium text-neutral-700">
             {QUEUE_VISIT_TYPE_LABELS[item.appointmentType]}
           </span>
           <span>{item.specialtyName}</span>
           {item.hasTriage && (
-            <span className="rounded-full bg-primary-50 px-2 py-0.5 font-semibold text-primary-700 ring-1 ring-inset ring-neutral-200">
+            <span className="rounded-full border border-primary-200 bg-primary-50 px-2 py-0.5 font-medium text-primary-800">
               Triagem feita
             </span>
           )}
         </div>
         {item.receptionNote !== null && (
-          <p className="truncate text-[11px] italic text-neutral-600" title={item.receptionNote}>
-            {item.receptionNote}
-          </p>
+          <p className="text-xs break-words text-neutral-600 italic">{item.receptionNote}</p>
         )}
       </div>
-      <span
-        className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${APPOINTMENT_STATUS_STYLES[item.status]}`}
-      >
-        {APPOINTMENT_STATUS_LABELS[item.status]}
-      </span>
+      <StatusBadge kind="appointment" status={item.status} />
     </li>
   );
 }
@@ -190,78 +185,60 @@ export function ProfessionalAgenda({ refreshToken }: ProfessionalAgendaProps) {
     tabRefs.current[next]?.focus();
   }
 
-  return (
-    <section aria-labelledby="professional-agenda-heading" className="space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-        <h2 id="professional-agenda-heading" className="text-sm font-bold text-neutral-900">
-          Minha Agenda
-        </h2>
-        <div
-          role="tablist"
-          aria-label="Período da agenda"
-          className="flex gap-1 rounded-lg bg-neutral-100 p-0.5"
+  const rangeTabs = (
+    <div role="tablist" aria-label="Período da agenda" className="flex gap-1">
+      {AGENDA_RANGES.map((option) => (
+        <button
+          key={option}
+          ref={(element) => {
+            tabRefs.current[option] = element;
+          }}
+          type="button"
+          role="tab"
+          id={`agenda-tab-${option}`}
+          aria-selected={range === option}
+          tabIndex={range === option ? 0 : -1}
+          onClick={() => selectRange(option)}
+          onKeyDown={onTabKeyDown}
+          className="relative inline-flex h-8 items-center rounded-md px-3 text-sm font-medium text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 aria-selected:text-primary-700 aria-selected:after:absolute aria-selected:after:inset-x-2 aria-selected:after:bottom-0 aria-selected:after:border-b-2 aria-selected:after:border-primary-600 pointer-coarse:h-11"
         >
-          {AGENDA_RANGES.map((option) => (
-            <button
-              key={option}
-              ref={(element) => {
-                tabRefs.current[option] = element;
-              }}
-              type="button"
-              role="tab"
-              id={`agenda-tab-${option}`}
-              aria-selected={range === option}
-              tabIndex={range === option ? 0 : -1}
-              onClick={() => selectRange(option)}
-              onKeyDown={onTabKeyDown}
-              className="inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold text-neutral-600 transition aria-selected:bg-white aria-selected:text-neutral-900 aria-selected:shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-            >
-              {/* A dot, not only colour, marks the selected period (WCAG 1.4.1). */}
-              <span
-                aria-hidden="true"
-                className={`h-1.5 w-1.5 rounded-full ${range === option ? "bg-primary-600" : "bg-transparent"}`}
-              />
-              {RANGE_LABELS[option]}
-            </button>
-          ))}
-        </div>
-      </div>
+          {RANGE_LABELS[option]}
+        </button>
+      ))}
+    </div>
+  );
 
+  return (
+    <Panel title="Minha agenda" actions={rangeTabs}>
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
 
       <div role="tabpanel" aria-labelledby={`agenda-tab-${range}`}>
         {error !== null ? (
-          <p
-            role="alert"
-            className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2 text-xs text-danger-800"
-          >
-            {error}
-          </p>
+          <InlineAlert tone="error">{error}</InlineAlert>
         ) : agenda === null ? (
-          <div className="h-24 animate-pulse rounded-2xl border border-neutral-200 bg-white" />
+          <LoadingState label="Carregando sua agenda" rows={3} />
         ) : agenda.items.length === 0 ? (
-          <p className="rounded-2xl border border-neutral-200/80 bg-white p-5 text-center text-xs text-neutral-500">
-            {range === "TODAY"
-              ? "Nenhuma consulta agendada para hoje."
-              : "Nenhuma consulta agendada nesta semana."}
-          </p>
+          <EmptyState
+            title={
+              range === "TODAY"
+                ? "Nenhuma consulta agendada para hoje."
+                : "Nenhuma consulta agendada nesta semana."
+            }
+          />
         ) : (
-          <div className="space-y-2">
+          <div className="flex flex-col gap-4">
             {groupByDay(agenda.items).map(([day, dayItems]) => (
-              <div
-                key={day}
-                className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-xs"
-              >
+              <div key={day} className="flex flex-col gap-2">
                 {range === "WEEK" && (
-                  <h3 className="border-b border-neutral-100 bg-neutral-50 px-3 py-1.5 text-[11px] font-semibold capitalize text-neutral-600">
+                  <h3 className="text-sm font-semibold text-neutral-700">
                     {formatDayHeading(day)}
                   </h3>
                 )}
                 <ul
                   aria-label={`Consultas de ${formatDayHeading(day)}`}
-                  className="divide-y divide-neutral-100"
+                  className="divide-y divide-neutral-200"
                 >
                   {dayItems.map((item) => (
                     <AgendaRow key={item.appointmentId} item={item} />
@@ -272,6 +249,6 @@ export function ProfessionalAgenda({ refreshToken }: ProfessionalAgendaProps) {
           </div>
         )}
       </div>
-    </section>
+    </Panel>
   );
 }

@@ -65,10 +65,11 @@ describe("ProfessionalAgenda", () => {
 
     render(<ProfessionalAgenda refreshToken={0} />);
 
-    const agenda = screen.getByRole("region", { name: "Minha Agenda" });
+    const agenda = screen.getByRole("region", { name: "Minha agenda" });
     const today = await within(agenda).findByRole("tabpanel", { name: "Hoje" });
     within(today).getByText("Maria da Silva");
-    within(today).getByText("Na Fila");
+    // Spec 05, D2: the agenda speaks the one status vocabulary (a checked-in appointment "Chegou").
+    within(today).getByText("Chegou");
     within(today).getByText("Retorno");
     within(today).getByText("Trouxe exames.");
     within(today).getByText("Triagem feita");
@@ -77,6 +78,8 @@ describe("ProfessionalAgenda", () => {
 
     const week = await within(agenda).findByRole("tabpanel", { name: "Semana" });
     await within(week).findByText("José Pereira");
+    // The day headings read as a pt-BR date, in sentence case, not "Sábado, 12/12".
+    within(week).getByRole("heading", { name: "Sábado, 12 de dezembro" });
     expect(within(agenda).getByRole("tab", { name: "Semana" }).getAttribute("aria-selected")).toBe(
       "true",
     );
@@ -96,7 +99,7 @@ describe("ProfessionalAgenda", () => {
     byRange.TODAY = [appointment({ status: "CHECKED_IN" })];
     rerender(<ProfessionalAgenda refreshToken={1} />);
 
-    await screen.findByText("Na Fila");
+    await screen.findByText("Chegou");
     expect(screen.getByRole("status").textContent).toContain("Maria da Silva chegou");
   });
 });

@@ -24,7 +24,7 @@ export function QueueAlertBanner({
   return (
     <div
       role="alert"
-      className={`flex items-start justify-between gap-4 rounded-xl border px-4 py-2.5 text-xs ${KIND_CLASSES[alert.kind]}`}
+      className={`flex items-start justify-between gap-4 rounded-lg border px-4 py-2.5 text-sm ${KIND_CLASSES[alert.kind]}`}
     >
       <div className="flex items-start gap-2">
         <svg
@@ -54,7 +54,7 @@ export function QueueAlertBanner({
       <button
         type="button"
         onClick={onDismiss}
-        className="shrink-0 rounded-md px-2 py-0.5 text-xs font-medium opacity-75 transition hover:opacity-100"
+        className="shrink-0 rounded-md px-2 py-0.5 text-sm font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent-600"
         aria-label="Fechar aviso"
       >
         Fechar
