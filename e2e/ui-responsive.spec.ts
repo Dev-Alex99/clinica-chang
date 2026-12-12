@@ -34,12 +34,35 @@ const ALLERGIC_PATIENT_CHART = `/pacientes/${DEMO_IDS.patients.mariaClara}/pront
 /** Lucas Almeida's psychology session in progress with Dra. Beatriz. */
 const PSYCHOLOGY_SESSION = `/atendimento/${DEMO_IDS.encounters.todayLucasInProgress}/psicologia`;
 const PSYCHOLOGY_PATIENT_CHART = `/pacientes/${DEMO_IDS.patients.lucasAlmeida}/prontuario`;
+/**
+ * The same patient's chart seen by Dra. Mariana, the USG doctor: no spec of the run gives her a
+ * consultation with him, so she always states a reason first. Only the medical side shows.
+ */
+const DOCTOR_UNRELATED_CHART = PSYCHOLOGY_PATIENT_CHART;
 
 interface RoleTour {
   readonly role: string;
   readonly credentials: StaffCredentials;
   readonly signIn: SignInOptions;
   readonly routes: readonly string[];
+  /** Account pages: full-screen, without the app bar. */
+  readonly accountRoutes?: readonly string[];
+  /** Runs once after the login, before the tour (an access reason the routes need). */
+  readonly prepare?: (page: Page) => Promise<void>;
+}
+
+/**
+ * Opens a chart without a consultation with the patient today: the doctor gives the reason once,
+ * and it holds until the end of the day (spec 03, D5). The dialog is audited on the way.
+ */
+async function giveChartAccessReason(page: Page): Promise<void> {
+  await page.goto(DOCTOR_UNRELATED_CHART);
+  const dialog = page.getByRole("dialog", { name: "Motivo do acesso ao prontuário" });
+  await expect(dialog).toBeVisible();
+  await expectNoSeriousAccessibilityViolations(page, "the chart access reason dialog", "dialog");
+  await dialog.getByRole("radio", { name: "Continuidade do cuidado" }).check();
+  await dialog.getByRole("button", { name: "Abrir prontuário" }).click();
+  await expect(dialog).toBeHidden();
 }
 
 const TOURS: readonly RoleTour[] = [
@@ -54,15 +77,15 @@ const TOURS: readonly RoleTour[] = [
       "/recepcao/agenda/lista",
       "/recepcao/pacientes",
       "/financeiro",
-      "/trocar-senha",
-      "/selecionar-clinica",
     ],
+    accountRoutes: ["/trocar-senha", "/selecionar-clinica"],
   },
   {
     role: "DOCTOR",
     credentials: DOCTOR,
     signIn: { landsOn: /\/atendimento$/ },
-    routes: ["/atendimento", "/atendimento/modelos", ALLERGIC_PATIENT_CHART],
+    routes: ["/atendimento", "/atendimento/modelos", DOCTOR_UNRELATED_CHART],
+    prepare: giveChartAccessReason,
   },
   {
     role: "PSYCHOLOGIST",
@@ -77,6 +100,7 @@ const TOURS: readonly RoleTour[] = [
     routes: [
       "/atendimento",
       ALLERGIC_ENCOUNTER,
+      ALLERGIC_PATIENT_CHART,
       "/recepcao",
       "/recepcao/agenda",
       "/financeiro",
@@ -100,7 +124,7 @@ async function showAt(page: Page, route: string, width: Width): Promise<void> {
   await expect(page.locator("main [aria-busy='true']")).toHaveCount(0);
 }
 
-/** How far the document scrolls sideways (0 when it fits the viewport). */
+/** How far the document scrolls sideways (0 or less when it fits the viewport). */
 async function horizontalOverflow(page: Page): Promise<number> {
   return z
     .number()
@@ -114,11 +138,24 @@ async function horizontalOverflow(page: Page): Promise<number> {
 async function checkStaffRoute(page: Page, route: string, width: Width): Promise<void> {
   await showAt(page, route, width);
   const where = `${route} at ${String(width)} px`;
-  expect.soft(await horizontalOverflow(page), `horizontal overflow on ${where}`).toBe(0);
-  const header = await page.getByRole("banner").boundingBox();
+  expect
+    .soft(await horizontalOverflow(page), `horizontal overflow on ${where}`)
+    .toBeLessThanOrEqual(0);
+  const banner = page.getByRole("banner");
+  await expect(banner, `app bar on ${where}`).toBeVisible();
+  const header = await banner.boundingBox();
   expect
     .soft(header?.height ?? Infinity, `app bar height on ${where}`)
     .toBeLessThanOrEqual(MAX_HEADER_HEIGHT[width]);
+  await expectNoSeriousAccessibilityViolations(page, where);
+}
+
+async function checkAccountRoute(page: Page, route: string, width: Width): Promise<void> {
+  await showAt(page, route, width);
+  const where = `${route} at ${String(width)} px`;
+  expect
+    .soft(await horizontalOverflow(page), `horizontal overflow on ${where}`)
+    .toBeLessThanOrEqual(0);
   await expectNoSeriousAccessibilityViolations(page, where);
 }
 
@@ -148,10 +185,20 @@ async function checkAllergyStripAfterScroll(page: Page, width: Width): Promise<v
 
 async function tour(browser: Browser, tourOf: RoleTour): Promise<void> {
   const page = await signIn(browser, tourOf.credentials, tourOf.signIn);
+  if (tourOf.prepare !== undefined) {
+    await test.step("prepare", async () => {
+      await tourOf.prepare?.(page);
+    });
+  }
   for (const width of WIDTHS) {
     for (const route of tourOf.routes) {
       await test.step(`${route} at ${String(width)} px`, async () => {
         await checkStaffRoute(page, route, width);
+      });
+    }
+    for (const route of tourOf.accountRoutes ?? []) {
+      await test.step(`${route} at ${String(width)} px`, async () => {
+        await checkAccountRoute(page, route, width);
       });
     }
     if (tourOf.routes.includes(ALLERGIC_ENCOUNTER)) {
@@ -186,7 +233,9 @@ test.describe("every route fits the desktop, the tablet and the phone", () => {
           await expect(page).toHaveURL((url) => url.pathname === route);
           await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
           const where = `${route} at ${String(width)} px`;
-          expect.soft(await horizontalOverflow(page), `horizontal overflow on ${where}`).toBe(0);
+          expect
+            .soft(await horizontalOverflow(page), `horizontal overflow on ${where}`)
+            .toBeLessThanOrEqual(0);
           await expectNoSeriousAccessibilityViolations(page, where);
         });
       }
