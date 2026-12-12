@@ -18,6 +18,7 @@ const optionalNullableText = (maxLength: number) =>
 /**
  * Confidential psychology session payload encrypted at rest with AES-256-GCM.
  * Aligned with Resolução CFP nº 01/2009 and CODING_STANDARDS.md §2.3 (schemaVersion).
+ * A draft may hold empty fields; signing requires them (`psychology-sign-rules.ts`).
  */
 export const psychologySessionContentSchema = z
   .object({
@@ -32,12 +33,10 @@ export const psychologySessionContentSchema = z
     demandOrComplaint: z
       .string()
       .trim()
-      .min(1, "Demanda ou queixa principal é obrigatória.")
       .max(5000, "Demanda ou queixa principal deve ter no máximo 5000 caracteres."),
     sessionEvolution: z
       .string()
       .trim()
-      .min(1, "Evolução da sessão é obrigatória.")
       .max(20000, "Evolução da sessão deve ter no máximo 20000 caracteres."),
     therapeuticPlan: optionalNullableText(10000),
     interventions: optionalNullableText(10000),

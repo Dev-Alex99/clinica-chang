@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { PaymentMethod, PaymentStatus } from "@/db/schema/enums";
+import { formatBrl, MAX_AMOUNT_CENTS, parseBrlAmountCents } from "./money-format";
 
 const PAYMENT_METHOD_VALUES = [
   "PIX",
@@ -95,13 +96,7 @@ export const PAYMENT_METHOD_OPTIONS: readonly {
   { value: "TRANSFER", label: "Transferência" },
 ];
 
-export const PAYMENT_METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {
-  PIX: "Pix",
-  CREDIT_CARD: "Cartão de crédito",
-  DEBIT_CARD: "Cartão de débito",
-  CASH: "Dinheiro",
-  TRANSFER: "Transferência",
-};
+export { PAYMENT_METHOD_LABELS } from "@/lib/finance/payment-method-labels";
 
 const apiErrorSchema = z.object({
   error: z.object({
@@ -118,6 +113,14 @@ export function extractApiErrorMessage(payload: unknown, fallback: string): stri
   if (detail.length > 0) return detail;
   const message = parsed.data.error.message?.trim() ?? "";
   return message.length > 0 ? message : fallback;
+}
+
+/** Why an amount typed in reais is refused (`example` shows the format), or `undefined`. */
+export function amountInputError(value: string, example: string): string | undefined {
+  const cents = parseBrlAmountCents(value);
+  if (cents === null) return `Informe um valor válido em reais (ex.: ${example}).`;
+  if (cents > MAX_AMOUNT_CENTS) return `O valor máximo é ${formatBrl(MAX_AMOUNT_CENTS)}.`;
+  return undefined;
 }
 
 /** Reads a JSON body, or `null` when the response has none. */

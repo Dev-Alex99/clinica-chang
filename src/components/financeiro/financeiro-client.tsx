@@ -136,6 +136,12 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
   const longDate = formatLongDatePtBr(bahiaDateToInstant(selectedDate), "sentence-start");
   const csvHref = `/api/v1/finance/payments?date=${encodeURIComponent(selectedDate)}&format=csv`;
 
+  /** Another day of the cashier: the notice about the last action no longer applies. */
+  function openDate(date: string): void {
+    setNotice(null);
+    setSelectedDate(date);
+  }
+
   function openRegister(prefill: ServicePrice | null = null): void {
     setDialog({ kind: "register", prefill });
   }
@@ -187,7 +193,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                 type="date"
                 value={selectedDate}
                 onChange={(event) => {
-                  if (event.target.value.length === 10) setSelectedDate(event.target.value);
+                  if (event.target.value.length === 10) openDate(event.target.value);
                 }}
                 className="h-10 rounded-md border border-neutral-300 bg-white px-3 text-sm tabular-nums text-neutral-900 focus-visible:border-primary-600 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-600 pointer-coarse:min-h-11"
               />
@@ -195,7 +201,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                 <Button
                   variant="ghost"
                   onClick={() => {
-                    setSelectedDate(todayBahia);
+                    openDate(todayBahia);
                   }}
                 >
                   Hoje

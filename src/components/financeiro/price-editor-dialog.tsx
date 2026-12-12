@@ -7,7 +7,7 @@ import { DialogFrame } from "@/components/ui/dialog-frame";
 import { Field } from "@/components/ui/field";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { apiFetch } from "@/lib/client/api-fetch";
-import { extractApiErrorMessage, readJson } from "./cashier-types";
+import { amountInputError, extractApiErrorMessage, readJson } from "./cashier-types";
 import type { ServicePrice } from "./cashier-types";
 import { formatBrlInput, parseBrlToCents } from "./money-format";
 
@@ -23,9 +23,7 @@ function nameError(value: string): string | undefined {
 }
 
 function amountError(value: string): string | undefined {
-  return parseBrlToCents(value) === null
-    ? "Informe um valor válido em reais (ex.: 180,00)."
-    : undefined;
+  return amountInputError(value, "180,00");
 }
 
 /** ADMIN: add a service to the price table, or change one's name, price or availability. */

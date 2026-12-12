@@ -49,6 +49,7 @@ import type { ClinicalRecordDto, EncounterWorkspaceData } from "./clinical/types
 import { useCopyForwardSource } from "./clinical/use-copy-forward-source";
 import { useEncounterTransition } from "./clinical/use-encounter-transition";
 import { useQuickReturnSchedule } from "./clinical/use-quick-return-schedule";
+import { useWorkspaceFeedback } from "./clinical/use-workspace-feedback";
 import { useWorkspaceShortcuts } from "./clinical/workspace-shortcuts";
 import { ImmunotherapyPanel } from "./immunotherapy/immunotherapy-panel";
 
@@ -104,12 +105,8 @@ function EncounterWorkspace({
   const [isSigning, setIsSigning] = useState(false);
   const [showSignConfirmModal, setShowSignConfirmModal] = useState(false);
 
-  const [feedbackError, setFeedbackError] = useState<string | null>(null);
-  const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
-  const showFeedback = useCallback((error: string | null, success: string | null): void => {
-    setFeedbackError(error);
-    setFeedbackSuccess(success);
-  }, []);
+  const { feedbackError, feedbackSuccess, setFeedbackError, setFeedbackSuccess, showFeedback } =
+    useWorkspaceFeedback();
 
   const [isSidebarCollapsed, setSidebarCollapsed] = usePersistedFlag(SIDEBAR_COLLAPSED_KEY);
   const sidebarRef = useRef<ContextSidebarHandle | null>(null);
@@ -203,7 +200,7 @@ function EncounterWorkspace({
     } finally {
       setIsLoadingRecord(false);
     }
-  }, [encounter.id, hydrateFromRecord]);
+  }, [encounter.id, hydrateFromRecord, setFeedbackError]);
 
   useEffect(() => {
     void loadCurrentRecord();
@@ -586,6 +583,7 @@ function EncounterWorkspace({
           patientSex={encounter.patient.biologicalSex}
           encounterId={encounter.id}
           clinicalRecordId={record?.id ?? null}
+          clinicalRecordStatus={record?.status ?? null}
           collapsed={isSidebarCollapsed}
           onCollapse={collapseSidebar}
           canInsertToSoap={canEditDraft}

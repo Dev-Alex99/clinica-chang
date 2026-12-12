@@ -11,6 +11,7 @@ import {
   QuickScheduleModal,
 } from "@/components/shared/quick-schedule-modal";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { missingFieldsToSignMessage } from "@/lib/psychology/psychology-sign-rules";
 import { outcomeForStatus, useDraftAutosave } from "@/lib/client/use-draft-autosave";
 import type { PersistOutcome, SaveTrigger } from "@/lib/client/use-draft-autosave";
 import { PsychologyAddendumsSection } from "./psychology/addendums-section";
@@ -104,10 +105,7 @@ export function PsychologyEncounterWorkspace({
     snapshot: JSON.stringify(form),
     enabled: !isLoadingData && loadError === null && !isSigned,
     paused: isSigning || showSignConfirm,
-    canAutosave:
-      form.demandOrComplaint.trim().length > 0 &&
-      form.sessionEvolution.trim().length > 0 &&
-      parseOptionalSessionNumber(form.sessionNumber) !== "INVALID",
+    canAutosave: parseOptionalSessionNumber(form.sessionNumber) !== "INVALID",
     hasOtherUnsavedText: addendumReason.trim().length > 0 || addendumContent.trim().length > 0,
     persist: persistDraft,
   });
@@ -174,33 +172,28 @@ export function PsychologyEncounterWorkspace({
   async function persistDraft(trigger: SaveTrigger): Promise<PersistOutcome> {
     const isManual = trigger === "manual";
     const current = currentRecordRef.current;
+    // A manual save reports its problem in the banner only; autosave in the header only.
     const fail = (message: string, outcome: PersistOutcome): PersistOutcome => {
-      setSaveProblem(message);
+      setSaveProblem(isManual ? null : message);
       if (isManual) {
         setFeedback({ kind: "error", message });
       }
       return outcome;
     };
+    if (isManual) {
+      setFeedback(null);
+    }
 
     const parsedSessionNumber = parseOptionalSessionNumber(form.sessionNumber);
     if (parsedSessionNumber === "INVALID") {
       return fail("Número da sessão deve ser um inteiro entre 1 e 10000.", "rejected");
     }
 
-    const demand = form.demandOrComplaint.trim();
-    const evolution = form.sessionEvolution.trim();
-    if (demand.length === 0 || evolution.length === 0) {
-      return fail(
-        "Preencha os campos obrigatórios: Demanda / Queixa e Evolução da Sessão.",
-        "rejected",
-      );
-    }
-
     const contentPayload = {
       schemaVersion: 1 as const,
       sessionNumber: parsedSessionNumber,
-      demandOrComplaint: demand,
-      sessionEvolution: evolution,
+      demandOrComplaint: form.demandOrComplaint.trim(),
+      sessionEvolution: form.sessionEvolution.trim(),
       therapeuticPlan: form.therapeuticPlan.trim().length > 0 ? form.therapeuticPlan.trim() : null,
       interventions: form.interventions.trim().length > 0 ? form.interventions.trim() : null,
       riskAssessment: form.riskAssessment.trim().length > 0 ? form.riskAssessment.trim() : null,
@@ -212,10 +205,6 @@ export function PsychologyEncounterWorkspace({
       form.multidisciplinarySummary.trim().length > 0 ? form.multidisciplinarySummary.trim() : null;
 
     setIsSaving(true);
-    if (isManual) {
-      setFeedback(null);
-    }
-
     try {
       const response =
         current === null
@@ -286,6 +275,12 @@ export function PsychologyEncounterWorkspace({
       return false;
     }
 
+    const missingMessage = missingFieldsToSignMessage(form);
+    if (missingMessage !== null) {
+      setShowSignConfirm(false);
+      setFeedback({ kind: "error", message: missingMessage });
+      return false;
+    }
     setIsSigning(true);
     setFeedback(null);
 
@@ -494,13 +489,17 @@ export function PsychologyEncounterWorkspace({
         }}
         showSignConfirm={showSignConfirm}
         finishAfterSign={finishAfterSign}
-        onSchedule={() => setShowQuickScheduleModal(true)}
+        onSchedule={() => {
+          setFeedback(null);
+          setShowQuickScheduleModal(true);
+        }}
         onSaveDraft={() => {
           if (!isSigned && !isSaving && !isSigning) {
             void autosave.save("manual", true);
           }
         }}
         onRequestSign={(finish) => {
+          setFeedback(null);
           setFinishAfterSign(finish);
           setShowSignConfirm(true);
         }}

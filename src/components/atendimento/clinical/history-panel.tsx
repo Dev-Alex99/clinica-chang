@@ -9,10 +9,17 @@ import { apiFetch } from "@/lib/client/api-fetch";
 interface HistoryPanelProps {
   readonly patientId: string;
   readonly currentEncounterId: string;
+  /** A new value reloads the list (the current record was signed, the encounter finished). */
+  readonly refreshKey?: string;
   readonly onCountChange?: (count: number) => void;
 }
 
-export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: HistoryPanelProps) {
+export function HistoryPanel({
+  patientId,
+  currentEncounterId,
+  refreshKey,
+  onCountChange,
+}: HistoryPanelProps) {
   const [records, setRecords] = useState<readonly ClinicalRecordDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -53,7 +60,7 @@ export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: H
 
   useEffect(() => {
     void loadHistory();
-  }, [loadHistory]);
+  }, [loadHistory, refreshKey]);
 
   function toggleRecord(recordId: string): void {
     setExpandedIds((prev) => {
