@@ -118,7 +118,7 @@ export function PsychologySessionForm({
             {...control}
             name={spec.field}
             rows={spec.rows}
-            required={spec.requiredMessage !== undefined}
+            aria-required={spec.requiredMessage !== undefined}
             disabled={isReadOnly}
             value={value}
             onChange={(event) => onFieldChange(spec.field, event.target.value)}

@@ -101,6 +101,12 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<AgendaNotice | null>(null);
+  // A notice speaks of the day it was given on: opening another day or view drops it.
+  const [noticeContext, setNoticeContext] = useState(`${view}|${date}`);
+  if (noticeContext !== `${view}|${date}`) {
+    setNoticeContext(`${view}|${date}`);
+    setNotice(null);
+  }
   const [scheduleConfig, setScheduleConfig] = useState<{ readonly professionalId?: string } | null>(
     null,
   );

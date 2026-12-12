@@ -22,6 +22,7 @@ import { EvolutionPanel } from "./evolution/evolution-panel";
 import { ExamsPanel } from "./exams-panel";
 import { HistoryPanel } from "./history-panel";
 import type { MedicalDocumentType } from "./template-strip";
+import type { ClinicalRecordDto } from "./types";
 
 type ContextSidebarTab = "history" | "exams" | "documents" | "evolution";
 
@@ -60,6 +61,8 @@ interface ContextSidebarProps {
   readonly patientSex: BiologicalSex;
   readonly encounterId: string;
   readonly clinicalRecordId: string | null;
+  /** The history shows this encounter's record: it reloads when the record is signed. */
+  readonly clinicalRecordStatus: ClinicalRecordDto["status"] | null;
   /** From `lg` up the sidebar is hidden; its opened panels stay mounted and keep their work. */
   readonly collapsed: boolean;
   /** "Recolher painel" in the sidebar's header (from `lg` up). Must be stable, like the others. */
@@ -108,6 +111,7 @@ export const ContextSidebar = memo(function ContextSidebar({
   patientSex,
   encounterId,
   clinicalRecordId,
+  clinicalRecordStatus,
   collapsed,
   onCollapse,
   canInsertToSoap,
@@ -199,6 +203,7 @@ export const ContextSidebar = memo(function ContextSidebar({
       <HistoryPanel
         patientId={patientId}
         currentEncounterId={encounterId}
+        refreshKey={clinicalRecordStatus ?? "NONE"}
         onCountChange={handleHistoryCountChange}
       />
     ),

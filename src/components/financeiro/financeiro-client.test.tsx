@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { expectNoSeriousAxeViolations } from "@/test/axe";
@@ -326,5 +326,38 @@ describe("FinanceiroClient (Caixa)", () => {
       "Consulta clínica geral",
     );
     expect(within(dialog).getByLabelText<HTMLInputElement>("Valor (R$)").value).toBe("250,00");
+  });
+
+  it("says the highest amount accepted when the amount is above it", async () => {
+    const api = stubCashierApi({ payments: [] });
+    const user = userEvent.setup();
+    render(<FinanceiroClient isAdmin={false} />);
+
+    await user.click(screen.getByRole("button", { name: "Registrar pagamento" }));
+    const dialog = await screen.findByRole("dialog", { name: "Registrar pagamento" });
+    await user.type(within(dialog).getByLabelText("Valor (R$)"), "1.234.567,89");
+    await user.click(within(dialog).getByRole("button", { name: "Confirmar pagamento" }));
+
+    expect(within(dialog).getByText("O valor máximo é R$ 1.000.000,00.")).toBeTruthy();
+    expect(api.calls.some((call) => call.method === "POST")).toBe(false);
+  });
+
+  it("clears the refund notice when another day of the cashier is opened", async () => {
+    stubCashierApi({ payments: [PAID] });
+    const user = userEvent.setup();
+    render(<FinanceiroClient isAdmin={false} />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Mais ações para o recibo REC-20261212-4A94" }),
+    );
+    await user.click(screen.getByRole("menuitem", { name: "Estornar pagamento", hidden: true }));
+    const dialog = await screen.findByRole("dialog", { name: "Estornar pagamento" });
+    await user.type(within(dialog).getByLabelText("Motivo do estorno"), "Desistência do paciente");
+    await user.click(within(dialog).getByRole("button", { name: "Confirmar estorno" }));
+    await screen.findByText("Pagamento REC-20261212-4A94 estornado.");
+
+    fireEvent.change(screen.getByLabelText("Data do caixa"), { target: { value: "2026-12-11" } });
+
+    expect(screen.queryByText("Pagamento REC-20261212-4A94 estornado.")).toBeNull();
   });
 });

@@ -13,20 +13,14 @@ import { extractPgErrorCode } from "@/db/pg-error";
 import type { PaymentMethod } from "@/db/schema/enums";
 import type { TenantScope } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
-import { escapeCsvCell } from "@/lib/admin/reports-service";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { getClinicBranding, toClinicContactBlock } from "@/lib/clinic/clinic-branding";
-import {
-  formatBrlCents,
-  PAYMENT_METHOD_LABELS_PT,
-  PAYMENT_STATUS_LABELS_PT,
-  renderPaymentReceiptPdf,
-} from "./receipt-pdf";
-
+import { formatDailyCashflowCsv } from "./cashflow-csv";
+import { renderPaymentReceiptPdf } from "./receipt-pdf";
 import {
   cancelPaymentSchema,
   createPaymentSchema,
@@ -48,16 +42,7 @@ import type {
   ServicePriceUpsertInput,
 } from "./finance-schemas";
 
-const CASHFLOW_CSV_HEADERS = [
-  "Recibo",
-  "Data/Hora",
-  "Paciente",
-  "Serviço",
-  "Forma de Pagamento",
-  "Valor (R$)",
-  "Status",
-  "Recebido por",
-] as const;
+export { formatDailyCashflowCsv } from "./cashflow-csv";
 
 function resolveActorRole(actor: AuthActor): string {
   return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
@@ -116,24 +101,6 @@ function getBahiaDayUtcRange(dateBahia: string): {
     startUtc: new Date(`${dateBahia}T00:00:00.000-03:00`),
     endUtc: new Date(`${dateBahia}T23:59:59.999-03:00`),
   };
-}
-
-function formatDateTimeBahiaCompact(date: Date): string {
-  const datePart = new Intl.DateTimeFormat("pt-BR", {
-    timeZone: "America/Bahia",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(date);
-
-  const timePart = new Intl.DateTimeFormat("pt-BR", {
-    timeZone: "America/Bahia",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(date);
-
-  return `${datePart} ${timePart}`;
 }
 
 function resolvePatientDisplayName(fullName: string, socialName: string | null): string {
@@ -661,45 +628,6 @@ export async function cancelPayment(
       createdAt: updated.createdAt,
     };
   });
-}
-
-/**
- * Formats a `DailyPaymentsReport` as an Excel-friendly Brazilian CSV
- * with UTF-8 BOM (`\uFEFF`), semicolon (`;`) delimiter, formula-injection protection,
- * and Brazilian `R$` formatted columns.
- */
-export function formatDailyCashflowCsv(report: DailyPaymentsReport): string {
-  const lines: string[] = [CASHFLOW_CSV_HEADERS.join(";")];
-
-  for (const payment of report.payments) {
-    lines.push(
-      [
-        escapeCsvCell(payment.receiptNumber),
-        escapeCsvCell(formatDateTimeBahiaCompact(payment.paidAt)),
-        escapeCsvCell(payment.patientDisplayName),
-        escapeCsvCell(payment.serviceName),
-        escapeCsvCell(PAYMENT_METHOD_LABELS_PT[payment.paymentMethod]),
-        escapeCsvCell(formatBrlCents(payment.amountCents)),
-        escapeCsvCell(PAYMENT_STATUS_LABELS_PT[payment.status]),
-        escapeCsvCell(payment.receivedByName),
-      ].join(";"),
-    );
-  }
-
-  lines.push(
-    [
-      escapeCsvCell("TOTAL PAGO"),
-      escapeCsvCell(report.dateBahia),
-      escapeCsvCell(`${report.summary.countPaid} pagamento(s)`),
-      escapeCsvCell(""),
-      escapeCsvCell(""),
-      escapeCsvCell(formatBrlCents(report.summary.totalPaidCents)),
-      escapeCsvCell(""),
-      escapeCsvCell(""),
-    ].join(";"),
-  );
-
-  return `\uFEFF${lines.join("\r\n")}\r\n`;
 }
 
 /**

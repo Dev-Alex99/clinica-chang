@@ -9,6 +9,7 @@ import { Field } from "@/components/ui/field";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { apiFetch } from "@/lib/client/api-fetch";
 import {
+  amountInputError,
   PAYMENT_METHOD_OPTIONS,
   createdPaymentResponseSchema,
   extractApiErrorMessage,
@@ -32,9 +33,7 @@ function serviceError(value: string): string | undefined {
 }
 
 function amountError(value: string): string | undefined {
-  return parseBrlToCents(value) === null
-    ? "Informe um valor válido em reais (ex.: 150,00)."
-    : undefined;
+  return amountInputError(value, "150,00");
 }
 
 /** "Registrar pagamento": patient, service, amount and method; issues the receipt. */
