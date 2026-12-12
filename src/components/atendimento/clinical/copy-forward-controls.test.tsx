@@ -169,7 +169,7 @@ describe("copy-forward by section (spec 03, D7)", () => {
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toEqual(["S — Subjetivo", "Exame Físico Detalhado"]);
-    await user.click(screen.getByRole("button", { name: "Confirmar e Assinar" }));
+    await user.click(screen.getByRole("button", { name: "Confirmar e assinar" }));
     expect(onConfirm).toHaveBeenCalledOnce();
   });
 });

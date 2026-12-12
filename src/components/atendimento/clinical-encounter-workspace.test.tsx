@@ -52,8 +52,9 @@ function fakeCloseApi(closeResponse: () => Response): RequestInit[] {
 async function confirmSignAndFinish(): Promise<void> {
   const user = userEvent.setup();
   await screen.findByRole("textbox", { name: "S — Subjetivo" });
-  await user.click(screen.getByRole("button", { name: "Assinar e finalizar" }));
+  await user.click(screen.getByRole("button", { name: "Assinar e finalizar…" }));
   const dialog = await screen.findByRole("dialog", { name: "Assinar e finalizar" });
+  await user.click(within(dialog).getByRole("checkbox", { name: "Chamar o próximo paciente" }));
   await user.click(within(dialog).getByRole("button", { name: "Assinar e finalizar" }));
 }
 
@@ -146,7 +147,7 @@ describe("ClinicalEncounterWorkspace", () => {
     expect(screen.getByRole("heading", { name: "Sinais vitais" })).toBeDefined();
     await user.type(screen.getByLabelText("SpO2 (%)"), "97");
     await user.type(screen.getByLabelText("FR (irpm)"), "18");
-    await user.click(screen.getByRole("button", { name: "Salvar Rascunho" }));
+    await user.click(screen.getByRole("button", { name: "Salvar rascunho" }));
 
     await screen.findByText("Rascunho do prontuário salvo com sucesso.");
     expect(requests[0]).toMatchObject({
@@ -185,7 +186,7 @@ describe("ClinicalEncounterWorkspace", () => {
     await screen.findByRole("textbox", { name: "S — Subjetivo" });
     expect(screen.getByLabelText("PA Sistólica (mmHg)")).toHaveProperty("value", "130");
     await user.type(screen.getByLabelText("PA Diastólica (mmHg)"), "85");
-    await user.click(screen.getByRole("button", { name: "Salvar Rascunho" }));
+    await user.click(screen.getByRole("button", { name: "Salvar rascunho" }));
 
     await screen.findByText("Rascunho do prontuário salvo com sucesso.");
     expect(saves[0]).toMatchObject({ vitalSigns: { bpSystolic: 130, bpDiastolic: 85 } });
@@ -210,7 +211,7 @@ describe("ClinicalEncounterWorkspace", () => {
 
     renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
     await user.type(await screen.findByRole("textbox", { name: "S — Subjetivo" }), "Dor torácica");
-    await user.click(screen.getByRole("button", { name: "Salvar Rascunho" }));
+    await user.click(screen.getByRole("button", { name: "Salvar rascunho" }));
 
     await screen.findByText("Rascunho do prontuário salvo com sucesso.");
     expect(requests).toHaveLength(1);
@@ -282,7 +283,7 @@ describe("ClinicalEncounterWorkspace leave guard", () => {
       screen.getByRole("textbox", { name: "Orientações Gerais (opcional com itens)" }),
       "Repouso relativo.",
     );
-    await user.click(screen.getByRole("link", { name: "← Fila" }));
+    await user.click(screen.getByRole("link", { name: "Fila" }));
 
     expect(confirm).toHaveBeenCalledWith(
       "Há alterações ainda não salvas. Sair desta página mesmo assim?",
@@ -302,7 +303,7 @@ describe("ClinicalEncounterWorkspace leave guard", () => {
       await screen.findByRole("textbox", { name: "Motivo do Adendo *" }),
       "Resultado de exame",
     );
-    await user.click(screen.getByRole("link", { name: "← Fila" }));
+    await user.click(screen.getByRole("link", { name: "Fila" }));
 
     expect(confirm).toHaveBeenCalledWith(
       "Há alterações ainda não salvas. Sair desta página mesmo assim?",
@@ -429,7 +430,7 @@ describe("ClinicalEncounterWorkspace with a draft saved in another clinical form
     const objective = screen.getByRole("textbox", { name: "O — Objetivo" });
     await user.type(subjective, ", piora à noite");
     await user.type(objective, "Abdome flácido.");
-    await user.click(screen.getByRole("button", { name: "Salvar Rascunho" }));
+    await user.click(screen.getByRole("button", { name: "Salvar rascunho" }));
 
     const notice = await screen.findByRole("alert", { name: "Formulário clínico incompatível" });
     within(notice).getByText(MISMATCH_MESSAGE);
@@ -455,7 +456,7 @@ describe("ClinicalEncounterWorkspace with a draft saved in another clinical form
     expect(subjective).toHaveProperty("value", "Dor torácica há dois dias, piora à noite");
     expect(objective).toHaveProperty("value", `Abdome flácido.\n${PRESERVED_TEXT}`);
 
-    await user.click(screen.getByRole("button", { name: "Salvar Rascunho" }));
+    await user.click(screen.getByRole("button", { name: "Salvar rascunho" }));
     await screen.findByText("Rascunho do prontuário salvo com sucesso.");
     expect(calls.saves.at(-1)).toMatchObject({
       subjective: "Dor torácica há dois dias, piora à noite",

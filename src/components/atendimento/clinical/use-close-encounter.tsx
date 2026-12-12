@@ -50,6 +50,8 @@ export interface UseCloseEncounterOptions {
   readonly uneditedCopiedSections: () => readonly CopyForwardSectionKey[];
   readonly onError: (message: string) => void;
   readonly onClosed: (result: CloseEncounterResultDto, callNext: boolean) => void;
+  /** "Só assinar" in the dialog: sign the prontuário and keep the encounter open. */
+  readonly onSignOnly: () => void;
 }
 
 interface OpenDialog {
@@ -115,8 +117,9 @@ async function loadContext(
 }
 
 /**
- * "Assinar, finalizar e chamar próximo" and "Assinar e finalizar" (spec 03, D10): saves the
- * draft, opens the one confirmation and sends `POST /api/v1/encounters/:id/close`.
+ * "Assinar e finalizar…" (spec 03, D10; spec 05, D5): saves the draft, opens the one
+ * confirmation and sends `POST /api/v1/encounters/:id/close`; `request(callNext)` only sets
+ * whether "Chamar o próximo paciente" starts checked.
  */
 export function useCloseEncounter(options: UseCloseEncounterOptions): {
   readonly isClosing: boolean;
@@ -157,7 +160,7 @@ export function useCloseEncounter(options: UseCloseEncounterOptions): {
             encounterVersion: options.encounterVersion,
             followUp: choice.followUp,
             promotePrimaryCid: choice.promotePrimaryCid,
-            callNext: dialog.callNext,
+            callNext: choice.callNext,
           }),
         },
       );
@@ -180,7 +183,7 @@ export function useCloseEncounter(options: UseCloseEncounterOptions): {
         options.onError(CALL_NEXT_FAILED_MESSAGE);
         return;
       }
-      options.onClosed(parsed.data.data, dialog.callNext);
+      options.onClosed(parsed.data.data, choice.callNext);
     } catch {
       setOpen(null);
       options.onError("Erro de comunicação ao assinar e finalizar o atendimento.");
@@ -201,6 +204,10 @@ export function useCloseEncounter(options: UseCloseEncounterOptions): {
           isClosing={isClosing}
           onCancel={() => setOpen(null)}
           onConfirm={(choice) => void confirm(open, choice)}
+          onSignOnly={() => {
+            setOpen(null);
+            options.onSignOnly();
+          }}
         />
       ),
   };

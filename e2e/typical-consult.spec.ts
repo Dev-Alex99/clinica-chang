@@ -237,10 +237,13 @@ test.describe("typical Clínica Geral consult", () => {
     await test.step("the doctor signs, finishes, sends a 30-day return and calls the next patient in one step", async () => {
       const chartUrl = doctor.url();
       await actions.click(
-        doctor.getByRole("button", { name: "Assinar, finalizar e chamar próximo" }),
-        "Assinar, finalizar e chamar próximo",
+        doctor.getByRole("button", { name: "Assinar e finalizar…" }),
+        "Assinar e finalizar…",
       );
-      const close = doctor.getByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
+      const close = doctor.getByRole("dialog", { name: "Assinar e finalizar" });
+      await expect(
+        close.getByRole("checkbox", { name: "Chamar o próximo paciente" }),
+      ).toBeChecked();
       await expect(close.getByText("G44.2", { exact: true })).toBeVisible();
       await expect(close.getByText("Receituário")).toBeVisible();
       // Typing the days asks for the return; Enter confirms the dialog.
@@ -352,7 +355,7 @@ test.describe("typical Clínica Geral consult", () => {
 
     await test.step("Ctrl+Shift+Enter opens the close, the return is typed and Enter confirms", async () => {
       await actions.press(keyboard, "Control+Shift+Enter", "Assinar, finalizar e chamar próximo");
-      const close = doctor.getByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
+      const close = doctor.getByRole("dialog", { name: "Assinar e finalizar" });
       await expect(close.getByText("G44.2", { exact: true })).toBeVisible();
       await expectNoSeriousAccessibilityViolations(doctor, "the close dialog", "dialog[open]");
       const days = close.getByRole("spinbutton", { name: "Retorno em dias" });

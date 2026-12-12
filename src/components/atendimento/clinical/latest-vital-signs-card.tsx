@@ -35,36 +35,30 @@ export function LatestVitalSignsCard({ measurements }: LatestVitalSignsCardProps
   const bmi = bodyMassIndex(valueOf("WEIGHT"), valueOf("HEIGHT"));
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className="rounded-xl border border-neutral-100 bg-neutral-50 p-2.5"
-    >
-      <div className="mb-1.5 flex items-center justify-between gap-2">
-        <h2
-          id={headingId}
-          className="text-[11px] font-bold uppercase tracking-wide text-neutral-900/80"
-        >
+    <section aria-labelledby={headingId}>
+      <div className="mb-1 flex items-baseline justify-between gap-2">
+        <h3 id={headingId} className="text-sm font-semibold text-neutral-900">
           Últimos sinais vitais
-        </h2>
+        </h3>
         {bmi !== null && (
-          <span className="text-[11px] font-semibold tabular-nums text-neutral-900">
+          <span className="text-sm font-semibold tabular-nums text-neutral-900">
             {`IMC ${formatVitalNumber(bmi)} kg/m²`}
           </span>
         )}
       </div>
       {measurements.length === 0 ? (
-        <p className="text-xs text-neutral-900/70">Nenhum sinal vital registrado anteriormente.</p>
+        <p className="text-sm text-neutral-600">Nenhum sinal vital registrado anteriormente.</p>
       ) : (
         <ul className="grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-3">
           {measurements.map((measurement) => (
-            <li key={measurement.code} className="text-xs text-neutral-900">
-              <span className="block text-[10px] text-neutral-900/70">
+            <li key={measurement.code} className="text-sm text-neutral-900">
+              <span className="block text-xs text-neutral-600">
                 {VITAL_SIGN_DEFINITIONS[measurement.code].labelPt}
               </span>
               <span className="font-semibold tabular-nums">
                 {formatVitalNumber(measurement.value)}
               </span>{" "}
-              <span className="text-[10px] tabular-nums text-neutral-900/80">
+              <span className="text-xs tabular-nums text-neutral-600">
                 {formatClinicDate(measurement.measuredAt)}
               </span>
             </li>
