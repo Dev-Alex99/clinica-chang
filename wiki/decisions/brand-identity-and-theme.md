@@ -26,6 +26,12 @@ On 2026-12-11 Alejandro chose direction **B · Acolhida** for the platform. The 
 - **Typography:** IBM Plex Sans for the interface and Sora for headings (`h1`–`h3`, `font-display`), both self-hosted through `next/font/local` from `@fontsource-variable/*`. Plus Jakarta Sans is gone.
 - **Platform vs clinic:** login, `/configurar-mfa`, `/selecionar-clinica`, the inactivity lock and the app header carry CuraDesk; the active clinic's name appears as context beside it. The login asks for **E-mail** (`type="email"`, generic placeholder `seu.email@clinica.com.br`); the server still accepts the username shortcut. Public patient pages keep `ClinicaChangLogo` with the issuing clinic's name, and **clinical PDFs are unchanged**: they carry each clinic's identity.
 
+### 2026-12-11 — CuraDesk mark evolution "Abraço CD" & commercial landing (`curadesk-landing@ea29c5e`)
+On 2026-12-11, while building the separate commercial landing repository `curadesk-landing` (`curadesk.com.br`), Alejandro kept the **B · Acolhida** palette (`primary` jade, `accent` lavender `#bfb2f9`, green-tinted neutrals) and typography (**Sora** + **IBM Plex Sans**), and selected a more refined symbol: **Abraço CD** (two interlocking curved ribbons forming an abstract `C`/`D` embrace around a central jade dot), paired with the `CuraDesk` wordmark in Sora 600.
+
+- **Assets (`curadesk-landing@ea29c5e`):** `public/brand/curadesk-{mark,mark-dark,mono-mark,lockup,lockup-dark}.svg`, `public/favicon.svg`, `public/apple-touch-icon.png`, and `public/og-image.png`.
+- **Follow-up note:** As of `curadesk-landing@ea29c5e`, the **Abraço CD** mark is live in `curadesk-landing`; `clinica-chang` still carries the earlier archway mark until synced.
+
 ## Related Pages
 
 - [Wiki Index](../index.md)
