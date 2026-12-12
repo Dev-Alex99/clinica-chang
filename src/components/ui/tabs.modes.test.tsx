@@ -150,3 +150,41 @@ describe("Tabs with counts and a trailing action", () => {
     await expectNoSeriousAxeViolations(container);
   });
 });
+
+describe("Tabs that become columns on a wide screen", () => {
+  const SPLIT_TABS: readonly TabItem[] = [
+    {
+      id: "fila",
+      label: "Fila e agenda",
+      content: <Probe id="fila" />,
+      panelClassName: "xl:col-span-8",
+    },
+    {
+      id: "pendencias",
+      label: "Pendências",
+      content: <Probe id="pendencias" />,
+      panelClassName: "xl:col-span-4",
+    },
+  ];
+
+  it("mounts every panel and hides the unselected ones only below xl, where the tab row shows", async () => {
+    render(
+      <Tabs label="Seções do início" tabs={SPLIT_TABS} splitFrom="xl" panelsClassName="xl:grid" />,
+    );
+
+    const panels = screen.getAllByRole("tabpanel", { hidden: true });
+    expect(panels).toHaveLength(2);
+    expect(panels.some((panel) => panel.hasAttribute("hidden"))).toBe(false);
+    const queue = screen.getByLabelText("Rascunho fila").closest("[role=tabpanel]");
+    const inbox = screen.getByLabelText("Rascunho pendencias").closest("[role=tabpanel]");
+    expect(inbox?.className).toContain("max-xl:hidden");
+    expect(inbox?.className).toContain("xl:col-span-4");
+    expect(queue?.className).not.toContain("max-xl:hidden");
+    expect(queue?.parentElement?.className).toBe("xl:grid");
+    expect(screen.getByRole("tablist").parentElement?.className).toContain("xl:hidden");
+
+    await userEvent.click(screen.getByRole("tab", { name: "Pendências" }));
+    expect(queue?.className).toContain("max-xl:hidden");
+    expect(inbox?.className).not.toContain("max-xl:hidden");
+  });
+});

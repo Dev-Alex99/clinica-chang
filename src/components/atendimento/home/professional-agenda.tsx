@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
 import { z } from "zod";
 import { QUEUE_VISIT_TYPE_LABELS } from "@/components/shared/queue-visit-facts";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -9,6 +8,7 @@ import { InlineAlert } from "@/components/ui/inline-alert";
 import { LoadingState } from "@/components/ui/loading-state";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { Tabs } from "@/components/ui/tabs";
 import { formatLongDatePtBr } from "@/lib/format/dates";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
@@ -100,7 +100,6 @@ export function ProfessionalAgenda({ refreshToken }: ProfessionalAgendaProps) {
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState<string>("");
   const checkedInRef = useRef<ReadonlySet<string> | null>(null);
-  const tabRefs = useRef<Partial<Record<AgendaRange, HTMLButtonElement | null>>>({});
   const beginRequest = useLatestRequest();
 
   const loadAgenda = useCallback(
@@ -162,93 +161,58 @@ export function ProfessionalAgenda({ refreshToken }: ProfessionalAgendaProps) {
     }
   }
 
-  function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>): void {
-    if (
-      event.key !== "ArrowLeft" &&
-      event.key !== "ArrowRight" &&
-      event.key !== "Home" &&
-      event.key !== "End"
-    ) {
-      return;
-    }
-    event.preventDefault();
-    const index = AGENDA_RANGES.indexOf(range);
-    const nextIndex =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? AGENDA_RANGES.length - 1
-          : (index + (event.key === "ArrowRight" ? 1 : -1) + AGENDA_RANGES.length) %
-            AGENDA_RANGES.length;
-    const next = AGENDA_RANGES[nextIndex] ?? range;
-    selectRange(next);
-    tabRefs.current[next]?.focus();
-  }
-
-  const rangeTabs = (
-    <div role="tablist" aria-label="Período da agenda" className="flex gap-1">
-      {AGENDA_RANGES.map((option) => (
-        <button
-          key={option}
-          ref={(element) => {
-            tabRefs.current[option] = element;
-          }}
-          type="button"
-          role="tab"
-          id={`agenda-tab-${option}`}
-          aria-selected={range === option}
-          tabIndex={range === option ? 0 : -1}
-          onClick={() => selectRange(option)}
-          onKeyDown={onTabKeyDown}
-          className="relative inline-flex h-8 items-center rounded-md px-3 text-sm font-medium text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 aria-selected:text-primary-700 aria-selected:after:absolute aria-selected:after:inset-x-2 aria-selected:after:bottom-0 aria-selected:after:border-b-2 aria-selected:after:border-primary-600 pointer-coarse:h-11"
-        >
-          {RANGE_LABELS[option]}
-        </button>
-      ))}
-    </div>
-  );
+  const rangeContent =
+    error !== null ? (
+      <InlineAlert tone="error">{error}</InlineAlert>
+    ) : agenda === null ? (
+      <LoadingState label="Carregando sua agenda" rows={3} />
+    ) : agenda.items.length === 0 ? (
+      <EmptyState
+        title={
+          range === "TODAY"
+            ? "Nenhuma consulta agendada para hoje."
+            : "Nenhuma consulta agendada nesta semana."
+        }
+      />
+    ) : (
+      <div className="flex flex-col gap-4">
+        {groupByDay(agenda.items).map(([day, dayItems]) => (
+          <div key={day} className="flex flex-col gap-2">
+            {range === "WEEK" && (
+              <h3 className="text-sm font-semibold text-neutral-700">{formatDayHeading(day)}</h3>
+            )}
+            <ul
+              aria-label={`Consultas de ${formatDayHeading(day)}`}
+              className="divide-y divide-neutral-200"
+            >
+              {dayItems.map((item) => (
+                <AgendaRow key={item.appointmentId} item={item} />
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    );
 
   return (
-    <Panel title="Minha agenda" actions={rangeTabs}>
+    <Panel title="Minha agenda">
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
 
-      <div role="tabpanel" aria-labelledby={`agenda-tab-${range}`}>
-        {error !== null ? (
-          <InlineAlert tone="error">{error}</InlineAlert>
-        ) : agenda === null ? (
-          <LoadingState label="Carregando sua agenda" rows={3} />
-        ) : agenda.items.length === 0 ? (
-          <EmptyState
-            title={
-              range === "TODAY"
-                ? "Nenhuma consulta agendada para hoje."
-                : "Nenhuma consulta agendada nesta semana."
-            }
-          />
-        ) : (
-          <div className="flex flex-col gap-4">
-            {groupByDay(agenda.items).map(([day, dayItems]) => (
-              <div key={day} className="flex flex-col gap-2">
-                {range === "WEEK" && (
-                  <h3 className="text-sm font-semibold text-neutral-700">
-                    {formatDayHeading(day)}
-                  </h3>
-                )}
-                <ul
-                  aria-label={`Consultas de ${formatDayHeading(day)}`}
-                  className="divide-y divide-neutral-200"
-                >
-                  {dayItems.map((item) => (
-                    <AgendaRow key={item.appointmentId} item={item} />
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <Tabs
+        label="Período da agenda"
+        selectedId={range}
+        onSelect={(id) => {
+          const next = AGENDA_RANGES.find((option) => option === id);
+          if (next !== undefined) selectRange(next);
+        }}
+        tabs={AGENDA_RANGES.map((option) => ({
+          id: option,
+          label: RANGE_LABELS[option],
+          content: rangeContent,
+        }))}
+      />
     </Panel>
   );
 }

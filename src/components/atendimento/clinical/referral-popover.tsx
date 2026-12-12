@@ -7,9 +7,17 @@ import { catalogSpecialtiesResponseSchema, UNEXPECTED_RESPONSE_MESSAGE } from ".
 import type { CatalogSpecialtyOption } from "./api-schemas";
 import { Button } from "@/components/ui/button";
 import { CalendarIcon, ChevronRightIcon } from "@/components/ui/icons";
+import { Tabs } from "@/components/ui/tabs";
 import { extractApiErrorMessage } from "./types";
 
 type ReferralPopoverMode = "INTERNAL_REFERRAL" | "RETURN_SUGGESTION";
+
+const REFERRAL_MODES: readonly ReferralPopoverMode[] = ["INTERNAL_REFERRAL", "RETURN_SUGGESTION"];
+
+const REFERRAL_MODE_LABELS: Readonly<Record<ReferralPopoverMode, string>> = {
+  INTERNAL_REFERRAL: "Encaminhar hoje",
+  RETURN_SUGGESTION: "Sugerir retorno",
+};
 
 const RETURN_DAY_PRESETS: readonly number[] = [15, 30, 60];
 
@@ -246,224 +254,206 @@ export function ReferralPopover({
             </button>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Tipo de solicitação"
-            className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-neutral-200 bg-neutral-50 p-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={referralMode === "INTERNAL_REFERRAL"}
-              onClick={() => {
-                setReferralMode("INTERNAL_REFERRAL");
+          <Tabs
+            label="Tipo de solicitação"
+            selectedId={referralMode}
+            onSelect={(id) => {
+              const next = REFERRAL_MODES.find((mode) => mode === id);
+              if (next !== undefined) {
+                setReferralMode(next);
                 setReferralError(null);
-              }}
-              className={`rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
-                referralMode === "INTERNAL_REFERRAL"
-                  ? "bg-primary-600 text-white shadow-2xs"
-                  : "text-neutral-900 hover:bg-primary-50"
-              }`}
-            >
-              Encaminhar hoje
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={referralMode === "RETURN_SUGGESTION"}
-              onClick={() => {
-                setReferralMode("RETURN_SUGGESTION");
-                setReferralError(null);
-              }}
-              className={`rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
-                referralMode === "RETURN_SUGGESTION"
-                  ? "bg-primary-600 text-white shadow-2xs"
-                  : "text-neutral-900 hover:bg-primary-50"
-              }`}
-            >
-              Sugerir retorno
-            </button>
-          </div>
-
-          {referralError !== null && (
-            <div
-              role="alert"
-              className="mb-2.5 rounded-lg border border-danger-300 bg-danger-50 px-2.5 py-1.5 text-xs font-medium text-danger-800"
-            >
-              {referralError}
-            </div>
-          )}
-
-          <form
-            onSubmit={(event) => {
-              void handleSubmitReferral(event);
+              }
             }}
-            className="space-y-2.5"
-          >
-            {referralMode === "INTERNAL_REFERRAL" ? (
-              <div>
-                <label
-                  htmlFor="referral-target-specialty"
-                  className="mb-1 block text-sm font-medium text-neutral-800"
-                >
-                  Especialidade de destino *
-                </label>
-                <select
-                  id="referral-target-specialty"
-                  required
-                  disabled={isLoadingCatalog}
-                  value={referralTargetSpecialtyId}
-                  onChange={(event) => {
-                    setReferralTargetSpecialtyId(event.target.value);
-                  }}
-                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
-                >
-                  <option value="">
-                    {isLoadingCatalog
-                      ? "Carregando especialidades..."
-                      : "Selecione a especialidade..."}
-                  </option>
-                  {catalogSpecialties.map((spec) => (
-                    <option key={spec.id} value={spec.id}>
-                      {spec.namePt}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <div>
-                  <span className="mb-1 block text-sm font-medium text-neutral-800">
-                    Prazo sugerido de retorno *
-                  </span>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {RETURN_DAY_PRESETS.map((days) => {
-                      const isSelected = returnDaysInput === String(days);
-                      return (
+            tabs={REFERRAL_MODES.map((mode) => ({
+              id: mode,
+              label: REFERRAL_MODE_LABELS[mode],
+              content: (
+                <>
+                  {referralError !== null && (
+                    <div
+                      role="alert"
+                      className="mb-2.5 rounded-lg border border-danger-300 bg-danger-50 px-2.5 py-1.5 text-xs font-medium text-danger-800"
+                    >
+                      {referralError}
+                    </div>
+                  )}
+
+                  <form
+                    onSubmit={(event) => {
+                      void handleSubmitReferral(event);
+                    }}
+                    className="space-y-2.5"
+                  >
+                    {referralMode === "INTERNAL_REFERRAL" ? (
+                      <div>
+                        <label
+                          htmlFor="referral-target-specialty"
+                          className="mb-1 block text-sm font-medium text-neutral-800"
+                        >
+                          Especialidade de destino *
+                        </label>
+                        <select
+                          id="referral-target-specialty"
+                          required
+                          disabled={isLoadingCatalog}
+                          value={referralTargetSpecialtyId}
+                          onChange={(event) => {
+                            setReferralTargetSpecialtyId(event.target.value);
+                          }}
+                          className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
+                        >
+                          <option value="">
+                            {isLoadingCatalog
+                              ? "Carregando especialidades..."
+                              : "Selecione a especialidade..."}
+                          </option>
+                          {catalogSpecialties.map((spec) => (
+                            <option key={spec.id} value={spec.id}>
+                              {spec.namePt}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <div>
+                          <span className="mb-1 block text-sm font-medium text-neutral-800">
+                            Prazo sugerido de retorno *
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {RETURN_DAY_PRESETS.map((days) => {
+                              const isSelected = returnDaysInput === String(days);
+                              return (
+                                <button
+                                  key={days}
+                                  type="button"
+                                  onClick={() => {
+                                    setReturnDaysInput(String(days));
+                                  }}
+                                  className={`rounded-lg border px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors ${
+                                    isSelected
+                                      ? "border-primary-600 bg-primary-50 text-primary-700"
+                                      : "border-neutral-200 bg-white text-neutral-900 hover:bg-neutral-50"
+                                  }`}
+                                >
+                                  {days} dias
+                                </button>
+                              );
+                            })}
+                            <div className="flex items-center gap-1">
+                              <input
+                                id="return-custom-days"
+                                aria-label="Dias personalizados para retorno"
+                                type="number"
+                                min={1}
+                                max={3650}
+                                value={returnDaysInput}
+                                onChange={(event) => {
+                                  setReturnDaysInput(event.target.value);
+                                }}
+                                className="w-16 rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
+                              />
+                              <span className="text-xs text-neutral-900/75">dias</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {catalogSpecialties.length > 0 && (
+                          <div>
+                            <label
+                              htmlFor="return-target-specialty"
+                              className="mb-1 block text-sm font-medium text-neutral-800"
+                            >
+                              Especialidade do retorno
+                            </label>
+                            <select
+                              id="return-target-specialty"
+                              value={referralTargetSpecialtyId || specialtyId}
+                              onChange={(event) => {
+                                setReferralTargetSpecialtyId(event.target.value);
+                              }}
+                              className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
+                            >
+                              {catalogSpecialties.map((spec) => (
+                                <option key={spec.id} value={spec.id}>
+                                  {spec.namePt}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div>
+                      <label
+                        htmlFor="referral-notes"
+                        className="mb-1 block text-sm font-medium text-neutral-800"
+                      >
+                        Observação para a recepção
+                      </label>
+                      <textarea
+                        id="referral-notes"
+                        rows={2}
+                        maxLength={2000}
+                        value={referralNotes}
+                        onChange={(event) => {
+                          setReferralNotes(event.target.value);
+                        }}
+                        placeholder={
+                          referralMode === "INTERNAL_REFERRAL"
+                            ? "Ex.: Realizar USG de abdome hoje após consulta..."
+                            : "Ex.: Retornar com resultados dos exames laboratoriais..."
+                        }
+                        className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
+                      />
+                    </div>
+
+                    {referralMode === "RETURN_SUGGESTION" ? (
+                      <div className="space-y-1.5">
                         <button
-                          key={days}
                           type="button"
                           onClick={() => {
-                            setReturnDaysInput(String(days));
+                            const parsed = Number.parseInt(returnDaysInput.trim(), 10);
+                            const days =
+                              Number.isInteger(parsed) && parsed >= 1 && parsed <= 3650
+                                ? parsed
+                                : 30;
+                            scheduleReturn(
+                              days,
+                              referralTargetSpecialtyId.trim().length > 0
+                                ? referralTargetSpecialtyId
+                                : specialtyId,
+                            );
                           }}
-                          className={`rounded-lg border px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors ${
-                            isSelected
-                              ? "border-primary-600 bg-primary-50 text-primary-700"
-                              : "border-neutral-200 bg-white text-neutral-900 hover:bg-neutral-50"
-                          }`}
+                          className="w-full rounded-xl bg-primary-600 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-700"
                         >
-                          {days} dias
+                          Ver disponibilidade e agendar
                         </button>
-                      );
-                    })}
-                    <div className="flex items-center gap-1">
-                      <input
-                        id="return-custom-days"
-                        aria-label="Dias personalizados para retorno"
-                        type="number"
-                        min={1}
-                        max={3650}
-                        value={returnDaysInput}
-                        onChange={(event) => {
-                          setReturnDaysInput(event.target.value);
-                        }}
-                        className="w-16 rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
-                      />
-                      <span className="text-xs text-neutral-900/75">dias</span>
-                    </div>
-                  </div>
-                </div>
-
-                {catalogSpecialties.length > 0 && (
-                  <div>
-                    <label
-                      htmlFor="return-target-specialty"
-                      className="mb-1 block text-sm font-medium text-neutral-800"
-                    >
-                      Especialidade do retorno
-                    </label>
-                    <select
-                      id="return-target-specialty"
-                      value={referralTargetSpecialtyId || specialtyId}
-                      onChange={(event) => {
-                        setReferralTargetSpecialtyId(event.target.value);
-                      }}
-                      className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
-                    >
-                      {catalogSpecialties.map((spec) => (
-                        <option key={spec.id} value={spec.id}>
-                          {spec.namePt}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div>
-              <label
-                htmlFor="referral-notes"
-                className="mb-1 block text-sm font-medium text-neutral-800"
-              >
-                Observação para a recepção
-              </label>
-              <textarea
-                id="referral-notes"
-                rows={2}
-                maxLength={2000}
-                value={referralNotes}
-                onChange={(event) => {
-                  setReferralNotes(event.target.value);
-                }}
-                placeholder={
-                  referralMode === "INTERNAL_REFERRAL"
-                    ? "Ex.: Realizar USG de abdome hoje após consulta..."
-                    : "Ex.: Retornar com resultados dos exames laboratoriais..."
-                }
-                className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
-              />
-            </div>
-
-            {referralMode === "RETURN_SUGGESTION" ? (
-              <div className="space-y-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const parsed = Number.parseInt(returnDaysInput.trim(), 10);
-                    const days =
-                      Number.isInteger(parsed) && parsed >= 1 && parsed <= 3650 ? parsed : 30;
-                    scheduleReturn(
-                      days,
-                      referralTargetSpecialtyId.trim().length > 0
-                        ? referralTargetSpecialtyId
-                        : specialtyId,
-                    );
-                  }}
-                  className="w-full rounded-xl bg-primary-600 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-700"
-                >
-                  Ver disponibilidade e agendar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingReferral}
-                  className="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs font-semibold text-neutral-900 transition-colors hover:bg-primary-50 disabled:opacity-60"
-                >
-                  {isSubmittingReferral ? "Avisando recepção..." : "Avisar recepção"}
-                </button>
-              </div>
-            ) : (
-              <button
-                type="submit"
-                disabled={isSubmittingReferral}
-                className="w-full rounded-xl bg-primary-600 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-700 disabled:opacity-60"
-              >
-                {isSubmittingReferral
-                  ? "Enviando à recepção..."
-                  : "Enviar encaminhamento à recepção"}
-              </button>
-            )}
-          </form>
+                        <button
+                          type="submit"
+                          disabled={isSubmittingReferral}
+                          className="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs font-semibold text-neutral-900 transition-colors hover:bg-primary-50 disabled:opacity-60"
+                        >
+                          {isSubmittingReferral ? "Avisando recepção..." : "Avisar recepção"}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="submit"
+                        disabled={isSubmittingReferral}
+                        className="w-full rounded-xl bg-primary-600 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-700 disabled:opacity-60"
+                      >
+                        {isSubmittingReferral
+                          ? "Enviando à recepção..."
+                          : "Enviar encaminhamento à recepção"}
+                      </button>
+                    )}
+                  </form>
+                </>
+              ),
+            }))}
+          />
         </div>
       )}
     </div>

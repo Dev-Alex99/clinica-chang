@@ -305,7 +305,7 @@ describe("Finance (Caixa Particular) service integration tests", () => {
     expect(exported.csv).toContain("R$ 250,00");
     expect(exported.csv).toContain("R$ 180,50");
     expect(exported.csv).toContain("Cartão de Crédito");
-    expect(exported.csv).toContain("Cancelado");
+    expect(exported.csv).toContain("Estornado");
     expect(exported.csv).toContain("R$ 430,50");
   });
 

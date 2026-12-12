@@ -11,6 +11,8 @@ export interface TabItem {
   readonly content: ReactNode;
   /** How many items the panel lists, after the label ("Exames (2)"); `null` while unknown. */
   readonly count?: number | null;
+  /** Classes for this tab's panel, such as its column span in `panelsClassName`'s grid. */
+  readonly panelClassName?: string;
 }
 
 /**
@@ -43,6 +45,14 @@ export interface TabsProps {
   readonly variant?: TabsVariant;
   /** An action at the end of the tab row, outside the tablist (an icon-only Button). */
   readonly trailing?: ReactNode;
+  /**
+   * From this width the tab row hides and every panel shows at once, side by side in
+   * `panelsClassName` (Início: the queue and the inbox are columns on a wide screen and tabs on
+   * a tablet). Every panel stays mounted, so nothing reloads when the window crosses the width.
+   */
+  readonly splitFrom?: "xl";
+  /** Classes for the element that holds the panels (a grid, with `splitFrom`). */
+  readonly panelsClassName?: string;
 }
 
 const ROW_CLASS: Readonly<Record<TabsVariant, string>> = {
@@ -69,6 +79,11 @@ const PANEL_CLASS: Readonly<Record<TabsVariant, string>> = {
     "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-600",
 };
 
+/** With `splitFrom="xl"`: the tab row only below xl, and no gap above the columns from xl up. */
+const SPLIT_ROW_CLASS = "xl:hidden";
+const SPLIT_PANEL_CLASS = "min-w-0 xl:pt-0";
+const SPLIT_HIDDEN_CLASS = "max-xl:hidden";
+
 /**
  * Panels that share one URL (for sections with their own URL, use SubNav). One Tab stop;
  * selection follows the arrow keys, Home and End.
@@ -82,7 +97,10 @@ export function Tabs({
   preload = [],
   variant = "page",
   trailing,
+  splitFrom,
+  panelsClassName,
 }: TabsProps) {
+  const isSplit = splitFrom === "xl";
   const baseId = useId();
   const [ownSelectedId, setOwnSelectedId] = useState(tabs[0]?.id);
   const selectedId = controlledId ?? ownSelectedId;
@@ -100,7 +118,16 @@ export function Tabs({
   const tabDomId = (id: string): string => `${baseId}-tab-${id}`;
   const panelDomId = (id: string): string => `${baseId}-panel-${id}`;
   const isMounted = (id: string): boolean =>
-    id === selected?.id || (mount === "visited" && visited.has(id));
+    isSplit || id === selected?.id || (mount === "visited" && visited.has(id));
+
+  /** A split panel hides with a class, not `hidden`, so it shows again from `splitFrom` up. */
+  function panelClass(tab: TabItem): string {
+    const classes = [PANEL_CLASS[variant]];
+    if (isSplit) classes.push(SPLIT_PANEL_CLASS);
+    if (isSplit && tab.id !== selected?.id) classes.push(SPLIT_HIDDEN_CLASS);
+    if (tab.panelClassName !== undefined) classes.push(tab.panelClassName);
+    return classes.join(" ");
+  }
 
   function select(id: string): void {
     setOwnSelectedId(id);
@@ -124,9 +151,25 @@ export function Tabs({
     tabRefs.current.get(tab.id)?.focus();
   }
 
+  const panels = tabs.map((tab) =>
+    isMounted(tab.id) ? (
+      <div
+        key={tab.id}
+        id={panelDomId(tab.id)}
+        role="tabpanel"
+        aria-labelledby={tabDomId(tab.id)}
+        hidden={!isSplit && tab.id !== selected?.id}
+        tabIndex={0}
+        className={panelClass(tab)}
+      >
+        {tab.content}
+      </div>
+    ) : null,
+  );
+
   return (
     <div>
-      <div className={ROW_CLASS[variant]}>
+      <div className={isSplit ? `${ROW_CLASS[variant]} ${SPLIT_ROW_CLASS}` : ROW_CLASS[variant]}>
         <div
           role="tablist"
           aria-label={label}
@@ -164,21 +207,7 @@ export function Tabs({
         </div>
         {trailing === undefined ? null : <div className="shrink-0">{trailing}</div>}
       </div>
-      {tabs.map((tab) =>
-        isMounted(tab.id) ? (
-          <div
-            key={tab.id}
-            id={panelDomId(tab.id)}
-            role="tabpanel"
-            aria-labelledby={tabDomId(tab.id)}
-            hidden={tab.id !== selected?.id}
-            tabIndex={0}
-            className={PANEL_CLASS[variant]}
-          >
-            {tab.content}
-          </div>
-        ) : null,
-      )}
+      {panelsClassName === undefined ? panels : <div className={panelsClassName}>{panels}</div>}
     </div>
   );
 }

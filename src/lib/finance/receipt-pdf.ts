@@ -34,7 +34,7 @@ export const PAYMENT_METHOD_LABELS_PT: Readonly<Record<PaymentMethod, string>> =
 export const PAYMENT_STATUS_LABELS_PT: Readonly<Record<PaymentStatus, string>> = {
   PAID: "Pago",
   PENDING: "Pendente",
-  CANCELLED: "Cancelado",
+  CANCELLED: "Estornado",
 };
 
 export interface ReceiptClinicProfile {
@@ -456,7 +456,7 @@ export async function renderPaymentReceiptPdf(
 
   cursorY -= 20;
 
-  // Optional Cancelled Banner
+  // Refunded banner: a cancelled payment is a refund (estorno) in the cash record
   if (input.status === "CANCELLED") {
     const cancelReason =
       input.cancellationReason !== undefined &&
@@ -469,7 +469,7 @@ export async function renderPaymentReceiptPdf(
         ? ` em ${formatDateTimeBahiaPtBr(input.cancelledAt)}`
         : "";
     const cancelLines = wrapParagraph(
-      `RECIBO CANCELADO${cancelDate}.${cancelReason}`,
+      `RECIBO ESTORNADO${cancelDate}.${cancelReason}`,
       fontBold,
       9.5,
       CONTENT_WIDTH - 24,
