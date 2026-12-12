@@ -31,6 +31,20 @@ function loginRequest(ipAddress: string, identifier: string): NextRequest {
   });
 }
 
+/**
+ * Unlocking the inactivity screen without a session cookie: it spends the IP budget like any
+ * login request but answers 401 before deriving a password key. Sixty password attempts would
+ * run sixty serial scrypt derivations (the decoy hash), which under the load of the full suite
+ * outlast the test timeout.
+ */
+function unlockRequestWithoutSession(ipAddress: string): NextRequest {
+  return new NextRequest("http://localhost/api/auth/login", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": ipAddress },
+    body: JSON.stringify({ unlockCurrentSession: true, password: "wrong-password" }),
+  });
+}
+
 describe("Login rate limit on the persistent store", () => {
   beforeAll(() => {
     vi.stubEnv("DATABASE_URL", inject("testDatabaseUrl"));
@@ -52,12 +66,12 @@ describe("Login rate limit on the persistent store", () => {
     vi.useRealTimers();
   });
 
-  it("lets the clinic's shared IP make 60 attempts in 5 minutes and answers the 61st with 429 and Retry-After", async () => {
+  it("lets the clinic's shared IP make 60 requests in 5 minutes and answers the 61st attempt with 429 and Retry-After", async () => {
     // Ten staff logging in with MFA at the start of a shift already send 20 requests.
     const ipAddress = uniqueIpv4();
 
     for (let attempt = 1; attempt <= 60; attempt += 1) {
-      const response = await login(loginRequest(ipAddress, `nobody.${generateUuidV7()}`));
+      const response = await login(unlockRequestWithoutSession(ipAddress));
       expect(response.status).toBe(401);
     }
 

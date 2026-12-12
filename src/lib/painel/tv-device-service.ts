@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomInt } from "node:crypto";
-import { desc, eq, lt } from "drizzle-orm";
+import { desc, eq, lt, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { getPlatformDb } from "@/db";
@@ -134,8 +134,13 @@ const TV_DEVICE_SUMMARY_COLUMNS = {
   createdAt: tvDisplayDevices.createdAt,
 } as const;
 
-/** Expired pairing requests are kept this long before a new request prunes them. */
-const PAIRING_REQUEST_PRUNE_GRACE_MS = 60 * 60 * 1000;
+/**
+ * Expired pairing requests are kept this long before a new request prunes them, measured on the
+ * database clock. Pruning never uses the caller's clock: the requests are global, so a caller whose
+ * clock runs ahead (another instance, a test pinned to another date) would delete codes still live
+ * for the others.
+ */
+const PAIRING_REQUEST_PRUNE_GRACE_SECONDS = 60 * 60;
 
 export function hashTvDeviceToken(rawToken: string): string {
   return createHash("sha256").update(rawToken).digest("hex");
@@ -221,7 +226,10 @@ export async function requestTvPairing(
   await database
     .delete(tvPairingRequests)
     .where(
-      lt(tvPairingRequests.expiresAt, new Date(now.getTime() - PAIRING_REQUEST_PRUNE_GRACE_MS)),
+      lt(
+        tvPairingRequests.expiresAt,
+        sql`now() - make_interval(secs => ${PAIRING_REQUEST_PRUNE_GRACE_SECONDS})`,
+      ),
     );
 
   for (let attempt = 0; attempt < MAX_PAIRING_CODE_ATTEMPTS; attempt += 1) {

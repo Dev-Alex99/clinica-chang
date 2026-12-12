@@ -233,6 +233,11 @@ Los archivos del proyecto `node` corren en paralelo sobre la misma base de datos
 - El test que necesita DDL va en un archivo `*.ddl.test.ts`. El proyecto `ddl` ejecuta esos archivos de uno en uno (`singleFork`) sobre una base propia, `<base>_ddl_test`, creada y migrada junto a la del worktree. El DDL sigue dentro de una transacción que se revierte.
 - No se arreglan los `40P01` con reintentos ni con `retry` de Vitest.
 
+### 5.6 Tests estables bajo la carga de `pnpm test`
+Un test que falla solo a veces enseña a reintentar en vez de investigar. Se arregla la causa, nunca con `retry` ni subiendo el *timeout* (ticket env/07). Causas ya vistas:
+- **Relojes sobre filas globales.** Las tablas sin `clinic_id` (`tv_pairing_requests`, `rate_limit_counters`) las comparten todos los archivos que corren en paralelo. La poda de filas caducadas usa el reloj de la base (`now()`), nunca el `now` del llamador: un llamador adelantado (otra instancia, un test con reloj falso) borraría filas vivas para los demás. Y un test que escribe en esas tablas calcula sus fechas desde el reloj real (`new Date()` más un desfase), no desde una fecha fija del pasado, que para los demás ya está caducada y la poda de otro archivo borra a mitad del test (`tv-device-service.test.ts`).
+- **Derivación de contraseñas en bucle.** Cada intento de login con contraseña ejecuta un `scrypt` (también con la contraseña señuelo de un usuario inexistente). Sesenta en serie pasan de los 5 s con la suite completa en marcha. Un test que solo necesita gastar un presupuesto de peticiones usa una petición que no deriva clave (`login-rate-limit.test.ts`).
+
 ---
 
 ## 6. Regla "Sin Atajos" (*No Workarounds*)

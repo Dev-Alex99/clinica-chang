@@ -28,6 +28,17 @@ const clientMeta: RequestClientMetadata = {
   userAgent: "vitest-tv-device-service",
 };
 
+const MINUTE_MS = 60 * 1000;
+
+/**
+ * Pairing requests live in one global table that every parallel test file writes to, and any new
+ * request prunes the ones that expired over an hour ago on the database clock. A request made at a
+ * fixed past date is already expired for the others, so its times start from the real clock.
+ */
+function minutesAfter(base: Date, minutes: number): Date {
+  return new Date(base.getTime() + minutes * MINUTE_MS);
+}
+
 function pairingCodeError(statusCode: 404 | 410) {
   return (error: unknown): boolean =>
     error instanceof TvPairingCodeError &&
@@ -91,7 +102,7 @@ describe("TV display device pairing service integration tests", () => {
   }
 
   it("executes full TV pairing lifecycle: PENDING -> PAIRED -> authorized painel read -> REVOKED with audit logs", async () => {
-    const t0 = new Date("2026-11-28T15:00:00.000Z");
+    const t0 = new Date();
 
     // 1. Request pairing: a global request, before any clinic claims the TV
     const requested = await requestTvPairing(databases.app, t0);
@@ -120,7 +131,7 @@ describe("TV display device pairing service integration tests", () => {
     });
 
     // 3. Secretary pairs by code (with hyphen and mixed case/spaces)
-    const tPair = new Date("2026-11-28T15:03:00.000Z");
+    const tPair = minutesAfter(t0, 3);
     const messyCode = `  ${requested.pairingCodeFormatted.toLowerCase()}  `;
     const paired = await pairTvDeviceByCode(
       clinic.scope,
@@ -151,7 +162,7 @@ describe("TV display device pairing service integration tests", () => {
     expect(pairedLookup.id).toBe(paired.id);
     expect(pairedLookup.label).toBe("TV Recepção Térreo");
 
-    const tPoll = new Date("2026-11-28T15:05:00.000Z");
+    const tPoll = minutesAfter(t0, 5);
     const painelPayload = await getPainelCallsForTvDevice(pairedLookup, tPoll);
     expect(painelPayload.dateBahia).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -172,7 +183,7 @@ describe("TV display device pairing service integration tests", () => {
     ).rejects.toSatisfy(pairingCodeError(404));
 
     // 5. Secretary revokes the TV
-    const tRevoke = new Date("2026-11-28T15:10:00.000Z");
+    const tRevoke = minutesAfter(t0, 10);
     const revoked = await revokeTvDevice(
       clinic.scope,
       secretaryActor,
@@ -204,10 +215,10 @@ describe("TV display device pairing service integration tests", () => {
   });
 
   it("treats expired PENDING codes as null on lookup and rejects pairing with 410", async () => {
-    const t0 = new Date("2026-11-28T14:00:00.000Z");
+    const t0 = new Date();
     const requested = await requestTvPairing(databases.app, t0);
 
-    const tExpired = new Date(t0.getTime() + 16 * 60 * 1000);
+    const tExpired = minutesAfter(t0, 16);
     expect(await getTvDeviceByToken(requested.rawToken, databases.app, tExpired)).toBeNull();
 
     await expect(
@@ -227,6 +238,18 @@ describe("TV display device pairing service integration tests", () => {
     await expect(
       revokeTvDevice(clinic.scope, secretaryActor, generateUuidV7(), clientMeta, t0),
     ).rejects.toBeInstanceOf(TvDeviceNotFoundError);
+  });
+
+  it("prunes expired pairing requests on the database clock, not on the caller's", async () => {
+    const live = await requestTvPairing(databases.app);
+
+    // A caller whose clock runs two hours ahead would see `live` as expired over an hour ago.
+    await requestTvPairing(databases.app, minutesAfter(new Date(), 120));
+
+    const paired = await pairTvDeviceByCode(clinic.scope, secretaryActor, {
+      code: live.pairingCodeFormatted,
+    });
+    expect(paired.status).toBe("PAIRED");
   });
 
   it("forbids DOCTOR, PSYCHOLOGIST, and inactive SECRETARY with 403", async () => {
