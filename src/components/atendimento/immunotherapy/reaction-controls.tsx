@@ -1,5 +1,6 @@
 "use client";
 
+import { Form } from "@/components/ui/form";
 import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { IMMUNOTHERAPY_REACTION_LABELS } from "@/lib/immunotherapy/immunotherapy-vocabulary";
@@ -90,7 +91,7 @@ export function ReactionControls({
         </button>
       </div>
       {open && (
-        <form
+        <Form
           id={formId}
           onSubmit={onSubmit}
           className="space-y-2 rounded-xl border border-neutral-200 p-3"
@@ -129,7 +130,7 @@ export function ReactionControls({
           >
             Salvar reação
           </button>
-        </form>
+        </Form>
       )}
       {error !== null && (
         <p role="alert" className="text-xs font-medium text-danger-800">

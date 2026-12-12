@@ -1,5 +1,6 @@
 "use client";
 
+import { Form } from "@/components/ui/form";
 import { ExamsPanelHeader } from "./exams-panel-header";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
@@ -298,7 +299,7 @@ export function ExamsPanel({
 
   function renderResultForm(order: ExamOrderDto) {
     return (
-      <form
+      <Form
         onSubmit={(event) => {
           void handleSaveResult(event, order);
         }}
@@ -408,7 +409,7 @@ export function ExamsPanel({
             {isSavingResult ? "Salvando..." : "Salvar Resultado"}
           </button>
         </div>
-      </form>
+      </Form>
     );
   }
 
@@ -616,10 +617,8 @@ export function ExamsPanel({
       )}
 
       {showCreateForm && (
-        <form
-          onSubmit={(event) => {
-            void handleCreateExamOrder(event);
-          }}
+        <Form
+          onSubmit={handleCreateExamOrder}
           className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50 p-2.5"
         >
           <div>
@@ -700,7 +699,7 @@ export function ExamsPanel({
               {isCreating ? "Registrando..." : "Registrar"}
             </button>
           </div>
-        </form>
+        </Form>
       )}
 
       {isLoading ? (

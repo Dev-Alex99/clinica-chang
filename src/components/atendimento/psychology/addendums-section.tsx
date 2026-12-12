@@ -1,3 +1,4 @@
+import { Form } from "@/components/ui/form";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -52,7 +53,7 @@ export function PsychologyAddendumsSection({
         </ul>
       )}
 
-      <form onSubmit={onSubmit} className="mt-4 space-y-3">
+      <Form onSubmit={onSubmit} className="mt-4 space-y-3">
         <h3 className="text-sm font-semibold text-neutral-900">Adicionar adendo sigiloso</h3>
         <Field label="Motivo do adendo (opcional)">
           {(control) => (
@@ -87,7 +88,7 @@ export function PsychologyAddendumsSection({
             Adicionar adendo sigiloso
           </Button>
         </div>
-      </form>
+      </Form>
     </Panel>
   );
 }

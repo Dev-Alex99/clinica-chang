@@ -97,4 +97,33 @@ describe("MedicationsStrip", () => {
 
     expect(patchBodies).toEqual([{ id: "med-expired", isActive: true, stoppedAt: null }]);
   });
+
+  it("moves the focus into the new medication form and back to its button once saved (QA F20)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async () => jsonResponse({ data: {} })),
+    );
+    const user = userEvent.setup();
+    render(
+      <MedicationsStrip
+        patientId={PATIENT_ID}
+        medications={[]}
+        status="loaded"
+        onChanged={async () => {}}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "+ Medicação" }));
+    const name = screen.getByRole("combobox", { name: "Nome do medicamento em uso" });
+    expect(document.activeElement).toBe(name);
+
+    await user.type(name, "Losartana 50 mg");
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("combobox", { name: "Nome do medicamento em uso" })).toBeNull();
+    });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "+ Medicação" }));
+  });
 });

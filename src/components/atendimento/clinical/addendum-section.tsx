@@ -1,5 +1,6 @@
 "use client";
 
+import { Form } from "@/components/ui/form";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { apiFetch } from "@/lib/client/api-fetch";
@@ -121,10 +122,8 @@ export function AddendumSection({ record, onFeedback, onAdded }: AddendumSection
         </ul>
       )}
 
-      <form
-        onSubmit={(event) => {
-          void handleSubmit(event);
-        }}
+      <Form
+        onSubmit={handleSubmit}
         className="mt-3 space-y-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-3.5"
       >
         <h4 className="text-xs font-bold uppercase tracking-wide text-primary-700">
@@ -183,7 +182,7 @@ export function AddendumSection({ record, onFeedback, onAdded }: AddendumSection
             {isSubmitting ? "Registrando Adendo..." : "Registrar Adendo"}
           </button>
         </div>
-      </form>
+      </Form>
     </section>
   );
 }

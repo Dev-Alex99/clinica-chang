@@ -1,5 +1,6 @@
 "use client";
 
+import { Form } from "@/components/ui/form";
 import { useId, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { getTodayBahiaDateString } from "@/components/shared/quick-schedule-modal";
@@ -248,7 +249,7 @@ export function ExamResultValuesTable({
   }
 
   return (
-    <form
+    <Form
       onSubmit={handleSubmit}
       aria-labelledby={`${idPrefix}-title`}
       className="mt-2.5 space-y-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-2.5"
@@ -482,6 +483,6 @@ export function ExamResultValuesTable({
           {isSaving ? "Salvando..." : confirmingUnits ? "Confirmar e salvar" : "Salvar valores"}
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }

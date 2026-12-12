@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import type { FormEvent, Ref } from "react";
+import type { Ref } from "react";
 import { AutocompleteInput } from "@/components/shared/autocomplete-input";
 import { getTodayBahiaDateString } from "@/components/shared/quick-schedule-modal";
 import { searchExams } from "@/lib/catalogs/br-clinical-catalogs";
@@ -11,6 +11,8 @@ import { extractApiErrorMessage } from "./types";
 import { ConsentTermsSection } from "./consent-terms-section";
 import { IssuedDocumentsList } from "./issued-documents-list";
 import { Button } from "@/components/ui/button";
+import { Form } from "@/components/ui/form";
+import type { FormErrors } from "@/components/ui/form";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { ultrasoundDocumentPrefill } from "./ultrasound/ultrasound-report-prefill";
 import { TemplateStrip } from "./template-strip";
@@ -33,6 +35,7 @@ import { postDocument, useDocumentIssuance } from "./use-document-issuance";
 import { CERTIFICATE_KIND_OPTIONS } from "./certificate-kind-options";
 import type { MedicalCertificateKindValue } from "./certificate-kind-options";
 import { AnaphylaxisPlanFields } from "./anaphylaxis-plan-fields";
+import { MEDICAL_DOC_OPTIONS } from "./medical-document-options";
 
 /** Lets the workspace shortcuts (`Alt+R`, `Alt+E`) start a document of a given type. */
 export interface DocumentsPanelHandle {
@@ -48,60 +51,6 @@ interface DocumentsPanelProps {
   readonly onCountChange?: (count: number) => void;
   readonly onDocumentCreated?: () => void;
 }
-
-const MEDICAL_DOC_OPTIONS: readonly {
-  readonly value: MedicalDocumentType;
-  readonly label: string;
-  readonly defaultTitle: string;
-  readonly bodyLabel: string;
-  readonly bodyPlaceholder: string;
-}[] = [
-  {
-    value: "PRESCRIPTION",
-    label: "Receituário Médico",
-    defaultTitle: "Receituário Médico",
-    bodyLabel: "Orientações Gerais (opcional com itens)",
-    bodyPlaceholder:
-      "Orientações adicionais de uso, hidratação, sinais de alarme ou prescrição livre...",
-  },
-  {
-    value: "EXAM_REQUEST",
-    label: "Solicitação de Exames",
-    defaultTitle: "Solicitação de Exames Complementares",
-    bodyLabel: "Indicação Clínica (opcional com exames)",
-    bodyPlaceholder: "Hipótese diagnóstica ou justificativa clínica dos exames solicitados...",
-  },
-  {
-    value: "MEDICAL_CERTIFICATE",
-    label: "Atestado Médico",
-    defaultTitle: "Atestado Médico",
-    bodyLabel: "Texto do Atestado *",
-    bodyPlaceholder:
-      "Atesto para os devidos fins que o(a) paciente acima identificado(a) esteve sob meus cuidados médicos nesta data, necessitando de afastamento de suas atividades.",
-  },
-  {
-    value: "REFERRAL",
-    label: "Encaminhamento",
-    defaultTitle: "Guia de Encaminhamento Médico",
-    bodyLabel: "Justificativa Clínica *",
-    bodyPlaceholder:
-      "Encaminho o(a) paciente para avaliação especializada devido ao quadro clínico descrito...",
-  },
-  {
-    value: "ULTRASOUND_REPORT",
-    label: "Laudo de Ultrassonografia",
-    defaultTitle: "Laudo de Ultrassonografia",
-    bodyLabel: "Descrição Complementar (opcional)",
-    bodyPlaceholder: "Informações complementares ao laudo, se necessário...",
-  },
-  {
-    value: "ANAPHYLAXIS_ACTION_PLAN",
-    label: "Plano de Ação de Anafilaxia",
-    defaultTitle: "Plano de Ação de Anafilaxia",
-    bodyLabel: "Orientações adicionais (opcional)",
-    bodyPlaceholder: "Contatos de emergência, cuidados na escola, outras orientações...",
-  },
-];
 
 /** The builder starts with nothing written and safety still loading. */
 const INITIAL_PRESCRIPTION_STATUS: PrescriptionDraftStatus = {
@@ -124,6 +73,8 @@ export function DocumentsPanel({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const issuance = useDocumentIssuance();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // The body's error when the document has nothing to issue, shown by the Form next to it.
+  const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const [documentType, setDocumentType] = useState<MedicalDocumentType>("PRESCRIPTION");
@@ -458,9 +409,9 @@ export function DocumentsPanel({
     setSuccessMessage("Dados do laudo de ultrassonografia importados nos campos estruturados.");
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
+  async function handleSubmit(): Promise<void> {
     setErrorMessage(null);
+    setFieldErrors({});
     setSuccessMessage(null);
 
     const trimmedBody = body.trim();
@@ -485,7 +436,7 @@ export function DocumentsPanel({
       (documentType === "ANAPHYLAXIS_ACTION_PLAN" && rescueMedication.trim().length > 0);
 
     if (trimmedBody.length === 0 && !hasStructuredContent) {
-      setErrorMessage("Informe o conteúdo ou adicione ao menos um item estruturado.");
+      setFieldErrors({ body: currentOption?.missingContentMessage ?? "Preencha este campo." });
       return;
     }
 
@@ -709,12 +660,7 @@ export function DocumentsPanel({
           </div>
         )}
 
-        <form
-          onSubmit={(event) => {
-            void handleSubmit(event);
-          }}
-          className="space-y-3"
-        >
+        <Form errors={fieldErrors} onSubmit={handleSubmit} className="space-y-3">
           <div className="grid gap-2.5 sm:grid-cols-2">
             <div>
               <label htmlFor="doc-type" className="mb-1 block text-sm font-medium text-neutral-800">
@@ -1318,7 +1264,9 @@ export function DocumentsPanel({
             <textarea
               id="doc-body"
               rows={documentType === "PRESCRIPTION" || documentType === "ULTRASOUND_REPORT" ? 3 : 4}
-              required={isBodyRequired}
+              name="body"
+              aria-required={isBodyRequired}
+              aria-invalid={fieldErrors.body === undefined ? undefined : true}
               value={body}
               onChange={(event) => {
                 setBody(event.target.value);
@@ -1356,7 +1304,7 @@ export function DocumentsPanel({
                   : "Emitir Documento (PDF)"}
             </Button>
           </div>
-        </form>
+        </Form>
       </section>
 
       <IssuedDocumentsList

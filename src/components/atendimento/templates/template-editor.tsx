@@ -1,5 +1,6 @@
 "use client";
 
+import { Form } from "@/components/ui/form";
 import { useState } from "react";
 import type { ClinicalTemplateCategory } from "@/db/schema/enums";
 import { Button } from "@/components/ui/button";
@@ -91,7 +92,7 @@ export function TemplateEditor({
   }
 
   return (
-    <form
+    <Form
       className="flex flex-col gap-3 rounded-lg border border-neutral-200 bg-neutral-50 p-4"
       onSubmit={(event) => {
         event.preventDefault();
@@ -148,6 +149,6 @@ export function TemplateEditor({
           {saveLabel}
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }

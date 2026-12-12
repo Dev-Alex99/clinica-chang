@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { catalogSpecialtiesResponseSchema, UNEXPECTED_RESPONSE_MESSAGE } from "./api-schemas";
 import type { CatalogSpecialtyOption } from "./api-schemas";
 import { Button } from "@/components/ui/button";
+import { Form } from "@/components/ui/form";
 import { CalendarIcon, ChevronRightIcon } from "@/components/ui/icons";
 import { Tabs } from "@/components/ui/tabs";
 import { extractApiErrorMessage } from "./types";
@@ -86,6 +86,10 @@ export function ReferralPopover({
     if (!showReferralPopover) {
       return;
     }
+    // Opening moves the focus to the popover's first control, the selected tab (QA F20).
+    referralPopoverRef.current
+      ?.querySelector<HTMLElement>('[role="dialog"] [role="tab"][aria-selected="true"]')
+      ?.focus();
 
     function handleKeyDown(event: KeyboardEvent): void {
       if (event.key === "Escape") {
@@ -155,8 +159,7 @@ export function ReferralPopover({
     };
   }, [showReferralPopover, catalogSpecialties.length]);
 
-  async function handleSubmitReferral(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
+  async function handleSubmitReferral(): Promise<void> {
     setReferralError(null);
 
     if (referralMode === "INTERNAL_REFERRAL" && referralTargetSpecialtyId.trim().length === 0) {
@@ -278,12 +281,7 @@ export function ReferralPopover({
                     </div>
                   )}
 
-                  <form
-                    onSubmit={(event) => {
-                      void handleSubmitReferral(event);
-                    }}
-                    className="space-y-2.5"
-                  >
+                  <Form onSubmit={handleSubmitReferral} className="space-y-2.5">
                     {referralMode === "INTERNAL_REFERRAL" ? (
                       <div>
                         <label
@@ -449,7 +447,7 @@ export function ReferralPopover({
                           : "Enviar encaminhamento à recepção"}
                       </button>
                     )}
-                  </form>
+                  </Form>
                 </>
               ),
             }))}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { z } from "zod";
 import { CLINICAL_DOCUMENT_TYPE_LABELS } from "@/components/recepcao/types";
@@ -130,11 +130,25 @@ export function useCloseEncounter(options: UseCloseEncounterOptions): {
   const [open, setOpen] = useState<OpenDialog | null>(null);
   const [isPreparing, setIsPreparing] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
+  // The control that asked for the dialog ("Assinar e finalizar…", or the field of the shortcut):
+  // it is disabled while the draft saves, so the dialog cannot see it as its opener (QA F05).
+  const openerRef = useRef<HTMLElement | null>(null);
+  const [returnFocus, setReturnFocus] = useState(false);
+
+  // Runs after the dialog unmounted, so its own focus return cannot override this one.
+  useEffect(() => {
+    if (!returnFocus) return;
+    setReturnFocus(false);
+    const opener = openerRef.current;
+    if (opener !== null && opener.isConnected) opener.focus();
+  }, [returnFocus]);
 
   async function request(callNext: boolean): Promise<void> {
     if (isPreparing || isClosing || open !== null) {
       return;
     }
+    openerRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setIsPreparing(true);
     try {
       const record = await options.saveForSignature();
@@ -202,7 +216,10 @@ export function useCloseEncounter(options: UseCloseEncounterOptions): {
           context={open.context}
           callNext={open.callNext}
           isClosing={isClosing}
-          onCancel={() => setOpen(null)}
+          onCancel={() => {
+            setOpen(null);
+            setReturnFocus(true);
+          }}
           onConfirm={(choice) => void confirm(open, choice)}
           onSignOnly={() => {
             setOpen(null);
