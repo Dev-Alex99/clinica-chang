@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { expectNoSeriousAxeViolations } from "@/test/axe";
 import { ReadOnlyChart } from "./read-only-chart";
 
 const push = vi.fn<(href: string) => void>();
@@ -36,13 +37,52 @@ const SUMMARY = {
     currentMedications: [
       { id: "m1", name: "Losartana 50 mg", dosage: null, frequency: "1x ao dia", stopsOn: null },
     ],
-    pendingResults: { awaitingResult: 0, awaitingReview: 0, recent: [] },
+    pendingResults: {
+      awaitingResult: 0,
+      awaitingReview: 1,
+      recent: [
+        {
+          examOrderId: "e1",
+          examName: "Potássio sérico",
+          status: "RESULT_RECEIVED",
+          resultDate: "2026-12-01",
+          abnormalValues: true,
+          criticalValues: true,
+        },
+      ],
+    },
   },
   psychology: null,
 };
 
+const PSYCHOLOGY_SUMMARY = { ...SUMMARY, medical: null, psychology: { lastOwnSessionDate: null } };
+
+const ALLERGIES = {
+  data: [
+    {
+      id: "a1",
+      patientId: PATIENT_ID,
+      category: "MEDICATION",
+      substance: "Dipirona",
+      reaction: "Urticária",
+      severity: "SEVERE",
+      status: "ACTIVE",
+      verification: "CONFIRMED",
+      recordedAt: "2026-01-01T12:00:00.000Z",
+      updatedAt: "2026-01-01T12:00:00.000Z",
+    },
+  ],
+  patientReported: [],
+};
+
+interface ChartApiOptions {
+  readonly summary?: unknown;
+  readonly allergiesFail?: boolean;
+  readonly sessions?: readonly unknown[];
+}
+
 /** The chart API: the summary answers 403 CHART_ACCESS_REASON_REQUIRED until a reason is posted. */
-function stubChartApi(): { readonly grants: unknown[] } {
+function stubChartApi(options: ChartApiOptions = {}): { readonly grants: unknown[] } {
   const grants: unknown[] = [];
   vi.stubGlobal(
     "fetch",
@@ -61,7 +101,15 @@ function stubChartApi(): { readonly grants: unknown[] } {
               { error: { code: "CHART_ACCESS_REASON_REQUIRED", message: "Informe o motivo." } },
               { status: 403 },
             )
-          : Response.json({ data: SUMMARY });
+          : Response.json({ data: options.summary ?? SUMMARY });
+      }
+      if (url.pathname.endsWith("/allergies")) {
+        return options.allergiesFail === true
+          ? Response.json({ error: { code: "INTERNAL", message: "Falha." } }, { status: 500 })
+          : Response.json(ALLERGIES);
+      }
+      if (url.pathname.endsWith("/psychology-records")) {
+        return Response.json({ data: options.sessions ?? [] });
       }
       if (url.pathname.endsWith("/observations")) {
         return Response.json({ data: { series: [] } });
@@ -72,54 +120,159 @@ function stubChartApi(): { readonly grants: unknown[] } {
   return { grants };
 }
 
+function requestedPaths(): readonly string[] {
+  return vi
+    .mocked(fetch)
+    .mock.calls.map(([input]) => new URL(String(input), "http://localhost").pathname);
+}
+
+async function openWithReason(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  const dialog = await screen.findByRole("dialog", { name: "Motivo do acesso ao prontuário" });
+  await user.click(within(dialog).getByRole("radio", { name: "Continuidade do cuidado" }));
+  await user.click(within(dialog).getByRole("button", { name: "Abrir prontuário" }));
+  await screen.findByRole("heading", { level: 1, name: "Maria da Silva" });
+}
+
 describe("ReadOnlyChart", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("asks for a reason first, requires a description for 'Outro', then shows the chart without any edit action", async () => {
+  it("marks the 'Outro' description invalid only after the professional tries to open the chart", async () => {
     const api = stubChartApi();
     const user = userEvent.setup();
     render(<ReadOnlyChart patientId={PATIENT_ID} variant="MEDICAL" />);
 
     const dialog = await screen.findByRole("dialog", { name: "Motivo do acesso ao prontuário" });
     await user.click(within(dialog).getByRole("radio", { name: "Outro (descrever)" }));
+    const description = within(dialog).getByRole("textbox", { name: "Descrição do motivo" });
+    expect(description.getAttribute("aria-invalid")).toBeNull();
+
     await user.click(within(dialog).getByRole("button", { name: "Abrir prontuário" }));
-    expect(within(dialog).getByRole("alert").textContent).toBe("Descreva o motivo do acesso.");
+
+    expect(description.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      within(dialog).getByText("Descreva o motivo do acesso.").closest("[id]")?.id ?? "",
+    ).not.toBe("");
+    expect(description.getAttribute("aria-describedby")).toContain(
+      within(dialog).getByText("Descreva o motivo do acesso.").closest("[id]")?.id ?? "missing",
+    );
     expect(api.grants).toEqual([]);
 
-    await user.click(within(dialog).getByRole("radio", { name: "Continuidade do cuidado" }));
+    await user.type(description, "Laudo para perícia");
     await user.click(within(dialog).getByRole("button", { name: "Abrir prontuário" }));
-
-    await screen.findByRole("heading", { name: "Maria da Silva" });
-    expect(api.grants).toEqual([{ reasonCode: "CONTINUITY_OF_CARE", reasonNote: null }]);
-    expect(screen.getByText(/Hipertensão arterial/)).toBeDefined();
-    expect(screen.getByText(/Losartana 50 mg/)).toBeDefined();
-    expect(
-      screen.queryByRole("button", { name: /Adicionar|Editar|Salvar|Assinar|Emitir/ }),
-    ).toBeNull();
+    await screen.findByRole("heading", { level: 1, name: "Maria da Silva" });
+    expect(api.grants).toEqual([{ reasonCode: "OTHER", reasonNote: "Laudo para perícia" }]);
   });
 
-  it("loads the evolution only when the doctor opens it", async () => {
+  it("asks for a reason when none is chosen", async () => {
+    const api = stubChartApi();
+    const user = userEvent.setup();
+    render(<ReadOnlyChart patientId={PATIENT_ID} variant="MEDICAL" />);
+
+    const dialog = await screen.findByRole("dialog", { name: "Motivo do acesso ao prontuário" });
+    await user.click(within(dialog).getByRole("button", { name: "Abrir prontuário" }));
+
+    expect(within(dialog).getByRole("group", { name: "Motivo" }).textContent).toContain(
+      "Selecione o motivo do acesso.",
+    );
+    expect(api.grants).toEqual([]);
+  });
+
+  it("has no serious or critical axe violations in the reason dialog, also with its errors shown", async () => {
     stubChartApi();
     const user = userEvent.setup();
     render(<ReadOnlyChart patientId={PATIENT_ID} variant="MEDICAL" />);
+
     const dialog = await screen.findByRole("dialog", { name: "Motivo do acesso ao prontuário" });
-    await user.click(within(dialog).getByRole("radio", { name: "Continuidade do cuidado" }));
+    await expectNoSeriousAxeViolations(dialog);
+    await user.click(within(dialog).getByRole("radio", { name: "Outro (descrever)" }));
     await user.click(within(dialog).getByRole("button", { name: "Abrir prontuário" }));
-    await screen.findByRole("heading", { name: "Maria da Silva" });
-    const requested = (): number =>
-      vi.mocked(fetch).mock.calls.filter(([input]) => String(input).endsWith("/observations"))
-        .length;
-    expect(requested()).toBe(0);
+    await expectNoSeriousAxeViolations(dialog);
+  });
 
-    const toggle = screen.getByRole("button", { name: "Evolução" });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    await user.click(toggle);
+  it("shows the summary, allergies and critical results read-only, marked 'Somente leitura', without any edit action", async () => {
+    const api = stubChartApi();
+    const user = userEvent.setup();
+    render(<ReadOnlyChart patientId={PATIENT_ID} variant="MEDICAL" />);
+    await openWithReason(user);
 
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(api.grants).toEqual([{ reasonCode: "CONTINUITY_OF_CARE", reasonNote: null }]);
+    expect(screen.getByText("Somente leitura")).toBeDefined();
+    const allergies = await screen.findByRole("region", { name: "Alergias do paciente" });
+    expect(within(allergies).getByText(/Dipirona · Grave/)).toBeDefined();
+    expect(
+      within(screen.getByRole("region", { name: "Resultados com valor crítico" })).getByText(
+        /Potássio sérico/,
+      ),
+    ).toBeDefined();
+    expect(screen.getByText(/Hipertensão arterial/)).toBeDefined();
+    expect(screen.getByText(/Losartana 50 mg/)).toBeDefined();
+    expect(
+      screen.queryByRole("button", {
+        name: /Adicionar|Editar|Salvar|Assinar|Emitir|Alergia|Desativar|Ações/,
+      }),
+    ).toBeNull();
+  });
+
+  it("says the allergies are not verified when they fail to load", async () => {
+    stubChartApi({ allergiesFail: true });
+    const user = userEvent.setup();
+    render(<ReadOnlyChart patientId={PATIENT_ID} variant="MEDICAL" />);
+    await openWithReason(user);
+
+    const allergies = await screen.findByRole("region", { name: "Alergias do paciente" });
+    expect(await within(allergies).findByText(/Não verificadas/)).toBeDefined();
+    expect(within(allergies).getByRole("button", { name: "Tentar novamente" })).toBeDefined();
+  });
+
+  it("shows the timeline first and loads exams, documents and evolution only when their tab opens", async () => {
+    stubChartApi();
+    const user = userEvent.setup();
+    render(<ReadOnlyChart patientId={PATIENT_ID} variant="MEDICAL" />);
+    await openWithReason(user);
+
+    const tabs = screen.getByRole("tablist", { name: "Prontuário" });
+    expect(within(tabs).getByRole("tab", { selected: true }).textContent).toBe("Linha do tempo");
+    const count = (suffix: string): number =>
+      requestedPaths().filter((path) => path.endsWith(suffix)).length;
+    expect(count("/observations")).toBe(0);
+    expect(count("/exam-orders")).toBe(0);
+    expect(count("/documents")).toBe(0);
+
+    await user.click(within(tabs).getByRole("tab", { name: "Exames" }));
+    expect(await screen.findByText("Nenhum exame solicitado")).toBeDefined();
+    expect(count("/exam-orders")).toBe(1);
+
+    await user.click(within(tabs).getByRole("tab", { name: "Documentos" }));
+    expect(await screen.findByText("Nenhum documento emitido")).toBeDefined();
+    expect(count("/documents")).toBe(1);
+
+    await user.click(within(tabs).getByRole("tab", { name: "Evolução" }));
     expect(await screen.findByText("Nenhuma observação registrada.")).toBeDefined();
-    expect(requested()).toBe(1);
+    expect(count("/observations")).toBe(1);
+  });
+
+  it("shows the psychologist only her own sessions, with nothing medical", async () => {
+    stubChartApi({
+      summary: PSYCHOLOGY_SUMMARY,
+      sessions: [
+        { id: "s1", sessionNumber: 3, status: "SIGNED", createdAt: "2026-11-30T13:00:00.000Z" },
+      ],
+    });
+    const user = userEvent.setup();
+    render(<ReadOnlyChart patientId={PATIENT_ID} variant="PSYCHOLOGY" />);
+    await openWithReason(user);
+
+    const sessions = await screen.findByRole("region", { name: "Minhas sessões com o paciente" });
+    expect(await within(sessions).findByText(/Sessão nº 3/)).toBeDefined();
+    expect(screen.getByText("Somente leitura")).toBeDefined();
+    expect(screen.queryByRole("region", { name: "Alergias do paciente" })).toBeNull();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    const paths = requestedPaths();
+    expect(
+      paths.some((path) => /allergies|exam-orders|documents|clinical-records/.test(path)),
+    ).toBe(false);
   });
 
   it("goes back to the queue when the professional gives no reason", async () => {

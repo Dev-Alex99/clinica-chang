@@ -1,8 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { FormEvent } from "react";
-import { ModalDialog } from "@/components/shared/modal-dialog";
+import { Button } from "@/components/ui/button";
+import { DialogFrame } from "@/components/ui/dialog-frame";
+import { Field } from "@/components/ui/field";
+import { AlertCircleIcon } from "@/components/ui/icons";
+import { InlineAlert } from "@/components/ui/inline-alert";
 import { apiFetch } from "@/lib/client/api-fetch";
 import {
   CHART_ACCESS_NOTE_MAX_LENGTH,
@@ -11,7 +15,8 @@ import {
 } from "@/lib/clinical/chart-access-reasons";
 import type { ChartAccessReason } from "@/lib/clinical/chart-access-reasons";
 
-const TITLE_ID = "chart-access-reason-title";
+const REASON_REQUIRED_MESSAGE = "Selecione o motivo do acesso.";
+const NOTE_REQUIRED_MESSAGE = "Descreva o motivo do acesso.";
 
 function apiErrorMessage(body: unknown): string | null {
   if (typeof body !== "object" || body === null || !("error" in body)) {
@@ -37,30 +42,33 @@ interface ChartAccessReasonDialogProps {
 
 /**
  * Asks why the professional opens a chart without an encounter today (spec 03, D5). The reason
- * is audited and opens the chart until the end of the clinic day.
+ * is audited and opens the chart until the end of the clinic day. Errors appear only after the
+ * professional tries to open the chart (spec 05, D2: validate after interaction).
  */
 export function ChartAccessReasonDialog({
   patientId,
   onGranted,
   onCancel,
 }: ChartAccessReasonDialogProps) {
+  const formId = useId();
+  const reasonErrorId = useId();
   const [reason, setReason] = useState<ChartAccessReason | null>(null);
   const [note, setNote] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [attempted, setAttempted] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const showReasonError = attempted && reason === null;
+  const noteError = reason === "OTHER" && note.trim().length === 0 ? NOTE_REQUIRED_MESSAGE : "";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (reason === null) {
-      setError("Selecione o motivo do acesso.");
-      return;
-    }
-    if (reason === "OTHER" && note.trim().length === 0) {
-      setError("Descreva o motivo do acesso.");
+    setAttempted(true);
+    if (reason === null || noteError.length > 0) {
       return;
     }
     setIsSubmitting(true);
-    setError(null);
+    setServerError(null);
     try {
       const response = await apiFetch(
         `/api/v1/patients/${encodeURIComponent(patientId)}/chart-access`,
@@ -78,78 +86,84 @@ export function ChartAccessReasonDialog({
         return;
       }
       const body: unknown = await response.json().catch(() => null);
-      setError(apiErrorMessage(body) ?? "Não foi possível registrar o motivo do acesso.");
+      setServerError(apiErrorMessage(body) ?? "Não foi possível registrar o motivo do acesso.");
     } catch {
-      setError("Erro de comunicação ao registrar o motivo do acesso.");
+      setServerError("Erro de comunicação ao registrar o motivo do acesso.");
     } finally {
       setIsSubmitting(false);
     }
   }
 
   return (
-    <ModalDialog
-      labelledBy={TITLE_ID}
+    <DialogFrame
+      title="Motivo do acesso ao prontuário"
+      description="Você não tem atendimento com este paciente hoje. O motivo fica registrado na auditoria e vale até o fim do dia."
       onClose={onCancel}
       busy={isSubmitting}
-      className="max-w-lg rounded-2xl border-neutral-200 p-5"
-    >
-      <form onSubmit={(event) => void handleSubmit(event)} noValidate>
-        <h2 id={TITLE_ID} className="text-base font-bold text-neutral-900">
-          Motivo do acesso ao prontuário
-        </h2>
-        <p className="mt-1 text-sm text-neutral-900/80">
-          Você não tem atendimento com este paciente hoje. O motivo fica registrado na auditoria e
-          vale até o fim do dia.
-        </p>
-        <fieldset className="mt-3 space-y-1.5">
-          <legend className="sr-only">Motivo</legend>
-          {CHART_ACCESS_REASONS.map((code, index) => (
-            <label key={code} className="flex min-h-9 items-center gap-2 text-sm text-neutral-900">
-              <input
-                type="radio"
-                name="chart-access-reason"
-                value={code}
-                checked={reason === code}
-                onChange={() => setReason(code)}
-                {...(index === 0 ? { "data-autofocus": true } : {})}
-              />
-              {CHART_ACCESS_REASON_LABELS[code]}
-            </label>
-          ))}
-        </fieldset>
-        <label className="mt-3 block text-sm font-semibold text-neutral-900">
-          {reason === "OTHER" ? "Descrição do motivo" : "Observação (opcional)"}
-          <textarea
-            value={note}
-            maxLength={CHART_ACCESS_NOTE_MAX_LENGTH}
-            required={reason === "OTHER"}
-            onChange={(event) => setNote(event.target.value)}
-            rows={2}
-            className="mt-1 block w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm font-normal"
-          />
-        </label>
-        {error !== null && (
-          <p role="alert" className="mt-2 text-sm font-semibold text-danger-800">
-            {error}
-          </p>
-        )}
-        <div className="mt-4 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="min-h-10 rounded-lg border border-neutral-200 px-3 text-sm font-semibold text-neutral-900 hover:bg-primary-50"
-          >
+      actions={
+        <>
+          <Button onClick={onCancel} disabled={isSubmitting}>
             Voltar
-          </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="min-h-10 rounded-lg bg-primary-600 px-3 text-sm font-semibold text-white disabled:opacity-60"
-          >
-            {isSubmitting ? "Registrando..." : "Abrir prontuário"}
-          </button>
-        </div>
+          </Button>
+          <Button type="submit" form={formId} variant="primary" loading={isSubmitting}>
+            Abrir prontuário
+          </Button>
+        </>
+      }
+    >
+      <form
+        id={formId}
+        onSubmit={(event) => void handleSubmit(event)}
+        noValidate
+        className="flex flex-col gap-4"
+      >
+        <fieldset aria-describedby={showReasonError ? reasonErrorId : undefined}>
+          <legend className="text-sm font-medium text-neutral-800">Motivo</legend>
+          <div className="mt-1 flex flex-col">
+            {CHART_ACCESS_REASONS.map((code, index) => (
+              <label
+                key={code}
+                className="flex min-h-10 items-center gap-2.5 text-sm text-neutral-900 pointer-coarse:min-h-11"
+              >
+                <input
+                  type="radio"
+                  name="chart-access-reason"
+                  value={code}
+                  checked={reason === code}
+                  onChange={() => setReason(code)}
+                  className="h-4 w-4 accent-primary-600"
+                  {...(index === 0 ? { "data-autofocus": true } : {})}
+                />
+                {CHART_ACCESS_REASON_LABELS[code]}
+              </label>
+            ))}
+          </div>
+          {showReasonError && (
+            <p id={reasonErrorId} className="mt-1 flex items-start gap-1 text-sm text-danger-text">
+              <span className="mt-0.5">
+                <AlertCircleIcon size="sm" />
+              </span>
+              {REASON_REQUIRED_MESSAGE}
+            </p>
+          )}
+        </fieldset>
+        <Field
+          label={reason === "OTHER" ? "Descrição do motivo" : "Observação (opcional)"}
+          error={noteError}
+        >
+          {(control) => (
+            <textarea
+              {...control}
+              value={note}
+              maxLength={CHART_ACCESS_NOTE_MAX_LENGTH}
+              required={reason === "OTHER"}
+              onChange={(event) => setNote(event.target.value)}
+              rows={2}
+            />
+          )}
+        </Field>
+        {serverError !== null && <InlineAlert tone="error">{serverError}</InlineAlert>}
       </form>
-    </ModalDialog>
+    </DialogFrame>
   );
 }
