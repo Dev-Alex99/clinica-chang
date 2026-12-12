@@ -19,6 +19,7 @@ Para evitar ambigüedad entre capas técnicas, regulatorias y de negocio, se apl
 ### Reglas prácticas de idioma
 - **Nunca** mezclar nombres de columnas o variables en portugués/español dentro del código TypeScript o SQL (usar `appointment_date`, no `data_consulta`; usar `medical_license_number`, no `numero_crm`, salvo acrónimos oficiales en tipos de consejo como `councilType: 'CRM' | 'CRP'`).
 - Todas las cadenas visibles al usuario final en `pt-BR` deben vivir en constantes/diccionarios de UI claros y coherentes con la terminología clínica brasileña.
+- Las CLI de operador (`src/cli/**`, p. ej. `clinic-admin` y `documents-maintenance`) no son UI del usuario final: las usa el equipo de plataforma por `docker exec`, así que su uso, su salida y sus errores van en **inglés**, incluidos los mensajes de validación de los módulos que solo ellas alimentan (`src/lib/platform/clinic-provisioning.ts`). Un mismo comando no mezcla idiomas (QA 06/11).
 - Los mensajes de commit siguen **Conventional Commits** en inglés: `feat(scope): ...`, `fix(scope): ...`, `test(scope): ...`, `refactor(scope): ...`, `docs(scope): ...`.
 
 ---
