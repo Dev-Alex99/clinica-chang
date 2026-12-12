@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { APPOINTMENT_TYPES } from "@/db/schema/enums";
 import type { AppointmentType } from "@/db/schema/enums";
+import { DateField, TimeField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { DialogFrame } from "@/components/ui/dialog-frame";
 import { Field } from "@/components/ui/field";
@@ -204,28 +205,26 @@ export function AgendaBookingDialog({
             <>
               <Field label="Data">
                 {(control) => (
-                  <input
+                  <DateField
                     {...control}
-                    type="date"
                     required
                     value={draft.date}
-                    onChange={(event) => set({ date: event.target.value })}
+                    onValueChange={(nextValue) => set({ date: nextValue })}
                   />
                 )}
               </Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Início">
                   {(control) => (
-                    <input
+                    <TimeField
                       {...control}
-                      type="time"
                       required
                       value={draft.startTime}
-                      onChange={(event) =>
+                      onValueChange={(nextValue) =>
                         set({
-                          startTime: event.target.value,
+                          startTime: nextValue,
                           endTime: addMinutesToTime(
-                            event.target.value,
+                            nextValue,
                             durationOf(catalog, draft.specialtyId),
                           ),
                         })
@@ -235,12 +234,11 @@ export function AgendaBookingDialog({
                 </Field>
                 <Field label="Término">
                   {(control) => (
-                    <input
+                    <TimeField
                       {...control}
-                      type="time"
                       required
                       value={draft.endTime}
-                      onChange={(event) => set({ endTime: event.target.value })}
+                      onValueChange={(nextValue) => set({ endTime: nextValue })}
                     />
                   )}
                 </Field>

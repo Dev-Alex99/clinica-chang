@@ -144,7 +144,7 @@ describe("FormRenderer: one control per field kind, keyboard first (spec 04, D5)
     const user = userEvent.setup();
     const { changes } = renderForm(formOf([{ kind: "date", id: "lastPeriod", labelPt: "DUM" }]));
 
-    await user.type(screen.getByLabelText("DUM"), "2026-10-01");
+    await user.type(screen.getByLabelText("DUM"), "01/10/2026");
 
     expect(changes.at(-1)).toEqual({ lastPeriod: "2026-10-01" });
   });
@@ -212,7 +212,7 @@ describe("FormRenderer: one control per field kind, keyboard first (spec 04, D5)
     const output = screen.getByRole("status", { name: "IG pela DUM" });
     expect(output.textContent).toBe("—");
 
-    await user.type(screen.getByLabelText("DUM"), "2026-10-01");
+    await user.type(screen.getByLabelText("DUM"), "01/10/2026");
 
     expect(output.textContent).toBe("10 semanas e 1 dia; DPP 08/07/2027");
     expect(changes.every((change) => !("dating" in change))).toBe(true);

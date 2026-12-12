@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -134,6 +134,10 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
     void refresh();
   }, [refresh]);
 
+  // A step to the previous or next day adds a history entry (QA F16), so the browser's Back
+  // returns to the day before; typing a date or changing the filter only rewrites the URL.
+  const pushNextUrl = useRef(false);
+
   // Keep the date and the filter in the URL without a navigation.
   useEffect(() => {
     if (pathname === null) return;
@@ -142,10 +146,23 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
     );
     const query = new URLSearchParams(params).toString();
     const next = query.length > 0 ? `${pathname}?${query}` : pathname;
-    if (`${window.location.pathname}${window.location.search}` !== next) {
-      window.history.replaceState(window.history.state, "", next);
-    }
+    const push = pushNextUrl.current;
+    pushNextUrl.current = false;
+    if (`${window.location.pathname}${window.location.search}` === next) return;
+    if (push) window.history.pushState(window.history.state, "", next);
+    else window.history.replaceState(window.history.state, "", next);
   }, [pathname, date, professionalId, todayIso]);
+
+  // Back and Forward bring the day and the filter of that entry back.
+  useEffect(() => {
+    const restore = (): void => {
+      const params = new URLSearchParams(window.location.search);
+      setDate(initialAgendaDate(params.get("data")));
+      setProfessionalId(params.get("profissional") ?? "");
+    };
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
 
   const actions = useAgendaActions({ catalog, notify: setNotice, refresh, onCheckedIn });
   const visible = data?.view === view ? data : null;
@@ -165,9 +182,10 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
         professionalId={professionalId}
         professionals={catalog.professionals}
         onDateChange={setDate}
-        onStep={(direction) =>
-          setDate((prev) => addDaysIso(prev, direction * (view === "week" ? 7 : 1)))
-        }
+        onStep={(direction) => {
+          pushNextUrl.current = true;
+          setDate((prev) => addDaysIso(prev, direction * (view === "week" ? 7 : 1)));
+        }}
         onProfessionalChange={setProfessionalId}
         onConfigureSchedule={() =>
           setScheduleConfig(filter === undefined ? {} : { professionalId: filter })

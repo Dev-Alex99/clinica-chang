@@ -10,6 +10,7 @@ import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
 import { extractApiErrorMessage } from "./types";
 import { ConsentTermsSection } from "./consent-terms-section";
 import { IssuedDocumentsList } from "./issued-documents-list";
+import { DateField, TimeField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import type { FormErrors } from "@/components/ui/form";
@@ -835,13 +836,10 @@ export function DocumentsPanel({
                     >
                       Data de Início
                     </label>
-                    <input
+                    <DateField
                       id="cert-start-date"
-                      type="date"
                       value={startDate}
-                      onChange={(event) => {
-                        setStartDate(event.target.value);
-                      }}
+                      onValueChange={setStartDate}
                       className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
                     />
                   </div>
@@ -876,13 +874,10 @@ export function DocumentsPanel({
                     >
                       Data Atendimento
                     </label>
-                    <input
+                    <DateField
                       id="cert-attendance-date"
-                      type="date"
                       value={attendanceDate}
-                      onChange={(event) => {
-                        setAttendanceDate(event.target.value);
-                      }}
+                      onValueChange={setAttendanceDate}
                       className="w-full rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-xs text-neutral-900"
                     />
                   </div>
@@ -893,13 +888,10 @@ export function DocumentsPanel({
                     >
                       Horário Início
                     </label>
-                    <input
+                    <TimeField
                       id="cert-start-time"
-                      type="time"
                       value={startTime}
-                      onChange={(event) => {
-                        setStartTime(event.target.value);
-                      }}
+                      onValueChange={setStartTime}
                       className="w-full rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-xs tabular-nums text-neutral-900"
                     />
                   </div>
@@ -910,13 +902,10 @@ export function DocumentsPanel({
                     >
                       Horário Fim
                     </label>
-                    <input
+                    <TimeField
                       id="cert-end-time"
-                      type="time"
                       value={endTime}
-                      onChange={(event) => {
-                        setEndTime(event.target.value);
-                      }}
+                      onValueChange={setEndTime}
                       className="w-full rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-xs tabular-nums text-neutral-900"
                     />
                   </div>
@@ -1097,13 +1086,10 @@ export function DocumentsPanel({
                   >
                     Data do Exame
                   </label>
-                  <input
+                  <DateField
                     id="usg-exam-date"
-                    type="date"
                     value={examDate}
-                    onChange={(event) => {
-                      setExamDate(event.target.value);
-                    }}
+                    onValueChange={setExamDate}
                     className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
                   />
                 </div>

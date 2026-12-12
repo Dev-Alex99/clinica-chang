@@ -1,5 +1,6 @@
 "use client";
 
+import { DateField } from "@/components/ui/date-field";
 import type { AlergologiaV1Payload } from "@/lib/clinical/clinical-schemas";
 import { parseOptionalInt } from "./vital-signs-section";
 
@@ -160,15 +161,13 @@ export function LegacyAllergyPlanFields({
 
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-semibold text-neutral-900">
-                Próxima Dose (AAAA-MM-DD)
+                Próxima Dose
               </label>
-              <input
-                type="date"
+              <DateField
                 disabled={disabled}
                 value={fields.immunotherapyProtocol.nextDoseDate ?? ""}
-                onChange={(event) => {
+                onValueChange={(val) => {
                   if (!fields.immunotherapyProtocol) return;
-                  const val = event.target.value;
                   onChange({
                     immunotherapyProtocol: {
                       ...fields.immunotherapyProtocol,

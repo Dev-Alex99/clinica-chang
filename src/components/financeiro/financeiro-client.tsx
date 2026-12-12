@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
+import { DateField } from "@/components/ui/date-field";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CloseIcon, DownloadIcon, PlusIcon } from "@/components/ui/icons";
@@ -188,12 +189,11 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
               <label htmlFor="cashier-date" className="sr-only">
                 Data do caixa
               </label>
-              <input
+              <DateField
                 id="cashier-date"
-                type="date"
                 value={selectedDate}
-                onChange={(event) => {
-                  if (event.target.value.length === 10) openDate(event.target.value);
+                onValueChange={(nextValue) => {
+                  if (nextValue.length === 10) openDate(nextValue);
                 }}
                 className="h-10 rounded-md border border-neutral-300 bg-white px-3 text-sm tabular-nums text-neutral-900 focus-visible:border-primary-600 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-600 pointer-coarse:min-h-11"
               />

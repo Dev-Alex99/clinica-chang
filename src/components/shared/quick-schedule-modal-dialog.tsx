@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { z } from "zod";
+import { DateField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { DialogFrame } from "@/components/ui/dialog-frame";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -378,13 +379,12 @@ export function QuickScheduleDialog({
                 >
                   <ChevronLeftIcon />
                 </Button>
-                <input
+                <DateField
                   {...control}
                   data-autofocus
-                  type="date"
                   value={date}
-                  onChange={(event) => {
-                    if (event.target.value.length === 10) setDate(event.target.value);
+                  onValueChange={(nextValue) => {
+                    if (nextValue.length === 10) setDate(nextValue);
                   }}
                 />
                 <Button

@@ -1,6 +1,7 @@
 "use client";
 
 import type { HTMLAttributes, ReactNode } from "react";
+import { DateField } from "@/components/ui/date-field";
 import { Field } from "@/components/ui/field";
 import { TOUCH_CONTROL_TEXT } from "./public-page-shell";
 import type { OnboardingErrors, OnboardingValues } from "./onboarding-model";
@@ -35,7 +36,7 @@ export interface OnboardingTextFieldProps {
   readonly hint?: string;
   /** The HTML autofill token; `off` when none describes the field. */
   readonly autoComplete: string;
-  readonly type?: "text" | "tel" | "email" | "date";
+  readonly type?: "text" | "tel" | "email";
   readonly inputMode?: HTMLAttributes<HTMLInputElement>["inputMode"];
   readonly enterKeyHint?: HTMLAttributes<HTMLInputElement>["enterKeyHint"];
   readonly maxLength?: number;
@@ -43,10 +44,37 @@ export interface OnboardingTextFieldProps {
   readonly disabled?: boolean;
   /** Input mask (CPF, telefone, CEP), applied as the patient types. */
   readonly format?: (value: string) => string;
-  /** Digits line up: CPF, phone, dates. */
+  /** Digits line up: CPF, phone. */
   readonly numeric?: boolean;
   /** Something drawn inside the control's box, such as a lookup spinner. */
   readonly adornment?: ReactNode;
+}
+
+export interface OnboardingDateFieldProps {
+  readonly form: OnboardingBinding;
+  readonly name: OnboardingTextKey;
+  readonly label: string;
+  /** The HTML autofill token, such as `bday`. */
+  readonly autoComplete: string;
+}
+
+/** A date typed as dd/mm/aaaa on any phone, stored as `YYYY-MM-DD`. */
+export function OnboardingDateField({ form, name, label, autoComplete }: OnboardingDateFieldProps) {
+  return (
+    <Field label={label} error={form.errors[name]}>
+      {(control) => (
+        <DateField
+          {...control}
+          className={`${control.className} ${TOUCH_CONTROL_TEXT} tabular-nums`}
+          name={name}
+          autoComplete={autoComplete}
+          enterKeyHint="next"
+          value={form.values[name]}
+          onValueChange={(value) => form.update(name, value)}
+        />
+      )}
+    </Field>
+  );
 }
 
 export function OnboardingTextField({

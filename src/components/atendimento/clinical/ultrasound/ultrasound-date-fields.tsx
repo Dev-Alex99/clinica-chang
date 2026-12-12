@@ -1,5 +1,6 @@
 "use client";
 
+import { DateField } from "@/components/ui/date-field";
 import { useId } from "react";
 import type { UltrasoundDateField } from "@/lib/clinical/ultrasound/date-field";
 import { datePtBr, isIsoDate } from "@/lib/clinical/ultrasound/date-field";
@@ -21,13 +22,11 @@ function DateFieldInput({ field, value, referenceDate, disabled, onChange }: Dat
       <label htmlFor={inputId} className="text-xs font-semibold text-neutral-900">
         {field.labelPt}
       </label>
-      <input
+      <DateField
         id={inputId}
-        type="date"
         disabled={disabled}
         value={value ?? ""}
-        onChange={(event) => {
-          const next = event.target.value;
+        onValueChange={(next) => {
           if (next === "") onChange(null);
           else if (isIsoDate(next)) onChange(next);
         }}

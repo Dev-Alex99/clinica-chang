@@ -5,6 +5,7 @@ import { SpinnerIcon } from "@/components/ui/icons";
 import { formatCepInput, formatCpfInput, formatPhoneInput } from "./input-masks";
 import {
   OnboardingCheckbox,
+  OnboardingDateField,
   OnboardingSection,
   OnboardingSelectField,
   OnboardingTextField,
@@ -54,13 +55,11 @@ export function PersonalFields({ form }: { readonly form: OnboardingBinding }) {
           format={formatCpfInput}
           numeric
         />
-        <OnboardingTextField
+        <OnboardingDateField
           form={form}
           name="birthDate"
           label="Data de nascimento"
-          type="date"
           autoComplete="bday"
-          numeric
         />
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

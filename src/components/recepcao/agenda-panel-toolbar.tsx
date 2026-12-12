@@ -1,5 +1,6 @@
 "use client";
 
+import { DateField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { ChevronLeftIcon, ChevronRightIcon, ClockIcon, PlusIcon } from "@/components/ui/icons";
 import { SubNav } from "@/components/ui/sub-nav";
@@ -83,12 +84,11 @@ export function AgendaToolbar(props: AgendaToolbarProps) {
           <label htmlFor={dateId} className="sr-only">
             Data da agenda
           </label>
-          <input
+          <DateField
             id={dateId}
-            type="date"
             value={date}
-            onChange={(event) => {
-              if (event.target.value.length > 0) props.onDateChange(event.target.value);
+            onValueChange={(nextValue) => {
+              if (nextValue.length > 0) props.onDateChange(nextValue);
             }}
             className={`${CONTROL} tabular-nums`}
           />

@@ -211,7 +211,7 @@ describe("generic ultrasound report renderer (spec 04, D8)", () => {
     const user = userEvent.setup();
     const { changes } = renderReport([], { ageDays: 12_000, sex: "FEMALE" }, OBSTETRIC_V2);
 
-    await user.type(screen.getByLabelText("Data da última menstruação (DUM)"), "2026-07-01");
+    await user.type(screen.getByLabelText("Data da última menstruação (DUM)"), "01/07/2026");
     await user.click(
       screen.getByRole("button", { name: "Data do exame: usar a data da consulta (11/12/2026)" }),
     );

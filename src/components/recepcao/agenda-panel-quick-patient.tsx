@@ -4,6 +4,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { BIOLOGICAL_SEXES } from "@/db/schema/enums";
 import type { BiologicalSex } from "@/db/schema/enums";
+import { DateField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -192,11 +193,10 @@ export function QuickPatientForm({ onCreated, onCancel }: QuickPatientFormProps)
         </Field>
         <Field label="Data de nascimento">
           {(control) => (
-            <input
+            <DateField
               {...control}
-              type="date"
               value={draft.birthDate}
-              onChange={(event) => set({ birthDate: event.target.value })}
+              onValueChange={(nextValue) => set({ birthDate: nextValue })}
             />
           )}
         </Field>

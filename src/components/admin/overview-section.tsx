@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { DateField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { DownloadIcon, RotateCcwIcon, ShieldCheckIcon } from "@/components/ui/icons";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -118,11 +119,9 @@ export function OverviewSection() {
           <>
             <label className="flex items-center gap-2 text-sm text-neutral-700">
               Data
-              <input
-                type="date"
+              <DateField
                 value={reportDate}
-                onChange={(event) => {
-                  const next = event.target.value;
+                onValueChange={(next) => {
                   setReportDate(next.length > 0 ? next : getTodayBahiaDateString());
                 }}
                 className="h-8 rounded-md border border-neutral-300 bg-white px-2 text-sm text-neutral-900 tabular-nums focus-visible:border-primary-600 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-600 pointer-coarse:h-11"

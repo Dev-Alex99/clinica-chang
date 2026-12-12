@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { BIOLOGICAL_SEXES, RACE_COLORS } from "@/db/schema/enums";
 import type { BiologicalSex, RaceColor } from "@/db/schema/enums";
 import { formatCpfInput, formatCepInput, formatPhoneInput } from "@/components/public/input-masks";
+import { DateField } from "@/components/ui/date-field";
 import { Field } from "@/components/ui/field";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { BRAZILIAN_UFS, PATIENT_NAME_MAX_LENGTH } from "@/lib/patients/patient-schemas";
@@ -144,13 +145,12 @@ export function EssentialDataSection({
         <div className="flex flex-col gap-2">
           <Field label="Data de nascimento *" name="birthDate" error={errors.birthDate}>
             {(control) => (
-              <input
+              <DateField
                 {...control}
-                type="date"
                 autoComplete="bday"
                 required
                 value={state.birthDate}
-                onChange={(event) => update({ birthDate: event.target.value })}
+                onValueChange={(nextValue) => update({ birthDate: nextValue })}
               />
             )}
           </Field>

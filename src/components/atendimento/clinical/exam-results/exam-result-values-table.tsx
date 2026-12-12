@@ -1,5 +1,6 @@
 "use client";
 
+import { DateField } from "@/components/ui/date-field";
 import { Form } from "@/components/ui/form";
 import { useId, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -270,14 +271,11 @@ export function ExamResultValuesTable({
           >
             Data da coleta
           </label>
-          <input
+          <DateField
             id={`${idPrefix}-collected`}
-            type="date"
             required
             value={collectedAt}
-            onChange={(event) => {
-              setCollectedAt(event.target.value);
-            }}
+            onValueChange={setCollectedAt}
             className="rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
           />
         </div>

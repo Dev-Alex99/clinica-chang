@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { DateField, TimeField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { DialogFrame } from "@/components/ui/dialog-frame";
 import { Field } from "@/components/ui/field";
@@ -149,35 +150,15 @@ export function RescheduleDialog(
       >
         <Field label="Nova data" name="scheduledDate" required>
           {(control) => (
-            <input
-              {...control}
-              data-autofocus
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-            />
+            <DateField {...control} data-autofocus value={date} onValueChange={setDate} />
           )}
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Início" name="scheduledStart" required>
-            {(control) => (
-              <input
-                {...control}
-                type="time"
-                value={startTime}
-                onChange={(event) => setStartTime(event.target.value)}
-              />
-            )}
+            {(control) => <TimeField {...control} value={startTime} onValueChange={setStartTime} />}
           </Field>
           <Field label="Término" name="scheduledEnd" required>
-            {(control) => (
-              <input
-                {...control}
-                type="time"
-                value={endTime}
-                onChange={(event) => setEndTime(event.target.value)}
-              />
-            )}
+            {(control) => <TimeField {...control} value={endTime} onValueChange={setEndTime} />}
           </Field>
         </div>
         <Field label="Profissional" name="professionalId">

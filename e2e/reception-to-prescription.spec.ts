@@ -7,6 +7,14 @@ const DOCTOR = { email: "admin.medico@clinicachang.local", password: "DevOnly!Ad
 // Seeded as CONFIRMED today with Dr. Carlos Chang, so reception can check him in.
 const PATIENT_NAME = "Antônio Carlos Pereira Lima";
 
+/** `dd/mm/aaaa` moved by `days` calendar days. */
+function shiftPtBrDate(ptBr: string, days: number): string {
+  const [day = 0, month = 0, year = 0] = ptBr.split("/").map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day + days));
+  const pad = (value: number): string => String(value).padStart(2, "0");
+  return `${pad(shifted.getUTCDate())}/${pad(shifted.getUTCMonth() + 1)}/${shifted.getUTCFullYear()}`;
+}
+
 test("reception checks a patient in and the doctor records a SOAP note and issues a prescription PDF", async ({
   browser,
 }) => {
@@ -25,6 +33,19 @@ test("reception checks a patient in and the doctor records a SOAP note and issue
     await expect(reception).toHaveURL(/\/recepcao$/);
     await expect(reception.getByRole("heading", { name: "Aguardando" })).toBeVisible();
     await reception.goForward();
+    await expect(reception).toHaveURL(/\/recepcao\/agenda$/);
+    // QA 06/04 (F02, F16): the date reads dd/mm/aaaa, and each day stepped to is a history entry.
+    const agendaDate = reception.getByLabel("Data da agenda");
+    const today = await agendaDate.inputValue();
+    expect(today).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
+    await reception.getByRole("button", { name: "Próximo dia" }).click();
+    await expect(agendaDate).toHaveValue(shiftPtBrDate(today, 1));
+    await reception.getByRole("button", { name: "Próximo dia" }).click();
+    await expect(agendaDate).toHaveValue(shiftPtBrDate(today, 2));
+    await reception.goBack();
+    await expect(agendaDate).toHaveValue(shiftPtBrDate(today, 1));
+    await reception.goBack();
+    await expect(agendaDate).toHaveValue(today);
     await expect(reception).toHaveURL(/\/recepcao\/agenda$/);
     await reception
       .getByRole("region", { name: "Grade de Dr. Carlos Chang" })

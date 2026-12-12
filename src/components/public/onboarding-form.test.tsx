@@ -120,7 +120,7 @@ describe("OnboardingForm", () => {
     expect((screen.getByLabelText("CPF (opcional)") as HTMLInputElement).value).toBe(
       "529.982.247-25",
     );
-    await userEvent.type(screen.getByLabelText("Data de nascimento"), "1990-05-12");
+    await userEvent.type(screen.getByLabelText("Data de nascimento"), "12/05/1990");
     await userEvent.selectOptions(screen.getByLabelText("Sexo biológico"), "FEMALE");
     await userEvent.click(screen.getByLabelText("Não consta"));
     await userEvent.type(screen.getByLabelText("Telefone (WhatsApp)"), "71999998888");

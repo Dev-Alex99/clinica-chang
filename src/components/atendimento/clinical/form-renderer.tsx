@@ -1,5 +1,6 @@
 "use client";
 
+import { DateField } from "@/components/ui/date-field";
 import { useId, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { codeList, entryList, isVisibleFor } from "@/lib/clinical/forms/form-definition";
@@ -329,12 +330,11 @@ function DateControl({ field, value, disabled, onChange }: FieldProps<FormField>
       <label htmlFor={id} className={LABEL_CLASS}>
         {field.labelPt}
       </label>
-      <input
+      <DateField
         id={id}
-        type="date"
         disabled={disabled}
         value={typeof value === "string" ? value : ""}
-        onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
+        onValueChange={(nextValue) => onChange(nextValue === "" ? null : nextValue)}
         className={INPUT_CLASS}
       />
     </div>

@@ -8,6 +8,7 @@ import { maxLinesRatchet } from "./max-lines-ratchet.mjs";
 import { noApiJsonCast } from "./no-api-json-cast.mjs";
 import { noConcurrentTransactionQueries } from "./no-concurrent-transaction-queries.mjs";
 import { noHardcodedClinicName } from "./no-hardcoded-clinic-name.mjs";
+import { noNativeDateInput } from "./no-native-date-input.mjs";
 import { noRatchetDisable } from "./no-ratchet-disable.mjs";
 import { noRawDbImport } from "./no-raw-db-import.mjs";
 import { noTinyText } from "./no-tiny-text.mjs";
@@ -29,6 +30,7 @@ export const HARDCODED_CLINIC_NAME_RULE = "clinica/no-hardcoded-clinic-name";
 export const PAYLOAD_VERSION_DISPATCH_RULE = "clinica/payload-version-dispatch";
 export const TINY_TEXT_RULE = "clinica/no-tiny-text";
 export const NATIVE_VALIDATION_RULE = "clinica/form-no-native-validation";
+export const NATIVE_DATE_INPUT_RULE = "clinica/no-native-date-input";
 
 /** The one module that tells specialty payload versions apart (env/03). */
 export const PAYLOAD_VERSION_SEAM = "src/lib/clinical/versioned-payload.ts";
@@ -85,6 +87,7 @@ export const clinicaPlugin = {
     "no-api-json-cast": noApiJsonCast,
     "no-concurrent-transaction-queries": noConcurrentTransactionQueries,
     "no-hardcoded-clinic-name": noHardcodedClinicName,
+    "no-native-date-input": noNativeDateInput,
     "no-ratchet-disable": noRatchetDisable,
     "no-raw-db-import": noRawDbImport,
     "no-tiny-text": noTinyText,
@@ -225,6 +228,14 @@ export function ratchetConfig(ratchets) {
       ignores: NATIVE_VALIDATION_IGNORES,
       rules: {
         [NATIVE_VALIDATION_RULE]: ["error", { legacy: ratchets.nativeValidation ?? {} }],
+      },
+    },
+    {
+      // Dates and times go through DateField/TimeField, pt-BR in any browser (spec 06, F02).
+      files: NATIVE_VALIDATION_FILES,
+      ignores: NATIVE_VALIDATION_IGNORES,
+      rules: {
+        [NATIVE_DATE_INPUT_RULE]: "error",
       },
     },
   ];

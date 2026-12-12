@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 import { z } from "zod";
 import { SCHEDULE_BLOCK_TYPES } from "@/db/schema/enums";
 import type { ScheduleBlockType } from "@/db/schema/enums";
+import { DateField, TimeField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
@@ -253,15 +254,14 @@ export function ScheduleBlocksPanel({ catalog, onClose, onSaved, onBusyChange }:
           </Field>
           <Field label="Data de início">
             {(control) => (
-              <input
+              <DateField
                 {...control}
-                type="date"
                 value={startDate}
                 disabled={creating}
-                onChange={(event) => {
-                  setStartDate(event.target.value);
-                  if (event.target.value.length === 10 && endDate < event.target.value) {
-                    setEndDate(event.target.value);
+                onValueChange={(nextValue) => {
+                  setStartDate(nextValue);
+                  if (nextValue.length === 10 && endDate < nextValue) {
+                    setEndDate(nextValue);
                   }
                 }}
               />
@@ -269,13 +269,12 @@ export function ScheduleBlocksPanel({ catalog, onClose, onSaved, onBusyChange }:
           </Field>
           <Field label="Data de fim">
             {(control) => (
-              <input
+              <DateField
                 {...control}
-                type="date"
                 min={startDate}
                 value={endDate}
                 disabled={creating}
-                onChange={(event) => setEndDate(event.target.value)}
+                onValueChange={setEndDate}
               />
             )}
           </Field>
@@ -294,23 +293,21 @@ export function ScheduleBlocksPanel({ catalog, onClose, onSaved, onBusyChange }:
           <div className="grid grid-cols-2 gap-3">
             <Field label="Hora de início">
               {(control) => (
-                <input
+                <TimeField
                   {...control}
-                  type="time"
                   value={startTime}
                   disabled={creating}
-                  onChange={(event) => setStartTime(event.target.value)}
+                  onValueChange={setStartTime}
                 />
               )}
             </Field>
             <Field label="Hora de fim">
               {(control) => (
-                <input
+                <TimeField
                   {...control}
-                  type="time"
                   value={endTime}
                   disabled={creating}
-                  onChange={(event) => setEndTime(event.target.value)}
+                  onValueChange={setEndTime}
                 />
               )}
             </Field>

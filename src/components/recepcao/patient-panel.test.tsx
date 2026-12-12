@@ -188,7 +188,7 @@ describe("PatientPanel form", () => {
 
     await user.type(within(form).getByLabelText("Nome completo *"), "Antônio C. P. Lima");
     await user.type(within(form).getByLabelText("CPF"), EXISTING_CPF);
-    await user.type(within(form).getByLabelText("Data de nascimento *"), "1944-03-12");
+    await user.type(within(form).getByLabelText("Data de nascimento *"), "12/03/1944");
     await user.type(within(form).getByLabelText("Telefone / WhatsApp *"), "71992345602");
     await user.click(within(form).getByLabelText("Nome da mãe desconhecido"));
     expect(within(form).queryByRole("link", { name: /Ver cadastro de/ })).toBeNull();
@@ -217,7 +217,7 @@ describe("PatientPanel form", () => {
 
     const fullName = within(form).getByLabelText("Nome completo *");
     await user.type(fullName, "Antônio 2");
-    await user.type(within(form).getByLabelText("Data de nascimento *"), "1944-03-12");
+    await user.type(within(form).getByLabelText("Data de nascimento *"), "12/03/1944");
     await user.type(within(form).getByLabelText("Telefone / WhatsApp *"), "71992345602");
     await user.click(within(form).getByLabelText("Nome da mãe desconhecido"));
     await user.click(screen.getByRole("button", { name: "Cadastrar paciente", hidden: true }));

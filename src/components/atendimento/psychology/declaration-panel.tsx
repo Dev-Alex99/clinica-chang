@@ -1,5 +1,6 @@
 "use client";
 
+import { DateField, TimeField } from "@/components/ui/date-field";
 import { Form } from "@/components/ui/form";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
@@ -223,12 +224,11 @@ export function PsychologyDeclarationPanel({
 
         <Field label="Data do atendimento">
           {(control) => (
-            <input
+            <DateField
               {...control}
               name="declarationAttendanceDate"
-              type="date"
               value={declarationAttendanceDate}
-              onChange={(e) => setDeclarationAttendanceDate(e.target.value)}
+              onValueChange={setDeclarationAttendanceDate}
             />
           )}
         </Field>
@@ -236,23 +236,21 @@ export function PsychologyDeclarationPanel({
         <div className="grid grid-cols-2 gap-3">
           <Field label="Horário de início">
             {(control) => (
-              <input
+              <TimeField
                 {...control}
                 name="declarationStartTime"
-                type="time"
                 value={declarationStartTime}
-                onChange={(e) => setDeclarationStartTime(e.target.value)}
+                onValueChange={setDeclarationStartTime}
               />
             )}
           </Field>
           <Field label="Horário de término">
             {(control) => (
-              <input
+              <TimeField
                 {...control}
                 name="declarationEndTime"
-                type="time"
                 value={declarationEndTime}
-                onChange={(e) => setDeclarationEndTime(e.target.value)}
+                onValueChange={setDeclarationEndTime}
               />
             )}
           </Field>

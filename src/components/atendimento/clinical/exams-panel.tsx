@@ -1,5 +1,6 @@
 "use client";
 
+import { DateField } from "@/components/ui/date-field";
 import { Form } from "@/components/ui/form";
 import { ExamsPanelHeader } from "./exams-panel-header";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -313,13 +314,10 @@ export function ExamsPanel({
             >
               Data do resultado
             </label>
-            <input
+            <DateField
               id={`exam-result-date-${order.id}`}
-              type="date"
               value={resultDate}
-              onChange={(event) => {
-                setResultDate(event.target.value);
-              }}
+              onValueChange={setResultDate}
               className="w-full rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
             />
           </div>

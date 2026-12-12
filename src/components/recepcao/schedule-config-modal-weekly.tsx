@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
+import { TimeField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Form } from "@/components/ui/form";
@@ -235,27 +236,25 @@ function ShiftInputs({
   return (
     <span className="inline-flex items-center gap-1.5">
       <span className="w-12 text-xs text-neutral-600">{label}</span>
-      <input
-        type="time"
+      <TimeField
         name={startName}
         aria-label={`${dayLabel}, ${label.toLowerCase()}: início`}
         aria-invalid={errors[startName] === undefined ? undefined : true}
         value={start}
         disabled={disabled}
-        onChange={(event) => onChange(event.target.value, end)}
+        onValueChange={(nextValue) => onChange(nextValue, end)}
         className={TIME_INPUT}
       />
       <span aria-hidden="true" className="text-neutral-500">
         –
       </span>
-      <input
-        type="time"
+      <TimeField
         name={endName}
         aria-label={`${dayLabel}, ${label.toLowerCase()}: término`}
         aria-invalid={errors[endName] === undefined ? undefined : true}
         value={end}
         disabled={disabled}
-        onChange={(event) => onChange(start, event.target.value)}
+        onValueChange={(nextValue) => onChange(start, nextValue)}
         className={TIME_INPUT}
       />
     </span>
