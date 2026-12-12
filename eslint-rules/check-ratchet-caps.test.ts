@@ -11,6 +11,7 @@ interface Ratchets {
   apiJsonCasts: Record<string, number>;
   rawDbImports?: Record<string, number>;
   tinyText?: Record<string, number>;
+  nativeValidation?: Record<string, number>;
 }
 
 const BASE: Ratchets = {
@@ -130,6 +131,27 @@ describe("check-ratchet-caps", () => {
 
     expect(status).toBe(1);
     expect(output).toContain("tinyText: src/big.tsx 14 -> 15");
+  });
+
+  it("lets the branch that adopts the native-validation ratchet record today's counts", () => {
+    writeRatchets({ ...BASE, nativeValidation: { "src/big.tsx": 3 } });
+    commit("feat(lint): adopt the native form validation ratchet");
+
+    expect(checkAgainstMain().status).toBe(0);
+  });
+
+  it("fails when a file's native-validation count rises after the ratchet was adopted", () => {
+    git("checkout", "-q", "main");
+    writeRatchets({ ...BASE, nativeValidation: { "src/big.tsx": 3 } });
+    commit("feat(lint): adopt the native form validation ratchet");
+    git("checkout", "-q", "-B", "feature");
+    writeRatchets({ ...BASE, nativeValidation: { "src/big.tsx": 4 } });
+    commit("feat: one more native form");
+
+    const { status, output } = checkAgainstMain();
+
+    expect(status).toBe(1);
+    expect(output).toContain("nativeValidation: src/big.tsx 3 -> 4");
   });
 
   it("compares against the merge-base, so caps lowered on the target branch later do not count", () => {

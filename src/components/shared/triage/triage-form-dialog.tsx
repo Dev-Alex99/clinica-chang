@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import type { FormEvent, KeyboardEvent } from "react";
+import type { KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { DialogFrame } from "@/components/ui/dialog-frame";
 import { Field } from "@/components/ui/field";
+import { Form } from "@/components/ui/form";
+import type { FormErrors } from "@/components/ui/form";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { VITAL_SIGN_CODES, VITAL_SIGN_DEFINITIONS } from "@/lib/clinical/vital-sign-codes";
 import type { VitalSignCode, VitalsField } from "@/lib/clinical/vital-sign-codes";
@@ -13,6 +15,12 @@ import type { EncounterTriageDto } from "./triage-api";
 
 const CHIEF_COMPLAINT_LABEL = "Motivo da consulta (relato na recepção)";
 const CHIEF_COMPLAINT_MAX_LENGTH = 500;
+/** Control names are the API's paths, so a 422's `details` land on their fields. */
+const CHIEF_COMPLAINT_NAME = "chiefComplaint";
+
+function vitalName(field: string): string {
+  return `vitalSigns.${field}`;
+}
 
 type VitalTexts = Partial<Record<VitalsField, string>>;
 
@@ -32,13 +40,16 @@ function textsOf(vitals: Partial<Record<VitalsField, number>>): VitalTexts {
   return texts;
 }
 
-type ParsedVitals =
-  | { readonly ok: true; readonly values: Partial<Record<VitalsField, number>> }
-  | { readonly ok: false; readonly message: string };
+interface ParsedVitals {
+  readonly values: Partial<Record<VitalsField, number>>;
+  /** One message per field out of range, keyed by the field (its control's `name`). */
+  readonly errors: Partial<Record<VitalsField, string>>;
+}
 
-/** Typed values in pt-BR ("38,2"), checked against each code's range before sending. */
+/** Typed values in pt-BR ("38,2"), every one checked against its code's range before sending. */
 function parseVitals(texts: VitalTexts, codes: readonly VitalSignCode[]): ParsedVitals {
   const values: Partial<Record<VitalsField, number>> = {};
+  const errors: Partial<Record<VitalsField, string>> = {};
   for (const code of codes) {
     const definition = VITAL_SIGN_DEFINITIONS[code];
     const text = texts[definition.field]?.trim().replace(",", ".") ?? "";
@@ -51,14 +62,25 @@ function parseVitals(texts: VitalTexts, codes: readonly VitalSignCode[]): Parsed
       value >= definition.min &&
       value <= definition.max &&
       (!definition.integer || Number.isInteger(value));
-    if (!valid) {
+    if (valid) {
+      values[definition.field] = value;
+    } else {
       const range = `${formatValue(definition.min)} e ${formatValue(definition.max)}`;
       const kind = definition.integer ? "um número inteiro" : "um valor";
-      return { ok: false, message: `${definition.labelPt}: informe ${kind} entre ${range}.` };
+      errors[definition.field] = `Informe ${kind} entre ${range}.`;
     }
-    values[definition.field] = value;
   }
-  return { ok: true, values };
+  return { values, errors };
+}
+
+/** Keeps what a measure can hold: digits, and one decimal comma where decimals are allowed. */
+function numericText(text: string, integer: boolean): string {
+  if (integer) return text.replace(/\D/g, "");
+  const kept = text.replace(/[^\d,.]/g, "").replace(/\./g, ",");
+  const comma = kept.indexOf(",");
+  return comma === -1
+    ? kept
+    : `${kept.slice(0, comma + 1)}${kept.slice(comma + 1).replace(/,/g, "")}`;
 }
 
 interface TriageFormDialogProps {
@@ -83,7 +105,9 @@ export function TriageFormDialog({
   const [chiefComplaint, setChiefComplaint] = useState("");
   const [texts, setTexts] = useState<VitalTexts>({});
   const [asksHeadCircumference, setAsksHeadCircumference] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
   const [isSaving, setIsSaving] = useState(false);
   const touchedRef = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -95,7 +119,7 @@ export function TriageFormDialog({
         return;
       }
       if (!result.ok) {
-        setError(result.message);
+        setLoadError(result.message);
         return;
       }
       setAsksHeadCircumference(result.data.asksHeadCircumference);
@@ -119,16 +143,19 @@ export function TriageFormDialog({
       return;
     }
     const complaint = chiefComplaint.trim();
-    if (complaint.length === 0) {
-      setError("Informe o motivo da consulta.");
-      return;
-    }
     const parsed = parseVitals(texts, codes);
-    if (!parsed.ok) {
-      setError(parsed.message);
-      return;
+    const errors: Record<string, string> = {};
+    if (complaint.length === 0) {
+      errors[CHIEF_COMPLAINT_NAME] = "Informe o motivo da consulta.";
+    }
+    for (const [field, message] of Object.entries(parsed.errors)) {
+      errors[vitalName(field)] = message;
     }
     setError(null);
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      return;
+    }
     setIsSaving(true);
     const result = await saveEncounterTriage(encounterId, {
       chiefComplaint: complaint,
@@ -139,18 +166,14 @@ export function TriageFormDialog({
       onSaved(result.data);
     } else {
       setError(result.message);
+      setFieldErrors(result.fieldErrors);
     }
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    void save();
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLFormElement>): void {
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
-      void save();
+      formRef.current?.requestSubmit();
     }
   }
 
@@ -172,23 +195,24 @@ export function TriageFormDialog({
         </>
       }
     >
-      <form
+      {loadError === null ? null : <InlineAlert tone="error">{loadError}</InlineAlert>}
+      <Form
         id={formId}
         ref={formRef}
-        onSubmit={handleSubmit}
+        errors={fieldErrors}
+        error={error}
+        onSubmit={save}
         onKeyDown={handleKeyDown}
         onInput={() => {
           touchedRef.current = true;
         }}
         className="flex flex-col gap-4"
-        noValidate
       >
-        <Field label={CHIEF_COMPLAINT_LABEL}>
+        <Field label={CHIEF_COMPLAINT_LABEL} name={CHIEF_COMPLAINT_NAME} required>
           {(control) => (
             <textarea
               {...control}
               data-autofocus
-              required
               rows={2}
               maxLength={CHIEF_COMPLAINT_MAX_LENGTH}
               value={chiefComplaint}
@@ -201,7 +225,7 @@ export function TriageFormDialog({
           {codes.map((code) => {
             const definition = VITAL_SIGN_DEFINITIONS[code];
             return (
-              <Field key={code} label={definition.labelPt}>
+              <Field key={code} label={definition.labelPt} name={vitalName(definition.field)}>
                 {(control) => (
                   <input
                     {...control}
@@ -210,7 +234,7 @@ export function TriageFormDialog({
                     autoComplete="off"
                     value={texts[definition.field] ?? ""}
                     onChange={(event) => {
-                      const next = event.target.value;
+                      const next = numericText(event.target.value, definition.integer);
                       setTexts((previous) => ({ ...previous, [definition.field]: next }));
                     }}
                   />
@@ -219,9 +243,7 @@ export function TriageFormDialog({
             );
           })}
         </div>
-
-        {error !== null && <InlineAlert tone="error">{error}</InlineAlert>}
-      </form>
+      </Form>
     </DialogFrame>
   );
 }

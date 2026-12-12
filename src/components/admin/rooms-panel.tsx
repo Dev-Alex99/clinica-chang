@@ -1,10 +1,12 @@
 "use client";
 
-import { useId, useState } from "react";
-import type { FormEvent } from "react";
+import { useState } from "react";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Field } from "@/components/ui/field";
+import { Form } from "@/components/ui/form";
+import type { FormErrors } from "@/components/ui/form";
 import { CheckCircleIcon, PlusIcon, XCircleIcon } from "@/components/ui/icons";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { LoadingState } from "@/components/ui/loading-state";
@@ -12,7 +14,6 @@ import { Panel } from "@/components/ui/panel";
 import { ActiveBadge, TagBadge } from "./admin-badges";
 import { ConfirmActionDialog, DeleteRecordDialog } from "./admin-confirm-dialogs";
 import { roomMutationResponseSchema, type RoomDto } from "./admin-dtos";
-import { CONTROL_CLASS, LABEL_CLASS, RequiredMark } from "./admin-form-styles";
 import { adminRequest } from "./admin-request";
 
 const ROOM_TYPE_LABELS: Readonly<Record<RoomDto["roomType"], string>> = {
@@ -38,77 +39,79 @@ function roomName(room: RoomDto): string {
   return `${room.code} (${room.namePt})`;
 }
 
+/** Why a save failed: the server's message and, for a 422, its per-field messages. */
+interface SaveFailure {
+  readonly message: string;
+  readonly fieldErrors: FormErrors;
+}
+
 interface RoomFormProps {
   readonly title: string;
   readonly initialName: string;
-  /** Saves; resolves with an error message, or null when it worked. */
-  readonly onSubmit: (name: string, description: string) => Promise<string | null>;
+  /** Saves; resolves with why it failed, or null when it worked. */
+  readonly onSubmit: (name: string, description: string) => Promise<SaveFailure | null>;
   readonly onCancel: () => void;
 }
 
 /** Name and optional description of a room, for creating one or renaming it. */
 function RoomForm({ title, initialName, onSubmit, onCancel }: RoomFormProps) {
-  const id = useId();
   const [name, setName] = useState(initialName);
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
 
-  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
+  async function submit(): Promise<void> {
     if (saving) return;
+    setError(null);
     if (name.trim().length < 2) {
-      setError(NAME_TOO_SHORT);
+      setFieldErrors({ name: NAME_TOO_SHORT });
       return;
     }
+    setFieldErrors({});
     setSaving(true);
-    setError(null);
     const failure = await onSubmit(name.trim(), description.trim());
     setSaving(false);
-    if (failure !== null) setError(failure);
+    if (failure !== null) {
+      setError(failure.message);
+      setFieldErrors(failure.fieldErrors);
+    }
   }
 
   return (
-    <form
+    <Form
       aria-label={title}
-      onSubmit={(event) => {
-        void submit(event);
-      }}
+      errors={fieldErrors}
+      error={error}
+      onSubmit={submit}
       className="flex flex-col gap-4 rounded-lg border border-primary-600 bg-neutral-50 p-4"
     >
       <h3 className="text-sm font-semibold text-neutral-900">{title}</h3>
-      {error === null ? null : <InlineAlert tone="error">{error}</InlineAlert>}
-      <div>
-        <label htmlFor={`${id}-name`} className={LABEL_CLASS}>
-          Nome
-          <RequiredMark />
-        </label>
-        <input
-          id={`${id}-name`}
-          type="text"
-          required
-          minLength={2}
-          maxLength={120}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          placeholder="Ex.: Consultório 04 - Ginecologia"
-          className={CONTROL_CLASS}
-        />
-      </div>
-      <div>
-        <label htmlFor={`${id}-description`} className={LABEL_CLASS}>
-          Descrição (opcional)
-        </label>
-        <input
-          id={`${id}-description`}
-          type="text"
-          maxLength={300}
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          placeholder="Ex.: Sala equipada para consultas ambulatoriais"
-          className={CONTROL_CLASS}
-        />
-      </div>
+      <Field label="Nome" name="name" required>
+        {(control) => (
+          <input
+            {...control}
+            type="text"
+            minLength={2}
+            maxLength={120}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Ex.: Consultório 04 - Ginecologia"
+          />
+        )}
+      </Field>
+      <Field label="Descrição (opcional)" name="description">
+        {(control) => (
+          <input
+            {...control}
+            type="text"
+            maxLength={300}
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            placeholder="Ex.: Sala equipada para consultas ambulatoriais"
+          />
+        )}
+      </Field>
       <div className="flex justify-end gap-2">
         <Button size="sm" disabled={saving} onClick={onCancel}>
           Cancelar
@@ -117,7 +120,7 @@ function RoomForm({ title, initialName, onSubmit, onCancel }: RoomFormProps) {
           Salvar
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }
 
@@ -141,14 +144,14 @@ export function RoomsPanel({ rooms, onChanged }: RoomsPanelProps) {
     name: string,
     description: string,
     verb: string,
-  ): Promise<string | null> {
+  ): Promise<SaveFailure | null> {
     const result = await adminRequest(
       url,
       roomMutationResponseSchema,
       "Não foi possível salvar o consultório.",
       { method, body: { name, description: description.length > 0 ? description : undefined } },
     );
-    if (!result.ok) return result.message;
+    if (!result.ok) return { message: result.message, fieldErrors: result.fieldErrors };
     setIsCreating(false);
     setEditingId(null);
     setFeedback({ kind: "success", message: `Consultório ${roomName(result.data.data)} ${verb}.` });

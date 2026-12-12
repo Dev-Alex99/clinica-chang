@@ -10,7 +10,8 @@
  * - a file listed on both sides keeps the lower cap of the two;
  * - a file missing on either side is dropped: that side paid the debt (or never had it), and an
  *   absent entry means the default limit, which is lower than any recorded cap.
- * - a section one side lacks entirely (`rawDbImports` or `tinyText` on a branch older than that
+ * - a section one side lacks entirely (`rawDbImports`, `tinyText` or `nativeValidation` on a
+ *   branch older than that
  *   ratchet) keeps
  *   the other side's entries.
  * The result therefore never holds a cap above either side. After the merge, `pnpm lint:ratchets`
@@ -69,6 +70,8 @@ function main() {
   if (rawDbImports !== undefined) merged.rawDbImports = rawDbImports;
   const tinyText = mergeOptionalSection(ours.tinyText, theirs.tinyText);
   if (tinyText !== undefined) merged.tinyText = tinyText;
+  const nativeValidation = mergeOptionalSection(ours.nativeValidation, theirs.nativeValidation);
+  if (nativeValidation !== undefined) merged.nativeValidation = nativeValidation;
   writeFileSync(oursPath, formatRatchets(merged));
 }
 

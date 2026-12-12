@@ -31,6 +31,13 @@ function savedTriage(body: unknown) {
   };
 }
 
+function describedText(control: HTMLElement): string {
+  return (control.getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .map((id) => document.getElementById(id)?.textContent ?? "")
+    .join(" ");
+}
+
 function fakeTriageApi(asksHeadCircumference: boolean, existing: unknown = null) {
   const puts: unknown[] = [];
   const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
@@ -112,9 +119,49 @@ describe("TriageFormDialog (spec 03, D3)", () => {
     await user.type(screen.getByRole("textbox", { name: "SpO2 (%)" }), "130");
     await user.keyboard("{Control>}{Enter}{/Control}");
 
-    expect(
-      await screen.findByText("SpO2 (%): informe um número inteiro entre 50 e 100."),
-    ).toBeDefined();
+    const spo2 = screen.getByRole("textbox", { name: "SpO2 (%)" });
+    await vi.waitFor(() => expect(spo2.getAttribute("aria-invalid")).toBe("true"));
+    expect(describedText(spo2)).toBe("Informe um número inteiro entre 50 e 100.");
+    expect(puts).toEqual([]);
+  });
+
+  it("shows every out-of-range value at once, focuses the first and keeps letters out", async () => {
+    const puts = fakeTriageApi(false);
+    const user = userEvent.setup();
+    render(
+      <TriageFormDialog
+        encounterId={ENCOUNTER_ID}
+        patientDisplayName="João Pereira"
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+    await screen.findByRole("textbox", { name: "Motivo da consulta (relato na recepção)" });
+    await user.keyboard("Tontura");
+    const field = (name: string): HTMLElement => screen.getByRole("textbox", { name });
+    await user.type(field("PA Sistólica (mmHg)"), "999");
+    await user.type(field("PA Diastólica (mmHg)"), "300");
+    await user.type(field("FC (bpm)"), "-5");
+    await user.type(field("Peso (kg)"), "abc");
+    await user.type(field("Altura (cm)"), "9999");
+    await user.type(field("Temp. (°C)"), "12");
+
+    await user.click(screen.getByRole("button", { name: "Salvar triagem" }));
+
+    const invalid = [
+      "PA Sistólica (mmHg)",
+      "PA Diastólica (mmHg)",
+      "FC (bpm)",
+      "Temp. (°C)",
+      "Altura (cm)",
+    ];
+    await vi.waitFor(() => expect(document.activeElement).toBe(field("PA Sistólica (mmHg)")));
+    for (const name of invalid) {
+      expect(field(name).getAttribute("aria-invalid"), name).toBe("true");
+    }
+    expect(screen.getByText("Corrija 5 campos para continuar.")).toBeDefined();
+    expect(field("Peso (kg)")).toHaveProperty("value", "");
+    expect(field("Peso (kg)").getAttribute("aria-invalid")).toBeNull();
     expect(puts).toEqual([]);
   });
 

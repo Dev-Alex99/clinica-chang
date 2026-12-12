@@ -1,10 +1,11 @@
 "use client";
 
-import type { FormEvent } from "react";
+import { useEffect, useId, useRef } from "react";
 import { ENCOUNTER_PRIORITIES } from "@/db/schema/enums";
 import type { EncounterPriority } from "@/db/schema/enums";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { Form } from "@/components/ui/form";
 import { PRIORITY_LABELS } from "./types";
 import type { ClinicCatalogDto, EncounterQueueItemDto } from "./types";
 
@@ -48,16 +49,38 @@ export function ReassignForm({
   onCancel,
   onSubmit,
 }: ReassignFormProps) {
+  const headingId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Opening moves focus to the first field; closing (Voltar or a saved change) gives it back to
+  // the card, which may have been rendered again in another column, instead of leaving <body>.
+  useEffect(() => {
+    const form = formRef.current;
+    const card = form?.closest<HTMLElement>("[data-queue-card]") ?? null;
+    const cardId = card?.dataset.queueCard;
+    form?.querySelector<HTMLElement>("select, input, textarea")?.focus();
+    return () => {
+      const active = document.activeElement;
+      if (active !== null && active !== document.body) return;
+      const target =
+        card?.isConnected === true
+          ? card
+          : document.querySelector<HTMLElement>(`[data-queue-card="${cardId ?? ""}"]`);
+      target?.focus();
+    };
+  }, []);
+
   return (
-    <form
-      onSubmit={(event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        onSubmit();
-      }}
+    <Form
+      ref={formRef}
+      aria-labelledby={headingId}
+      onSubmit={onSubmit}
       className="mt-3 flex flex-col gap-3 border-t border-neutral-100 pt-3"
     >
-      <p className="text-sm font-semibold text-neutral-900">Encaminhar</p>
-      <Field label="Profissional">
+      <p id={headingId} className="text-sm font-semibold text-neutral-900">
+        Encaminhar
+      </p>
+      <Field label="Profissional" name="professionalId">
         {(control) => (
           <select
             {...control}
@@ -77,7 +100,7 @@ export function ReassignForm({
         )}
       </Field>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Consultório">
+        <Field label="Consultório" name="roomId">
           {(control) => (
             <select
               {...control}
@@ -92,7 +115,7 @@ export function ReassignForm({
             </select>
           )}
         </Field>
-        <Field label="Prioridade">
+        <Field label="Prioridade" name="priorityLevel">
           {(control) => (
             <select
               {...control}
@@ -121,6 +144,6 @@ export function ReassignForm({
           Confirmar encaminhamento
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }

@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { apiRouteUsesHandler } from "./api-route-uses-handler.mjs";
+import { formNoNativeValidation } from "./form-no-native-validation.mjs";
 import { maxLinesRatchet } from "./max-lines-ratchet.mjs";
 import { noApiJsonCast } from "./no-api-json-cast.mjs";
 import { noConcurrentTransactionQueries } from "./no-concurrent-transaction-queries.mjs";
@@ -27,6 +28,7 @@ export const RAW_DB_IMPORT_RULE = "clinica/no-raw-db-import";
 export const HARDCODED_CLINIC_NAME_RULE = "clinica/no-hardcoded-clinic-name";
 export const PAYLOAD_VERSION_DISPATCH_RULE = "clinica/payload-version-dispatch";
 export const TINY_TEXT_RULE = "clinica/no-tiny-text";
+export const NATIVE_VALIDATION_RULE = "clinica/form-no-native-validation";
 
 /** The one module that tells specialty payload versions apart (env/03). */
 export const PAYLOAD_VERSION_SEAM = "src/lib/clinical/versioned-payload.ts";
@@ -48,6 +50,10 @@ export const MAX_LINES_FILES = ["src/**", "e2e/**", "scripts/**", "eslint-rules/
 
 /** Interface code whose class names set font sizes (spec 05, D2). */
 export const TINY_TEXT_FILES = ["src/**/*.{ts,tsx}"];
+
+/** Interface code that renders forms (spec 06, F01); tests render whatever they need. */
+export const NATIVE_VALIDATION_FILES = ["src/**/*.tsx"];
+export const NATIVE_VALIDATION_IGNORES = ["src/**/*.test.tsx", "src/test/**"];
 
 /** Application code that consumes API responses. */
 export const API_JSON_CAST_FILES = ["src/**/*.{ts,tsx}"];
@@ -74,6 +80,7 @@ export const clinicaPlugin = {
   meta: { name: "clinica" },
   rules: {
     "api-route-uses-handler": apiRouteUsesHandler,
+    "form-no-native-validation": formNoNativeValidation,
     "max-lines-ratchet": maxLinesRatchet,
     "no-api-json-cast": noApiJsonCast,
     "no-concurrent-transaction-queries": noConcurrentTransactionQueries,
@@ -106,6 +113,7 @@ export function readRatchets(repoRoot, ratchetsFile = RATCHETS_FILE) {
     ...Object.keys(ratchets.apiJsonCasts),
     ...Object.keys(ratchets.rawDbImports ?? {}),
     ...Object.keys(ratchets.tinyText ?? {}),
+    ...Object.keys(ratchets.nativeValidation ?? {}),
   ].filter((relativePath) => !existsSync(path.join(repoRoot, relativePath)));
   if (missing.length > 0) {
     throw new Error(
@@ -130,7 +138,7 @@ export const RATCHETS_MEASURE_ENV = "CLINICA_RATCHETS_MEASURE";
  */
 export function ratchetsForLint(repoRoot) {
   return process.env[RATCHETS_MEASURE_ENV] === "1"
-    ? { maxLines: {}, apiJsonCasts: {}, rawDbImports: {}, tinyText: {} }
+    ? { maxLines: {}, apiJsonCasts: {}, rawDbImports: {}, tinyText: {}, nativeValidation: {} }
     : readRatchets(repoRoot, process.env[RATCHETS_FILE_ENV] ?? RATCHETS_FILE);
 }
 
@@ -210,6 +218,13 @@ export function ratchetConfig(ratchets) {
       files: TINY_TEXT_FILES,
       rules: {
         [TINY_TEXT_RULE]: ["error", { legacy: ratchets.tinyText ?? {} }],
+      },
+    },
+    {
+      files: NATIVE_VALIDATION_FILES,
+      ignores: NATIVE_VALIDATION_IGNORES,
+      rules: {
+        [NATIVE_VALIDATION_RULE]: ["error", { legacy: ratchets.nativeValidation ?? {} }],
       },
     },
   ];

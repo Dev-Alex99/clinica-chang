@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -111,6 +111,8 @@ describe("appointment check-in room", () => {
 
     await user.click(screen.getByRole("button", { name: "Fazer check-in" }));
     expect(api.postedBodies).toEqual([]);
+    expect(roomSelect.getAttribute("aria-invalid")).toBe("true");
+    expect(within(dialog).getAllByText("Selecione uma opção.").length).toBeGreaterThan(0);
 
     await user.selectOptions(roomSelect, "Consultório 01");
     await user.click(screen.getByRole("button", { name: "Fazer check-in" }));

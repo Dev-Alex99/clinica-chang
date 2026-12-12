@@ -75,6 +75,9 @@ function main() {
     ...(base.tinyText === undefined
       ? []
       : raisedCaps(base.tinyText, head.tinyText ?? {}, "tinyText")),
+    ...(base.nativeValidation === undefined
+      ? []
+      : raisedCaps(base.nativeValidation, head.nativeValidation ?? {}, "nativeValidation")),
   ];
   if (raised.length === 0) {
     process.stdout.write("Ratchet caps: none raised.\n");

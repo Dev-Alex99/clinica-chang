@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { DialogFrame } from "@/components/ui/dialog-frame";
-import { InlineAlert } from "@/components/ui/inline-alert";
+import { Form } from "@/components/ui/form";
+import type { FormErrors } from "@/components/ui/form";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { fieldErrorsFromApiError } from "@/lib/client/validation-details";
 import { BRAZILIAN_UFS } from "@/lib/patients/patient-schemas";
 import { stripNonDigits } from "@/lib/validators/br";
 import { DuplicatePatientAlert, useDuplicatePatientCheck } from "./patient-duplicate";
@@ -53,29 +54,28 @@ export function PatientFormDialog({
   onSaved,
 }: PatientFormDialogProps) {
   const formId = useId();
-  const formRef = useRef<HTMLFormElement>(null);
   const isEditing = editingPatientId !== null;
   const [state, setState] = useState<PatientFormState>(initialState);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitFieldErrors, setSubmitFieldErrors] = useState<readonly string[]>([]);
-  const [submitAttempts, setSubmitAttempts] = useState(0);
+  // A 422's per-field messages; each goes away once its field is edited.
+  const [serverErrors, setServerErrors] = useState<FormErrors>({});
   const [isLookingUpCep, setIsLookingUpCep] = useState(false);
   const [cepStatus, setCepStatus] = useState<CepStatus>(null);
   const lastLookedUpCepRef = useRef<string>(stripNonDigits(initialState.addressCep));
   const duplicates = useDuplicatePatientCheck(editingPatientId);
 
-  const errors = validatePatientForm(state);
+  const errors = useMemo(() => validatePatientForm(state), [state]);
+  const formErrors = useMemo(() => ({ ...serverErrors, ...errors }), [serverErrors, errors]);
 
   const update = useCallback((patch: Partial<PatientFormState>): void => {
     setState((previous) => ({ ...previous, ...patch }));
+    setServerErrors((previous) => {
+      const edited = Object.keys(patch).filter((key) => previous[key] !== undefined);
+      if (edited.length === 0) return previous;
+      return Object.fromEntries(Object.entries(previous).filter(([key]) => !edited.includes(key)));
+    });
   }, []);
-
-  // After a refused submit, take the reception to the first field that needs fixing.
-  useEffect(() => {
-    if (submitAttempts === 0) return;
-    formRef.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
-  }, [submitAttempts]);
 
   const lookupCepAddress = useCallback(async (rawCep: string): Promise<void> => {
     const digits = stripNonDigits(rawCep);
@@ -128,15 +128,11 @@ export function PatientFormDialog({
     }
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
+  async function handleSubmit(): Promise<void> {
     if (isSubmitting) return;
     setSubmitError(null);
-    setSubmitFieldErrors([]);
-    if (Object.keys(errors).length > 0) {
-      setSubmitAttempts((count) => count + 1);
-      return;
-    }
+    setServerErrors({});
+    if (Object.keys(errors).length > 0) return;
     setIsSubmitting(true);
     try {
       const response = await apiFetch(
@@ -161,7 +157,7 @@ export function PatientFormDialog({
           await duplicates.check(parsed.field, state[parsed.field], true);
         }
         setSubmitError(parsed.message);
-        setSubmitFieldErrors(parsed.fieldMessages);
+        setServerErrors(fieldErrorsFromApiError(rawBody));
         return;
       }
       const name = formDisplayName(state);
@@ -196,28 +192,13 @@ export function PatientFormDialog({
         </>
       }
     >
-      <form
+      <Form
         id={formId}
-        ref={formRef}
-        noValidate
-        onSubmit={(event) => {
-          void handleSubmit(event);
-        }}
+        errors={formErrors}
+        error={submitError}
+        onSubmit={handleSubmit}
         className="flex flex-col gap-8"
       >
-        {submitError !== null ? (
-          <InlineAlert tone="error" title={submitError}>
-            {submitFieldErrors.length > 0 ? (
-              <ul className="list-disc pl-5">
-                {submitFieldErrors.map((message, index) => (
-                  <li key={`${index}-${message}`}>{message}</li>
-                ))}
-              </ul>
-            ) : (
-              "Revise os dados e tente de novo."
-            )}
-          </InlineAlert>
-        ) : null}
         <EssentialDataSection
           state={state}
           errors={errors}
@@ -243,7 +224,7 @@ export function PatientFormDialog({
           cepStatus={cepStatus}
         />
         <GuardianSection state={state} errors={errors} update={update} />
-      </form>
+      </Form>
     </DialogFrame>
   );
 }

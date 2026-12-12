@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { FormEvent } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { Form } from "@/components/ui/form";
+import type { FormErrors } from "@/components/ui/form";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { LoadingState } from "@/components/ui/loading-state";
 import { apiFetch } from "@/lib/client/api-fetch";
@@ -159,20 +160,28 @@ export function useWeeklySchedule(catalog: ClinicCatalogDto, initialProfessional
 
 export type WeeklySchedule = ReturnType<typeof useWeeklySchedule>;
 
-/** The blocks `POST /api/v1/schedules` takes, or the first problem of the draft. */
+const END_BEFORE_START = "O término deve ser depois do início.";
+
+/** The name of a shift's time input: the Form marks and focuses it by this name. */
+function shiftName(dayOfWeek: number, shift: "morning" | "afternoon", edge: "Start" | "End") {
+  return `${dayOfWeek}.${shift}${edge}`;
+}
+
+/** The blocks `POST /api/v1/schedules` takes, or every problem of the draft by input name. */
 function toBlocks(
   schedule: WeeklySchedule,
   specialtyId: string | null,
-): { readonly error: string } | { readonly blocks: readonly Record<string, unknown>[] } {
+): { readonly errors: FormErrors } | { readonly blocks: readonly Record<string, unknown>[] } {
   const blocks: Record<string, unknown>[] = [];
+  const errors: Record<string, string> = {};
   const room = schedule.roomId.length > 0 ? schedule.roomId : null;
   for (const day of schedule.days) {
     if (!day.enabled) continue;
-    const label = WEEKDAYS.find((w) => w.dayOfWeek === day.dayOfWeek)?.label ?? "Dia";
     const mStart = toMinutes(day.morningStart);
     const mEnd = toMinutes(day.morningEnd);
     if (mStart < 0 || mEnd <= mStart) {
-      return { error: `${label}: o término do primeiro turno deve ser depois do início.` };
+      errors[shiftName(day.dayOfWeek, "morning", "End")] = END_BEFORE_START;
+      continue;
     }
     const shared = {
       dayOfWeek: day.dayOfWeek,
@@ -185,23 +194,28 @@ function toBlocks(
     const aStart = toMinutes(day.afternoonStart);
     const aEnd = toMinutes(day.afternoonEnd);
     if (aStart < 0 || aEnd <= aStart) {
-      return { error: `${label}: o término do segundo turno deve ser depois do início.` };
+      errors[shiftName(day.dayOfWeek, "afternoon", "End")] = END_BEFORE_START;
+    } else if (aStart < mEnd && aEnd > mStart) {
+      errors[shiftName(day.dayOfWeek, "afternoon", "Start")] =
+        "A tarde começa antes de a manhã terminar: os dois turnos não podem se sobrepor.";
+    } else {
+      blocks.push({ ...shared, startTime: day.afternoonStart, endTime: day.afternoonEnd });
     }
-    if (aStart < mEnd && aEnd > mStart) {
-      return { error: `${label}: os dois turnos não podem se sobrepor.` };
-    }
-    blocks.push({ ...shared, startTime: day.afternoonStart, endTime: day.afternoonEnd });
   }
-  return { blocks };
+  return Object.keys(errors).length > 0 ? { errors } : { blocks };
 }
 
 const TIME_INPUT =
   "h-8 rounded-md border border-neutral-300 bg-white px-2 text-sm tabular-nums text-neutral-900 " +
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 pointer-coarse:min-h-11";
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 pointer-coarse:min-h-11 " +
+  "aria-[invalid=true]:border-danger-600 aria-[invalid=true]:bg-danger-bg";
 
 function ShiftInputs({
   label,
   dayLabel,
+  startName,
+  endName,
+  errors,
   start,
   end,
   disabled,
@@ -209,6 +223,10 @@ function ShiftInputs({
 }: {
   readonly label: string;
   readonly dayLabel: string;
+  readonly startName: string;
+  readonly endName: string;
+  /** The form's errors: an input named in them is marked invalid. */
+  readonly errors: FormErrors;
   readonly start: string;
   readonly end: string;
   readonly disabled: boolean;
@@ -219,7 +237,9 @@ function ShiftInputs({
       <span className="w-12 text-xs text-neutral-600">{label}</span>
       <input
         type="time"
+        name={startName}
         aria-label={`${dayLabel}, ${label.toLowerCase()}: início`}
+        aria-invalid={errors[startName] === undefined ? undefined : true}
         value={start}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value, end)}
@@ -230,7 +250,9 @@ function ShiftInputs({
       </span>
       <input
         type="time"
+        name={endName}
         aria-label={`${dayLabel}, ${label.toLowerCase()}: término`}
+        aria-invalid={errors[endName] === undefined ? undefined : true}
         value={end}
         disabled={disabled}
         onChange={(event) => onChange(start, event.target.value)}
@@ -258,6 +280,7 @@ export function WeeklySchedulePanel({
 }: WeeklyPanelProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
   const disabled = saving || schedule.isLoading;
   const enabledCount = schedule.days.filter((day) => day.enabled).length;
 
@@ -267,16 +290,16 @@ export function WeeklySchedulePanel({
     );
   }
 
-  async function save(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
+  async function save(): Promise<void> {
     if (saving || schedule.professionalId.length === 0) return;
     const prof = catalog.professionals.find((item) => item.id === schedule.professionalId);
     const result = toBlocks(schedule, prof?.specialtyIds[0] ?? null);
-    if ("error" in result) {
-      setError(result.error);
+    setError(null);
+    if ("errors" in result) {
+      setFieldErrors(result.errors);
       return;
     }
-    setError(null);
+    setFieldErrors({});
     setSaving(true);
     onBusyChange(true);
     try {
@@ -309,13 +332,13 @@ export function WeeklySchedulePanel({
   }
 
   return (
-    <form
-      onSubmit={(event) => {
-        void save(event);
-      }}
+    <Form
+      aria-label="Horários da semana"
+      errors={fieldErrors}
+      error={error}
+      onSubmit={save}
       className="flex flex-col gap-4 pt-4"
     >
-      {error === null ? null : <InlineAlert tone="error">{error}</InlineAlert>}
       {schedule.loadError === null ? null : (
         <InlineAlert tone="error">{schedule.loadError}</InlineAlert>
       )}
@@ -435,6 +458,9 @@ export function WeeklySchedulePanel({
                     <ShiftInputs
                       label="Manhã"
                       dayLabel={weekday.label}
+                      startName={shiftName(weekday.dayOfWeek, "morning", "Start")}
+                      endName={shiftName(weekday.dayOfWeek, "morning", "End")}
+                      errors={fieldErrors}
                       start={day.morningStart}
                       end={day.morningEnd}
                       disabled={saving}
@@ -447,6 +473,9 @@ export function WeeklySchedulePanel({
                         <ShiftInputs
                           label="Tarde"
                           dayLabel={weekday.label}
+                          startName={shiftName(weekday.dayOfWeek, "afternoon", "Start")}
+                          endName={shiftName(weekday.dayOfWeek, "afternoon", "End")}
+                          errors={fieldErrors}
                           start={day.afternoonStart}
                           end={day.afternoonEnd}
                           disabled={saving}
@@ -499,6 +528,6 @@ export function WeeklySchedulePanel({
           </Button>
         </div>
       </div>
-    </form>
+    </Form>
   );
 }
