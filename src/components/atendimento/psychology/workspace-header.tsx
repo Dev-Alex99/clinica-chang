@@ -1,11 +1,12 @@
-import Link from "next/link";
 import type { EncounterStatus } from "@/db/schema/enums";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { CalendarIcon, ChevronLeftIcon, LockIcon } from "@/components/ui/icons";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { DraftStatus } from "../draft-status";
-import { PsychologySignConfirmBar } from "../psychology-sign-confirm-bar";
+import { PsychologySignConfirmDialog } from "../psychology-sign-confirm-bar";
 import {
   BIOLOGICAL_SEX_LABELS,
   calculateAgeYears,
-  ENCOUNTER_STATUS_LABELS,
   formatDateOnlyPtBr,
   formatDateTimeBahia,
 } from "./workspace-model";
@@ -32,233 +33,199 @@ export interface PsychologyWorkspaceHeaderProps {
     readonly problem: string | null;
   };
   readonly showSignConfirm: boolean;
+  /** The confirmation was opened from "Assinar e finalizar…". */
   readonly finishAfterSign: boolean;
   readonly onSchedule: () => void;
   readonly onSaveDraft: () => void;
-  /** Opens the signature confirmation; `finish` is "Assinar e finalizar". */
+  /** Opens the signature confirmation; `finish` is "Assinar e finalizar…". */
   readonly onRequestSign: (finish: boolean) => void;
   readonly onCancelSign: () => void;
-  readonly onConfirmSign: () => void;
+  /** `finish`: finish the encounter once the record is signed. */
+  readonly onConfirmSign: (finish: boolean) => void;
   readonly onStartEncounter: () => void;
   readonly onFinishEncounter: () => void;
 }
 
+interface MainAction {
+  readonly label: string;
+  readonly loading: boolean;
+  readonly disabled: boolean;
+  readonly onClick: () => void;
+}
+
+/**
+ * The header's one main action (spec 05, D5): start the session, sign and finish it, or finish
+ * an already signed one. "Assinar registro…" leads only where finishing is not possible.
+ */
+function mainAction(props: PsychologyWorkspaceHeaderProps): MainAction | null {
+  const { encounterStatus, isSigned, isLoadingData, hasLoadError, isSaving, isSigning } = props;
+  const signBlocked = isLoadingData || hasLoadError || isSaving || isSigning;
+  if (encounterStatus === "CALLED") {
+    return {
+      label: "Iniciar atendimento",
+      loading: props.isTransitioning,
+      disabled: props.isTransitioning,
+      onClick: props.onStartEncounter,
+    };
+  }
+  if (encounterStatus === "IN_PROGRESS") {
+    return isSigned
+      ? {
+          label: "Finalizar atendimento",
+          loading: props.isTransitioning,
+          disabled: props.isTransitioning,
+          onClick: props.onFinishEncounter,
+        }
+      : {
+          label: "Assinar e finalizar…",
+          loading: props.isTransitioning,
+          disabled: props.isTransitioning || signBlocked || props.showSignConfirm,
+          onClick: () => props.onRequestSign(true),
+        };
+  }
+  if (isSigned || hasLoadError) {
+    return null;
+  }
+  return {
+    label: "Assinar registro…",
+    loading: false,
+    disabled: signBlocked || props.showSignConfirm,
+    onClick: () => props.onRequestSign(false),
+  };
+}
+
 /**
  * Sticky bar of the psychology workspace: CRP confidentiality ribbon, patient and encounter,
- * draft status, and the signature and encounter actions with the inline signature confirmation.
+ * the draft status, and one main action with the signature confirmation.
  */
-export function PsychologyWorkspaceHeader({
-  actor,
-  encounter,
-  patient,
-  encounterStatus,
-  isSigned,
-  hasLoadError,
-  isLoadingData,
-  isSaving,
-  isSigning,
-  isTransitioning,
-  draftStatus,
-  showSignConfirm,
-  finishAfterSign,
-  onSchedule,
-  onSaveDraft,
-  onRequestSign,
-  onCancelSign,
-  onConfirmSign,
-  onStartEncounter,
-  onFinishEncounter,
-}: PsychologyWorkspaceHeaderProps) {
+export function PsychologyWorkspaceHeader(props: PsychologyWorkspaceHeaderProps) {
+  const { actor, encounter, patient, encounterStatus, isSigned, hasLoadError, draftStatus } = props;
   const patientDisplayName = patient.socialName ?? patient.fullName;
   const patientAge = calculateAgeYears(patient.birthDate);
+  const primary = mainAction(props);
+  const canSignInCalled = encounterStatus === "CALLED" && !isSigned && !hasLoadError;
   return (
     <header
       aria-label="Cabeçalho do prontuário psicológico sigiloso"
-      className="sticky top-14 z-20 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm"
+      className="z-20 overflow-hidden rounded-lg border border-neutral-200 bg-white lg:sticky lg:top-app-header"
     >
-      {/* 1-line Dark-Navy CRP Confidentiality Ribbon */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-primary-600 px-4 py-1.5 text-white">
-        <div className="flex items-center gap-2 text-xs font-semibold tracking-tight">
-          <svg
-            aria-hidden="true"
-            className="h-3.5 w-3.5 shrink-0 text-primary-200"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-          </svg>
-          <span>Prontuário Psicológico • Acesso restrito (CRP)</span>
-        </div>
-        <span className="inline-flex items-center rounded-full border border-primary-300/40 bg-primary-600/50 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary-50">
+      {/* The CRP ribbon: the confidentiality of this screen is never out of sight. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-primary-800 px-4 py-1.5 text-white">
+        <p className="flex items-center gap-2 text-xs font-semibold">
+          <span className="text-primary-200">
+            <LockIcon size="sm" />
+          </span>
+          Prontuário psicológico • Acesso restrito (CRP)
+        </p>
+        <span className="rounded-full border border-primary-400 px-2 py-0.5 text-xs font-semibold tabular-nums text-primary-50">
           {actor.councilType ?? "CRP"} {actor.councilNumber ?? "Ativo"}
         </span>
       </div>
 
-      {/* Compact Patient + Encounter Action Bar */}
-      <div className="flex flex-col gap-2.5 px-4 py-2.5 lg:flex-row lg:items-center lg:justify-between">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/atendimento"
-              className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-primary-50 px-2.5 py-1 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-200/40 hover:text-neutral-900"
-            >
-              ← Minha Fila
-            </Link>
-            <h1 className="truncate text-base font-bold tracking-tight text-neutral-900">
+      <div className="flex flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+            <ButtonLink href="/atendimento" variant="ghost" size="sm" icon={<ChevronLeftIcon />}>
+              Início
+            </ButtonLink>
+            <h1 className="min-w-0 text-lg font-semibold text-neutral-900">
               {patientDisplayName}
               {patient.socialName !== null && patient.socialName !== patient.fullName && (
-                <span className="ml-1.5 text-xs font-normal text-neutral-500">
+                <span className="ml-1.5 text-sm font-normal text-neutral-600">
                   (Registro civil: {patient.fullName})
                 </span>
               )}
             </h1>
-            <span className="inline-flex items-center rounded-full bg-primary-600 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white">
+            <span className="rounded-full border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-xs font-medium tabular-nums text-neutral-800">
               Senha {encounter.queueNumber}
             </span>
-            <span className="inline-flex items-center rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[11px] font-semibold text-neutral-900">
+            <span className="rounded-full border border-neutral-200 bg-white px-2 py-0.5 text-xs font-medium text-neutral-800">
               {encounter.roomCode} • {encounter.roomName}
             </span>
-            <span
-              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                encounterStatus === "FINISHED"
-                  ? "bg-success-50 text-success-800 ring-1 ring-success-200"
-                  : encounterStatus === "IN_PROGRESS"
-                    ? "bg-primary-50 text-primary-700 ring-1 ring-accent"
-                    : "bg-warning-50 text-warning-800 ring-1 ring-warning-200"
-              }`}
-            >
-              {ENCOUNTER_STATUS_LABELS[encounterStatus]}
-            </span>
+            <StatusBadge kind="encounter" status={encounterStatus} />
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-neutral-600 tabular-nums">
-            <span>
-              <strong className="font-semibold text-neutral-900">Nasc.:</strong>{" "}
-              {formatDateOnlyPtBr(patient.birthDate)}
-              {patientAge !== null ? ` (${patientAge} anos)` : ""}
-            </span>
-            <span>
-              <strong className="font-semibold text-neutral-900">Sexo:</strong>{" "}
-              {BIOLOGICAL_SEX_LABELS[patient.biologicalSex]}
-            </span>
+          <dl className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-neutral-600 tabular-nums">
+            <div className="flex gap-1">
+              <dt className="font-medium text-neutral-800">Nasc.:</dt>
+              <dd>
+                {formatDateOnlyPtBr(patient.birthDate)}
+                {patientAge !== null ? ` (${patientAge} anos)` : ""}
+              </dd>
+            </div>
+            <div className="flex gap-1">
+              <dt className="font-medium text-neutral-800">Sexo:</dt>
+              <dd>{BIOLOGICAL_SEX_LABELS[patient.biologicalSex]}</dd>
+            </div>
             {patient.cpfFormatted !== null && (
-              <span>
-                <strong className="font-semibold text-neutral-900">CPF:</strong>{" "}
-                {patient.cpfFormatted}
-              </span>
+              <div className="flex gap-1">
+                <dt className="font-medium text-neutral-800">CPF:</dt>
+                <dd>{patient.cpfFormatted}</dd>
+              </div>
             )}
-            <span>
-              <strong className="font-semibold text-neutral-900">Especialidade:</strong>{" "}
-              {encounter.specialtyName}
-            </span>
-            <span>
-              <strong className="font-semibold text-neutral-900">Check-in:</strong>{" "}
-              {formatDateTimeBahia(encounter.checkedInAt)}
-            </span>
-          </div>
+            <div className="flex gap-1">
+              <dt className="font-medium text-neutral-800">Especialidade:</dt>
+              <dd>{encounter.specialtyName}</dd>
+            </div>
+            <div className="flex gap-1">
+              <dt className="font-medium text-neutral-800">Check-in:</dt>
+              <dd>{formatDateTimeBahia(encounter.checkedInAt)}</dd>
+            </div>
+          </dl>
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onSchedule}
-            className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-primary-600 bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-100 hover:text-neutral-900"
-          >
-            <svg
-              aria-hidden="true"
-              className="h-3.5 w-3.5 shrink-0"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-              <line x1="16" y1="2" x2="16" y2="6" />
-              <line x1="8" y1="2" x2="8" y2="6" />
-              <line x1="3" y1="10" x2="21" y2="10" />
-            </svg>
-            <span>Agendar Retorno</span>
-          </button>
-
           {!isSigned && !hasLoadError && (
             <>
               <DraftStatus
-                isSaving={isSaving}
+                isSaving={props.isSaving}
                 isDirty={draftStatus.isDirty}
                 lastSavedAt={draftStatus.lastSavedAt}
                 problem={draftStatus.problem}
               />
-              <button
-                type="button"
-                onClick={onSaveDraft}
-                disabled={isLoadingData || isSaving || isSigning}
-                className="inline-flex min-h-8 items-center justify-center rounded-lg border border-neutral-200 bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-200/40 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-60"
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={props.onSaveDraft}
+                disabled={props.isLoadingData || props.isSaving || props.isSigning}
               >
-                {isSaving ? "Salvando..." : "Salvar Rascunho"}
-              </button>
-              <button
-                type="button"
-                onClick={() => onRequestSign(false)}
-                disabled={isLoadingData || isSaving || isSigning || showSignConfirm}
-                className="inline-flex min-h-8 items-center justify-center rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                Assinar Registro
-              </button>
+                Salvar rascunho
+              </Button>
             </>
           )}
-
-          {encounterStatus === "CALLED" && (
-            <button
-              type="button"
-              onClick={onStartEncounter}
-              disabled={isTransitioning}
-              className="inline-flex min-h-8 items-center justify-center rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
+          <Button variant="secondary" size="sm" icon={<CalendarIcon />} onClick={props.onSchedule}>
+            Agendar retorno
+          </Button>
+          {canSignInCalled && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => props.onRequestSign(false)}
+              disabled={props.isLoadingData || props.isSaving || props.isSigning}
             >
-              {isTransitioning ? "Atualizando..." : "Iniciar Atendimento"}
-            </button>
+              Assinar registro…
+            </Button>
           )}
-
-          {encounterStatus === "IN_PROGRESS" && (
-            <button
-              type="button"
-              onClick={() => {
-                if (isSigned) {
-                  onFinishEncounter();
-                  return;
-                }
-                onRequestSign(true);
-              }}
-              disabled={
-                isTransitioning ||
-                (!isSigned && (isLoadingData || hasLoadError || isSaving || isSigning))
-              }
-              className="inline-flex min-h-8 items-center justify-center rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+          {primary !== null && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={primary.onClick}
+              disabled={primary.disabled}
+              loading={primary.loading}
             >
-              {isTransitioning
-                ? "Finalizando..."
-                : isSigned
-                  ? "Finalizar Atendimento"
-                  : "Assinar e finalizar"}
-            </button>
+              {primary.label}
+            </Button>
           )}
         </div>
       </div>
 
-      {/* Inline Permanent Signature Confirmation inside Sticky Bar */}
-      {showSignConfirm && !isSigned && (
-        <PsychologySignConfirmBar
-          isBusy={isSigning || isSaving}
-          isSigning={isSigning}
-          finishAfterSign={finishAfterSign}
-          onCancel={onCancelSign}
-          onConfirm={onConfirmSign}
+      {props.showSignConfirm && !isSigned && (
+        <PsychologySignConfirmDialog
+          isBusy={props.isSigning || props.isSaving || props.isTransitioning}
+          offerFinish={props.finishAfterSign}
+          onCancel={props.onCancelSign}
+          onConfirm={props.onConfirmSign}
         />
       )}
     </header>

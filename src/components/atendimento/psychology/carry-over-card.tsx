@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { formatDateBahia, psychologyCarryOverResponseSchema } from "./workspace-model";
 import type { PsychologyCarryOverDto } from "./workspace-model";
@@ -33,24 +34,21 @@ export function PsychologyCarryOverCard({
   const reference =
     carryOver.sessionNumber === null ? date : `nº ${carryOver.sessionNumber}, ${date}`;
   return (
-    <section
-      aria-labelledby={titleId}
-      className="rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 py-2.5"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 id={titleId} className="text-xs font-bold tabular-nums text-primary-700">
+    <section aria-labelledby={titleId} className="rounded-lg bg-primary-50 px-3 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id={titleId} className="text-sm font-semibold tabular-nums text-primary-800">
           Foco planejado na sessão anterior ({reference})
         </h3>
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
           disabled={disabled}
           onClick={() => onUse(carryOver.nextSessionFocus)}
-          className="inline-flex min-h-8 shrink-0 items-center rounded-lg border border-primary-600 bg-white px-2.5 py-1 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-60"
         >
           Usar como ponto de partida
-        </button>
+        </Button>
       </div>
-      <p className="mt-1 whitespace-pre-wrap text-sm text-neutral-900">
+      <p className="mt-1.5 max-w-prose whitespace-pre-wrap text-base text-neutral-900">
         {carryOver.nextSessionFocus}
       </p>
     </section>

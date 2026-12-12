@@ -1,51 +1,81 @@
-export interface PsychologySignConfirmBarProps {
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { DialogFrame } from "@/components/ui/dialog-frame";
+
+export interface PsychologySignConfirmDialogProps {
+  /** Saving or signing: the dialog cannot be closed and its buttons wait. */
   readonly isBusy: boolean;
-  readonly isSigning: boolean;
-  /** The psychologist chose "Assinar e finalizar": the encounter is finished right after signing. */
-  readonly finishAfterSign: boolean;
+  /**
+   * Opened from "Assinar e finalizar…": the main action also finishes the encounter and
+   * "Só assinar" is offered beside it. Otherwise the dialog only signs.
+   */
+  readonly offerFinish: boolean;
   readonly onCancel: () => void;
-  readonly onConfirm: () => void;
+  /** `finish`: finish the encounter right after the signature succeeds. */
+  readonly onConfirm: (finish: boolean) => void;
 }
 
-/** Inline confirmation, inside the sticky bar, before a psychology record is signed for good. */
-export function PsychologySignConfirmBar({
+/** Confirmation before a psychology record is signed for good (one main action, spec 05 D5). */
+export function PsychologySignConfirmDialog({
   isBusy,
-  isSigning,
-  finishAfterSign,
+  offerFinish,
   onCancel,
   onConfirm,
-}: PsychologySignConfirmBarProps) {
+}: PsychologySignConfirmDialogProps) {
+  const [chosen, setChosen] = useState<"sign" | "finish" | null>(null);
+  const confirm = (finish: boolean): void => {
+    setChosen(finish ? "finish" : "sign");
+    onConfirm(finish);
+  };
   return (
-    <div className="flex flex-col gap-2 border-t border-warning-200 bg-warning-50 px-4 py-2.5 text-xs text-warning-950 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <span className="font-bold">Confirmar assinatura permanente?</span>{" "}
-        <span>
-          Após assinado, o registro torna-se definitivo; complementações futuras poderão ser
-          incluídas como adendo sigiloso.
-        </span>
-      </div>
-      <div className="flex shrink-0 items-center gap-2">
-        <button
-          type="button"
-          onClick={onConfirm}
-          disabled={isBusy}
-          className="inline-flex min-h-8 items-center rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
-        >
-          {isSigning
-            ? "Assinando..."
-            : finishAfterSign
-              ? "Assinar e finalizar"
-              : "Confirmar e Assinar"}
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={isSigning}
-          className="inline-flex min-h-8 items-center rounded-lg border border-warning-300 bg-white px-3 py-1 text-xs font-semibold text-warning-950 hover:bg-warning-100"
-        >
-          Cancelar
-        </button>
-      </div>
-    </div>
+    <DialogFrame
+      title="Assinar o registro da sessão?"
+      onClose={onCancel}
+      busy={isBusy}
+      size="sm"
+      actions={
+        <>
+          <Button variant="secondary" onClick={onCancel} disabled={isBusy} data-autofocus>
+            Cancelar
+          </Button>
+          {offerFinish ? (
+            <>
+              <Button
+                variant="secondary"
+                onClick={() => confirm(false)}
+                disabled={isBusy}
+                loading={isBusy && chosen === "sign"}
+              >
+                Só assinar
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => confirm(true)}
+                disabled={isBusy}
+                loading={isBusy && chosen === "finish"}
+              >
+                Assinar e finalizar
+              </Button>
+            </>
+          ) : (
+            <Button
+              variant="primary"
+              onClick={() => confirm(false)}
+              disabled={isBusy}
+              loading={isBusy && chosen === "sign"}
+            >
+              Assinar registro
+            </Button>
+          )}
+        </>
+      }
+    >
+      <p className="text-sm text-neutral-700">
+        Após assinado, o registro torna-se definitivo; complementações futuras poderão ser incluídas
+        como adendo sigiloso.
+      </p>
+    </DialogFrame>
   );
 }

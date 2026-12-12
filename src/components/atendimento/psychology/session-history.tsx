@@ -1,6 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ChevronDownIcon } from "@/components/ui/icons";
+import { LoadingState } from "@/components/ui/loading-state";
+import { Panel } from "@/components/ui/panel";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { formatDateTimeBahia } from "./workspace-model";
 import type { PsychologyRecordDto } from "./workspace-model";
 
@@ -10,129 +15,114 @@ export interface PsychologySessionHistoryProps {
   readonly isLoadingData: boolean;
 }
 
-/** "Sessões Anteriores": the psychologist's own earlier sessions, decrypted for her only. */
+type RecordContent = PsychologyRecordDto["content"];
+
+const OPTIONAL_SECTIONS: readonly (readonly [keyof RecordContent, string])[] = [
+  ["therapeuticPlan", "Plano terapêutico"],
+  ["interventions", "Intervenções"],
+  ["riskAssessment", "Avaliação de risco"],
+  ["nextSessionFocus", "Foco da próxima sessão"],
+];
+
+function Section({ title, text }: { readonly title: string; readonly text: string }) {
+  return (
+    <div>
+      <dt className="text-xs font-semibold text-primary-800">{title}</dt>
+      <dd className="mt-0.5 whitespace-pre-wrap text-sm text-neutral-900">{text}</dd>
+    </div>
+  );
+}
+
+function SessionDetails({ record }: { readonly record: PsychologyRecordDto }) {
+  const optional = OPTIONAL_SECTIONS.flatMap(([key, title]) => {
+    const text = record.content[key];
+    return typeof text === "string" && text.length > 0 ? [{ key, title, text }] : [];
+  });
+  return (
+    <div className="space-y-3 border-t border-neutral-200 px-3 py-3">
+      <dl className="space-y-2.5">
+        <Section title="Demanda / queixa" text={record.content.demandOrComplaint} />
+        <Section title="Evolução" text={record.content.sessionEvolution} />
+        {optional.map((item) => (
+          <Section key={item.key} title={item.title} text={item.text} />
+        ))}
+      </dl>
+      {record.addendums.length > 0 && (
+        <div className="border-t border-neutral-200 pt-2.5">
+          <p className="text-xs font-semibold text-neutral-900">
+            Adendos (<span className="tabular-nums">{record.addendums.length}</span>)
+          </p>
+          <ul className="mt-1.5 space-y-2">
+            {record.addendums.map((addendum) => (
+              <li key={addendum.id} className="text-sm text-neutral-900">
+                <span className="text-xs font-medium tabular-nums text-neutral-600">
+                  {formatDateTimeBahia(addendum.createdAt)}
+                </span>
+                <p className="mt-0.5 whitespace-pre-wrap">{addendum.content}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** "Sessões anteriores": the psychologist's own earlier sessions, decrypted for her only. */
 export function PsychologySessionHistory({
   previousRecords,
   isLoadingData,
 }: PsychologySessionHistoryProps) {
   const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
+  const detailsIdPrefix = useId();
   return (
-    <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs">
-      <h2 className="text-sm font-bold text-neutral-900">
-        Sessões Anteriores (<span className="tabular-nums">{previousRecords.length}</span>)
-      </h2>
-      <p className="mt-0.5 text-[11px] text-neutral-500">
+    <Panel title={`Sessões anteriores (${previousRecords.length})`}>
+      <p className="mb-3 text-sm text-neutral-600">
         Histórico restrito ao seu CRP com sigilo profissional garantido.
       </p>
 
       {isLoadingData ? (
-        <div className="mt-3 space-y-2">
-          <div className="h-12 animate-pulse rounded-xl bg-neutral-100" />
-          <div className="h-12 animate-pulse rounded-xl bg-neutral-100" />
-        </div>
+        <LoadingState label="Carregando sessões anteriores" rows={2} />
       ) : previousRecords.length === 0 ? (
-        <div className="mt-3 rounded-xl border border-dashed border-neutral-200 bg-neutral-50 p-3 text-center text-xs text-neutral-500">
-          Nenhuma sessão psicológica anterior registrada para este paciente.
-        </div>
+        <EmptyState title="Nenhuma sessão psicológica anterior registrada para este paciente." />
       ) : (
-        <ul className="mt-3 space-y-2">
-          {previousRecords.map((rec) => {
-            const isExpanded = expandedHistoryId === rec.id;
+        <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200">
+          {previousRecords.map((record) => {
+            const isExpanded = expandedHistoryId === record.id;
+            const detailsId = `${detailsIdPrefix}-${record.id}`;
+            const title =
+              record.sessionNumber !== null
+                ? `Sessão nº ${record.sessionNumber}`
+                : "Sessão psicológica";
             return (
-              <li
-                key={rec.id}
-                className="rounded-xl border border-neutral-200 bg-neutral-50/70 transition-colors"
-              >
+              <li key={record.id}>
                 <button
                   type="button"
-                  onClick={() => setExpandedHistoryId((prev) => (prev === rec.id ? null : rec.id))}
-                  className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left"
+                  aria-expanded={isExpanded}
+                  aria-controls={detailsId}
+                  onClick={() =>
+                    setExpandedHistoryId((prev) => (prev === record.id ? null : record.id))
+                  }
+                  className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-neutral-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-600"
                 >
-                  <div>
-                    <p className="text-xs font-bold tabular-nums text-neutral-900">
-                      {rec.sessionNumber !== null
-                        ? `Sessão nº ${rec.sessionNumber}`
-                        : "Sessão Psicológica"}
-                    </p>
-                    <p className="mt-0.5 text-[11px] tabular-nums text-neutral-500">
-                      {formatDateTimeBahia(rec.signedAt ?? rec.createdAt)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                        rec.status === "SIGNED"
-                          ? "bg-success-50 text-success-800 ring-1 ring-success-200"
-                          : "bg-warning-50 text-warning-800 ring-1 ring-warning-200"
-                      }`}
-                    >
-                      {rec.status === "SIGNED" ? "Assinado" : "Rascunho"}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold tabular-nums text-neutral-900">
+                      {title}
                     </span>
-                    <span className="text-xs font-semibold text-primary-700">
-                      {isExpanded ? "Ocultar" : "Ler"}
+                    <span className="block text-xs tabular-nums text-neutral-600">
+                      {formatDateTimeBahia(record.signedAt ?? record.createdAt)}
                     </span>
-                  </div>
+                  </span>
+                  <StatusBadge kind="record" status={record.status} />
+                  <span
+                    className={`text-neutral-600 transition-transform ${isExpanded ? "rotate-180" : ""}`}
+                  >
+                    <ChevronDownIcon />
+                  </span>
                 </button>
-
                 {isExpanded && (
-                  <div className="space-y-2 border-t border-neutral-200 bg-white px-3 py-2.5 text-xs text-neutral-900">
-                    <div>
-                      <p className="font-semibold text-primary-700">Demanda / Queixa</p>
-                      <p className="mt-0.5 whitespace-pre-wrap">{rec.content.demandOrComplaint}</p>
-                    </div>
-                    <div>
-                      <p className="font-semibold text-primary-700">Evolução</p>
-                      <p className="mt-0.5 whitespace-pre-wrap">{rec.content.sessionEvolution}</p>
-                    </div>
-                    {rec.content.therapeuticPlan !== undefined &&
-                      rec.content.therapeuticPlan !== null && (
-                        <div>
-                          <p className="font-semibold text-primary-700">Plano Terapêutico</p>
-                          <p className="mt-0.5 whitespace-pre-wrap">
-                            {rec.content.therapeuticPlan}
-                          </p>
-                        </div>
-                      )}
-                    {rec.content.interventions !== undefined &&
-                      rec.content.interventions !== null && (
-                        <div>
-                          <p className="font-semibold text-primary-700">Intervenções</p>
-                          <p className="mt-0.5 whitespace-pre-wrap">{rec.content.interventions}</p>
-                        </div>
-                      )}
-                    {rec.content.riskAssessment !== undefined &&
-                      rec.content.riskAssessment !== null && (
-                        <div>
-                          <p className="font-semibold text-primary-700">Avaliação de Risco</p>
-                          <p className="mt-0.5 whitespace-pre-wrap">{rec.content.riskAssessment}</p>
-                        </div>
-                      )}
-                    {rec.content.nextSessionFocus !== undefined &&
-                      rec.content.nextSessionFocus !== null && (
-                        <div>
-                          <p className="font-semibold text-primary-700">Foco da Próxima Sessão</p>
-                          <p className="mt-0.5 whitespace-pre-wrap">
-                            {rec.content.nextSessionFocus}
-                          </p>
-                        </div>
-                      )}
-                    {rec.addendums.length > 0 && (
-                      <div className="border-t border-neutral-100 pt-2">
-                        <p className="font-semibold text-neutral-900">
-                          Adendos (<span className="tabular-nums">{rec.addendums.length}</span>)
-                        </p>
-                        <ul className="mt-1 space-y-1.5">
-                          {rec.addendums.map((add) => (
-                            <li key={add.id} className="rounded-lg bg-neutral-50 p-2 text-[11px]">
-                              <span className="font-semibold tabular-nums text-primary-700">
-                                {formatDateTimeBahia(add.createdAt)}
-                              </span>
-                              <p className="mt-0.5 whitespace-pre-wrap">{add.content}</p>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
+                  <div id={detailsId}>
+                    <SessionDetails record={record} />
                   </div>
                 )}
               </li>
@@ -140,6 +130,6 @@ export function PsychologySessionHistory({
           })}
         </ul>
       )}
-    </section>
+    </Panel>
   );
 }

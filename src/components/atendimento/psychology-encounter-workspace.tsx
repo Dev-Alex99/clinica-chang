@@ -347,8 +347,8 @@ export function PsychologyEncounterWorkspace({
   }
 
   /** "Assinar e finalizar" finishes only after the signature succeeded. */
-  async function handleConfirmSignBar(): Promise<void> {
-    if ((await handleConfirmSign()) && finishAfterSign) {
+  async function handleConfirmSignBar(finish: boolean): Promise<void> {
+    if ((await handleConfirmSign()) && finish) {
       await handleTransitionEncounter("FINISHED");
     }
   }
@@ -505,7 +505,7 @@ export function PsychologyEncounterWorkspace({
           setShowSignConfirm(true);
         }}
         onCancelSign={() => setShowSignConfirm(false)}
-        onConfirmSign={() => void handleConfirmSignBar()}
+        onConfirmSign={(finish) => void handleConfirmSignBar(finish)}
         onStartEncounter={() => void handleTransitionEncounter("IN_PROGRESS")}
         onFinishEncounter={() => void handleTransitionEncounter("FINISHED")}
       />

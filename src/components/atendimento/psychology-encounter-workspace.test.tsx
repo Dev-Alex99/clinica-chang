@@ -145,12 +145,12 @@ describe("PsychologyEncounterWorkspace: previous focus and session templates", (
       name: "Foco planejado na sessão anterior (nº 7, 03/12/2026)",
     });
     expect(within(card).getByText("Retomar o conflito com a chefia.")).toBeTruthy();
-    expect(screen.getByRole("spinbutton", { name: "Número da Sessão" })).toHaveProperty(
+    expect(screen.getByRole("spinbutton", { name: "Número da sessão" })).toHaveProperty(
       "value",
       "8",
     );
 
-    const evolution = screen.getByRole("textbox", { name: /Evolução da Sessão/ });
+    const evolution = screen.getByRole("textbox", { name: /Evolução da sessão/ });
     await user.type(evolution, "Paciente chegou calma.");
     await user.click(within(card).getByRole("button", { name: "Usar como ponto de partida" }));
 
@@ -164,7 +164,7 @@ describe("PsychologyEncounterWorkspace: previous focus and session templates", (
     fakePsychologyApi({ carryOver: null });
     renderInClinic(<PsychologyEncounterWorkspace {...props} />);
 
-    await screen.findByRole("textbox", { name: /Evolução da Sessão/ });
+    await screen.findByRole("textbox", { name: /Evolução da sessão/ });
     await screen.findByRole("combobox", { name: "Modelo de sessão" });
     expect(screen.queryByRole("region", { name: /Foco planejado na sessão anterior/ })).toBeNull();
   });
@@ -181,15 +181,15 @@ describe("PsychologyEncounterWorkspace: previous focus and session templates", (
     await user.click(screen.getByRole("button", { name: "Aplicar modelo" }));
 
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("textbox", { name: /Demanda \/ Queixa/ })).toHaveProperty(
+    expect(screen.getByRole("textbox", { name: /Demanda \/ queixa/ })).toHaveProperty(
       "value",
       "Motivo da procura:",
     );
-    expect(screen.getByRole("textbox", { name: /Evolução da Sessão/ })).toHaveProperty(
+    expect(screen.getByRole("textbox", { name: /Evolução da sessão/ })).toHaveProperty(
       "value",
       "Acolhimento inicial.",
     );
-    expect(screen.getByRole("textbox", { name: "Plano Terapêutico" })).toHaveProperty(
+    expect(screen.getByRole("textbox", { name: "Plano terapêutico" })).toHaveProperty(
       "value",
       "Psicoterapia semanal.",
     );
@@ -200,7 +200,7 @@ describe("PsychologyEncounterWorkspace: previous focus and session templates", (
     const user = userEvent.setup();
     renderInClinic(<PsychologyEncounterWorkspace {...props} />);
 
-    const evolution = await screen.findByRole("textbox", { name: /Evolução da Sessão/ });
+    const evolution = await screen.findByRole("textbox", { name: /Evolução da sessão/ });
     await user.type(evolution, "Texto já escrito.");
     const picker = await screen.findByRole("combobox", { name: "Modelo de sessão" });
     await screen.findByRole("option", { name: "Sessão de acolhimento" });
@@ -211,16 +211,16 @@ describe("PsychologyEncounterWorkspace: previous focus and session templates", (
       name: "Aplicar o modelo “Sessão de acolhimento”?",
     });
     expect(within(dialog).getByText(/Evolução da sessão/)).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: /Demanda \/ Queixa/ })).toHaveProperty("value", "");
+    expect(screen.getByRole("textbox", { name: /Demanda \/ queixa/ })).toHaveProperty("value", "");
 
     await user.click(within(dialog).getByRole("button", { name: "Aplicar aos campos vazios" }));
 
     expect(evolution).toHaveProperty("value", "Texto já escrito.");
-    expect(screen.getByRole("textbox", { name: /Demanda \/ Queixa/ })).toHaveProperty(
+    expect(screen.getByRole("textbox", { name: /Demanda \/ queixa/ })).toHaveProperty(
       "value",
       "Motivo da procura:",
     );
-    expect(screen.getByRole("textbox", { name: "Plano Terapêutico" })).toHaveProperty(
+    expect(screen.getByRole("textbox", { name: "Plano terapêutico" })).toHaveProperty(
       "value",
       "Psicoterapia semanal.",
     );
@@ -231,7 +231,7 @@ describe("PsychologyEncounterWorkspace: previous focus and session templates", (
     const user = userEvent.setup();
     renderInClinic(<PsychologyEncounterWorkspace {...props} />);
 
-    const evolution = await screen.findByRole("textbox", { name: /Evolução da Sessão/ });
+    const evolution = await screen.findByRole("textbox", { name: /Evolução da sessão/ });
     await user.type(evolution, "Texto já escrito.");
     await screen.findByRole("option", { name: "Sessão de acolhimento" });
     await user.selectOptions(
@@ -241,7 +241,7 @@ describe("PsychologyEncounterWorkspace: previous focus and session templates", (
     await user.click(screen.getByRole("button", { name: "Aplicar modelo" }));
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
 
-    expect(screen.getByRole("textbox", { name: /Demanda \/ Queixa/ })).toHaveProperty("value", "");
+    expect(screen.getByRole("textbox", { name: /Demanda \/ queixa/ })).toHaveProperty("value", "");
     expect(evolution).toHaveProperty("value", "Texto já escrito.");
   });
 });

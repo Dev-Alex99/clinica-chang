@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useState } from "react";
-import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { DialogFrame } from "@/components/ui/dialog-frame";
+import { Field } from "@/components/ui/field";
 import {
   parseTemplateContent,
   PSYCHOLOGY_SESSION_FIELD_LABELS,
@@ -69,7 +71,6 @@ export function PsychologySessionTemplates({
   disabled,
   onApply,
 }: PsychologySessionTemplatesProps) {
-  const selectId = useId();
   const [options, setOptions] = useState<readonly SessionTemplateOption[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState("");
@@ -123,73 +124,86 @@ export function PsychologySessionTemplates({
   const selected = options?.find((item) => item.id === selectedId);
 
   return (
-    <div className="rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5">
+    <div className="border-b border-neutral-200 pb-4">
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-48 flex-1">
-          <label htmlFor={selectId} className="block text-xs font-semibold text-neutral-900">
-            Modelo de sessão
-          </label>
-          <select
-            id={selectId}
-            value={selectedId}
-            disabled={disabled || options === null || options.length === 0}
-            onChange={(event) => setSelectedId(event.target.value)}
-            className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60 disabled:bg-neutral-50"
-          >
-            <option value="">
-              {options !== null && options.length === 0
-                ? "Nenhum modelo de sessão salvo"
-                : "Escolha um modelo"}
-            </option>
-            {(options ?? []).map((option) => (
-              <option key={option.id} value={option.id} disabled={option.fields === null}>
-                {option.fields === null
-                  ? `${option.title} — ${INCOMPATIBLE_TEMPLATE_LABEL}`
-                  : option.title}
-              </option>
-            ))}
-          </select>
+          <Field label="Modelo de sessão">
+            {(control) => (
+              <select
+                {...control}
+                value={selectedId}
+                disabled={disabled || options === null || options.length === 0}
+                onChange={(event) => setSelectedId(event.target.value)}
+              >
+                <option value="">
+                  {options !== null && options.length === 0
+                    ? "Nenhum modelo de sessão salvo"
+                    : "Escolha um modelo"}
+                </option>
+                {(options ?? []).map((option) => (
+                  <option key={option.id} value={option.id} disabled={option.fields === null}>
+                    {option.fields === null
+                      ? `${option.title} — ${INCOMPATIBLE_TEMPLATE_LABEL}`
+                      : option.title}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
         </div>
-        <button
-          type="button"
+        <Button
+          variant="secondary"
           disabled={disabled || selected === undefined || selected.fields === null}
           onClick={handleApply}
-          className="inline-flex min-h-9 items-center rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
           Aplicar modelo
-        </button>
+        </Button>
       </div>
-      <p className="mt-1.5 text-[11px] text-neutral-600">
+      <p className="mt-1.5 text-xs text-neutral-600">
         Modelos não devem conter dados de pacientes.{" "}
         <Link
           href="/atendimento/modelos"
-          className="font-semibold text-primary-700 underline-offset-2 hover:underline"
+          className="font-medium text-primary-700 underline underline-offset-2 hover:text-primary-800"
         >
           Gerenciar meus modelos
         </Link>
       </p>
       {loadError !== null && (
-        <p role="status" className="mt-1 text-[11px] text-danger-800">
+        <p role="status" className="mt-1 text-xs text-danger-text">
           {loadError}
         </p>
       )}
 
       {pending !== null && (
-        <ConfirmDialog
+        <DialogFrame
           title={`Aplicar o modelo “${pending.option.title}”?`}
-          message={`${pending.occupied.length === 1 ? "O campo" : "Os campos"} ${pending.occupied
-            .map((field) => PSYCHOLOGY_SESSION_FIELD_LABELS[field])
-            .join(", ")} já ${pending.occupied.length === 1 ? "tem" : "têm"} texto e ${
-            pending.occupied.length === 1 ? "será mantido" : "serão mantidos"
-          }. O modelo preencherá apenas os campos vazios.`}
-          confirmLabel="Aplicar aos campos vazios"
-          tone="primary"
-          onConfirm={() => {
-            setPending(null);
-            onApply(pending.fields);
-          }}
-          onCancel={() => setPending(null)}
-        />
+          size="sm"
+          onClose={() => setPending(null)}
+          actions={
+            <>
+              <Button variant="secondary" data-autofocus onClick={() => setPending(null)}>
+                Cancelar
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setPending(null);
+                  onApply(pending.fields);
+                }}
+              >
+                Aplicar aos campos vazios
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm text-neutral-700">
+            {`${pending.occupied.length === 1 ? "O campo" : "Os campos"} ${pending.occupied
+              .map((field) => PSYCHOLOGY_SESSION_FIELD_LABELS[field])
+              .join(", ")} já ${pending.occupied.length === 1 ? "tem" : "têm"} texto e ${
+              pending.occupied.length === 1 ? "será mantido" : "serão mantidos"
+            }. O modelo preencherá apenas os campos vazios.`}
+          </p>
+        </DialogFrame>
       )}
     </div>
   );

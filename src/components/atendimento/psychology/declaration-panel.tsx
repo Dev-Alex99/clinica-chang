@@ -3,6 +3,11 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useActiveClinicName } from "@/components/layout/active-clinic";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { DocumentIcon, PrinterIcon } from "@/components/ui/icons";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import { Panel } from "@/components/ui/panel";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { attendanceDeclarationText } from "@/lib/client/patient-messages";
 import {
@@ -21,7 +26,7 @@ export interface PsychologyDeclarationPanelProps {
   readonly patientDisplayName: string;
 }
 
-/** "Declaração Psicológica (PDF)" (Resolução CFP nº 06/2019) and the ones issued in the encounter. */
+/** "Declaração psicológica (PDF)" (Resolução CFP nº 06/2019) and the ones issued in the encounter. */
 export function PsychologyDeclarationPanel({
   encounterId,
   patientId,
@@ -170,33 +175,21 @@ export function PsychologyDeclarationPanel({
   }
 
   return (
-    <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h2 className="text-sm font-bold text-neutral-900">Declaração Psicológica (PDF)</h2>
-          <p className="mt-0.5 text-[11px] text-neutral-500">
-            Resolução CFP nº 06/2019 • Nunca liberada à recepção.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={handlePrefillDeclarationTemplate}
-          className="shrink-0 rounded-lg border border-neutral-200 bg-primary-50 px-2.5 py-1 text-[11px] font-semibold text-primary-700 hover:bg-primary-200/40"
-        >
-          Usar Modelo
-        </button>
-      </div>
+    <Panel
+      title="Declaração psicológica (PDF)"
+      actions={
+        <Button variant="ghost" size="sm" onClick={handlePrefillDeclarationTemplate}>
+          Usar modelo
+        </Button>
+      }
+    >
+      <p className="text-sm text-neutral-600">
+        Resolução CFP nº 06/2019 • Nunca liberada à recepção.
+      </p>
 
       {documentFeedback !== null && (
-        <div
-          role="status"
-          className={`mt-2.5 rounded-lg border px-3 py-2 text-xs font-medium ${
-            documentFeedback.kind === "success"
-              ? "border-success-200 bg-success-50 text-success-900"
-              : "border-danger-200 bg-danger-50 text-danger-900"
-          }`}
-        >
-          {documentFeedback.message}
+        <div className="mt-3">
+          <InlineAlert tone={documentFeedback.kind}>{documentFeedback.message}</InlineAlert>
         </div>
       )}
 
@@ -204,151 +197,125 @@ export function PsychologyDeclarationPanel({
         onSubmit={(event) => {
           void handleIssueDeclaration(event);
         }}
-        className="mt-3 space-y-2.5"
+        className="mt-3 space-y-3"
       >
-        <div>
-          <label
-            htmlFor="declarationTitle"
-            className="block text-xs font-semibold text-neutral-900"
-          >
-            Título do Documento
-          </label>
-          <input
-            id="declarationTitle"
-            type="text"
-            value={declarationTitle}
-            onChange={(e) => setDeclarationTitle(e.target.value)}
-            className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="declarationPurpose"
-            className="block text-xs font-semibold text-neutral-900"
-          >
-            Finalidade
-          </label>
-          <input
-            id="declarationPurpose"
-            type="text"
-            maxLength={300}
-            value={declarationPurpose}
-            onChange={(e) => setDeclarationPurpose(e.target.value)}
-            placeholder="Ex.: Comprovação de comparecimento junto ao empregador"
-            className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
-          />
-        </div>
-
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <div>
-            <label
-              htmlFor="declarationAttendanceDate"
-              className="block text-[11px] font-semibold text-neutral-900"
-            >
-              Data do atendimento
-            </label>
+        <Field label="Título do documento">
+          {(control) => (
             <input
-              id="declarationAttendanceDate"
+              {...control}
+              name="declarationTitle"
+              type="text"
+              value={declarationTitle}
+              onChange={(e) => setDeclarationTitle(e.target.value)}
+            />
+          )}
+        </Field>
+
+        <Field label="Finalidade">
+          {(control) => (
+            <input
+              {...control}
+              name="declarationPurpose"
+              type="text"
+              maxLength={300}
+              value={declarationPurpose}
+              onChange={(e) => setDeclarationPurpose(e.target.value)}
+              placeholder="Ex.: comprovação de comparecimento junto ao empregador"
+            />
+          )}
+        </Field>
+
+        <Field label="Data do atendimento">
+          {(control) => (
+            <input
+              {...control}
+              name="declarationAttendanceDate"
               type="date"
               value={declarationAttendanceDate}
               onChange={(e) => setDeclarationAttendanceDate(e.target.value)}
-              className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2 py-1.5 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
             />
-          </div>
-          <div>
-            <label
-              htmlFor="declarationStartTime"
-              className="block text-[11px] font-semibold text-neutral-900"
-            >
-              Horário início
-            </label>
-            <input
-              id="declarationStartTime"
-              type="time"
-              value={declarationStartTime}
-              onChange={(e) => setDeclarationStartTime(e.target.value)}
-              className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2 py-1.5 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="declarationEndTime"
-              className="block text-[11px] font-semibold text-neutral-900"
-            >
-              Horário término
-            </label>
-            <input
-              id="declarationEndTime"
-              type="time"
-              value={declarationEndTime}
-              onChange={(e) => setDeclarationEndTime(e.target.value)}
-              className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2 py-1.5 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
-            />
-          </div>
+          )}
+        </Field>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Horário de início">
+            {(control) => (
+              <input
+                {...control}
+                name="declarationStartTime"
+                type="time"
+                value={declarationStartTime}
+                onChange={(e) => setDeclarationStartTime(e.target.value)}
+              />
+            )}
+          </Field>
+          <Field label="Horário de término">
+            {(control) => (
+              <input
+                {...control}
+                name="declarationEndTime"
+                type="time"
+                value={declarationEndTime}
+                onChange={(e) => setDeclarationEndTime(e.target.value)}
+              />
+            )}
+          </Field>
         </div>
 
-        <div>
-          <label htmlFor="declarationBody" className="block text-xs font-semibold text-neutral-900">
-            Conteúdo da Declaração <span className="text-danger-600">*</span>
-          </label>
-          <textarea
-            id="declarationBody"
-            rows={4}
-            required
-            value={declarationBody}
-            onChange={(e) => setDeclarationBody(e.target.value)}
-            placeholder="Redija a declaração psicológica conforme Resolução CFP nº 06/2019..."
-            className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="declarationObservations"
-            className="block text-xs font-semibold text-neutral-900"
-          >
-            Observações (opcional)
-          </label>
-          <input
-            id="declarationObservations"
-            type="text"
-            value={declarationObservations}
-            onChange={(e) => setDeclarationObservations(e.target.value)}
-            placeholder="Ex.: Sem registro de diagnóstico ou CID"
-            className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60"
-          />
-        </div>
-
-        <button
-          type="submit"
-          disabled={isIssuingDocument}
-          className="inline-flex min-h-9 w-full items-center justify-center rounded-lg bg-primary-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700 disabled:opacity-60"
+        <Field
+          label="Conteúdo da declaração (obrigatório)"
+          error={declarationBody.trim().length === 0 ? "Informe o texto da declaração." : undefined}
         >
-          {isIssuingDocument ? "Emitindo PDF..." : "Emitir Declaração Psicológica"}
-        </button>
+          {(control) => (
+            <textarea
+              {...control}
+              name="declarationBody"
+              rows={5}
+              required
+              value={declarationBody}
+              onChange={(e) => setDeclarationBody(e.target.value)}
+              placeholder="Redija a declaração psicológica conforme a Resolução CFP nº 06/2019"
+            />
+          )}
+        </Field>
+
+        <Field label="Observações (opcional)">
+          {(control) => (
+            <input
+              {...control}
+              name="declarationObservations"
+              type="text"
+              value={declarationObservations}
+              onChange={(e) => setDeclarationObservations(e.target.value)}
+              placeholder="Ex.: sem registro de diagnóstico ou CID"
+            />
+          )}
+        </Field>
+
+        <div className="flex justify-end">
+          <Button
+            type="submit"
+            variant="primary"
+            icon={<DocumentIcon />}
+            loading={isIssuingDocument}
+          >
+            Emitir declaração
+          </Button>
+        </div>
       </form>
 
-      {/* Issued Documents List */}
       {documents.length > 0 && (
-        <div className="mt-4 border-t border-neutral-100 pt-3">
-          <h3 className="text-[11px] font-bold uppercase tracking-wide text-neutral-500">
-            Emitidas neste Atendimento
-          </h3>
-          <ul className="mt-2 space-y-2">
+        <div className="mt-4 border-t border-neutral-200 pt-3">
+          <h3 className="text-sm font-semibold text-neutral-900">Emitidas neste atendimento</h3>
+          <ul className="mt-2 divide-y divide-neutral-200">
             {documents.map((doc) => (
-              <li
-                key={doc.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2"
-              >
+              <li key={doc.id} className="flex items-center justify-between gap-3 py-2">
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-neutral-900">
-                    {doc.payload.title ?? "Declaração Psicológica"}
+                  <p className="truncate text-sm font-medium text-neutral-900">
+                    {doc.payload.title ?? "Declaração psicológica"}
                   </p>
-                  <p className="mt-0.5 font-mono text-[11px] text-primary-700">
-                    {doc.verificationCode}
-                  </p>
-                  <p className="text-[11px] tabular-nums text-neutral-500">
+                  <p className="text-xs tabular-nums text-neutral-600">
+                    <span className="font-mono">{doc.verificationCode}</span> •{" "}
                     {formatDateTimeBahia(doc.issuedAt)}
                   </p>
                 </div>
@@ -356,8 +323,9 @@ export function PsychologyDeclarationPanel({
                   href={`/api/v1/documents/${doc.id}/pdf`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex shrink-0 items-center rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700"
+                  className="inline-flex h-8 shrink-0 items-center gap-2 rounded-md border border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-800 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 pointer-coarse:min-h-11"
                 >
+                  <PrinterIcon />
                   Abrir PDF
                 </a>
               </li>
@@ -365,6 +333,6 @@ export function PsychologyDeclarationPanel({
           </ul>
         </div>
       )}
-    </section>
+    </Panel>
   );
 }
