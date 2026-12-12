@@ -258,7 +258,7 @@ describe("PrescriptionBuilder", () => {
     await addMedication(user, "Loratadina 10 mg");
     await addMedication(user, CLONAZEPAM);
 
-    const alert = screen.getByRole("alert", { name: "Receita bloqueada pela Portaria 344" });
+    const alert = screen.getByRole("region", { name: "Receita bloqueada pela Portaria 344" });
     within(alert).getByText(message);
     screen.getByText("Será emitida 1 receita: Simples (1 item)");
     await user.click(screen.getByRole("button", { name: "Emitir" }));
@@ -274,7 +274,9 @@ describe("PrescriptionBuilder", () => {
       );
     });
     screen.getByText("Medicamentos (1)");
-    expect(screen.queryByRole("alert", { name: "Receita bloqueada pela Portaria 344" })).toBeNull();
+    expect(
+      screen.queryByRole("region", { name: "Receita bloqueada pela Portaria 344" }),
+    ).toBeNull();
   });
 
   it("adds a kit's items to the ones already written and updates the grouping summary", async () => {

@@ -3,13 +3,6 @@
 import type { EncounterStatus } from "@/db/schema/enums";
 import { Button } from "@/components/ui/button";
 
-/**
- * The size of the header's secondary actions ("Agendar retorno", "Encaminhar"): 36 px, 44 px on
- * touch screens, the type of a `sm` Button. Their colours are set by each action.
- */
-export const HEADER_ACTION_CLASS =
-  "inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors disabled:opacity-60 pointer-coarse:min-h-11";
-
 interface EncounterActionsProps {
   readonly encounterStatus: EncounterStatus;
   readonly isSigned: boolean;

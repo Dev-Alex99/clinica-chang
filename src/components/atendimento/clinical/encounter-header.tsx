@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { EncounterStatus } from "@/db/schema/enums";
 import { QUEUE_VISIT_TYPE_LABELS } from "@/components/shared/queue-visit-facts";
@@ -14,6 +14,7 @@ import { CriticalResultsAlert } from "./critical-results-alert";
 import { PatientSummaryPanel } from "./patient-summary-panel";
 import { formatBirthDatePtBr, formatCpf } from "./types";
 import type { EncounterWorkspaceData } from "./types";
+import { useEncounterHeaderHeight } from "./use-encounter-header-height";
 import { usePatientSummary } from "./use-patient-summary";
 
 const BIOLOGICAL_SEX_LABELS = {
@@ -66,6 +67,8 @@ export function EncounterHeader({
   const summary = state.kind === "loaded" ? state.summary : null;
   const visit = summary?.visit ?? null;
   const foldedBelowSm = isSummaryOpen ? "flex" : "hidden sm:flex";
+  const headerRef = useRef<HTMLElement | null>(null);
+  useEncounterHeaderHeight(headerRef);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent): void {
@@ -85,7 +88,10 @@ export function EncounterHeader({
 
   return (
     <>
-      <header className="sticky top-app-header z-20 rounded-lg border border-neutral-200 bg-white/95 shadow-sm backdrop-blur-xs">
+      <header
+        ref={headerRef}
+        className="sticky top-app-header z-20 rounded-lg border border-neutral-200 bg-white/95 shadow-sm backdrop-blur-xs"
+      >
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
           <div className="flex min-w-48 flex-1 basis-0 items-start gap-2">
             <ButtonLink href="/atendimento" variant="ghost" size="sm" icon={<ChevronLeftIcon />}>

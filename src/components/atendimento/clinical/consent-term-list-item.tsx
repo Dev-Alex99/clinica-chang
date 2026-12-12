@@ -51,23 +51,23 @@ export function ConsentTermListItem({ consent, onReissue, isReissuing }: Consent
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-1.5">
           <span
-            className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusMeta.className}`}
+            className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${statusMeta.className}`}
           >
             {statusMeta.label}
           </span>
-          <span className="text-[10px] tabular-nums text-neutral-900/70">
+          <span className="text-xs tabular-nums text-neutral-900/70">
             {formatDateTimeBahia(referenceDate)}
           </span>
         </div>
         <p className="mt-1 truncate text-xs font-bold text-neutral-900">{consent.title}</p>
         {consent.status === "SIGNED" && consent.signerName !== null && (
-          <p className="mt-0.5 truncate text-[11px] text-neutral-900/75">
+          <p className="mt-0.5 truncate text-xs text-neutral-900/75">
             Assinado por {consent.signerName}
             {signerRoleSuffix}
           </p>
         )}
         {consent.status === "SIGNED" && consent.signerIdentityVerified === false && (
-          <span className="mt-1 inline-flex rounded-full border border-warning-300 bg-warning-50 px-2 py-0.5 text-[10px] font-semibold text-warning-900">
+          <span className="mt-1 inline-flex rounded-full border border-warning-300 bg-warning-50 px-2 py-0.5 text-xs font-semibold text-warning-900">
             {UNVERIFIED_SIGNER_IDENTITY_LABEL}
           </span>
         )}
@@ -78,16 +78,14 @@ export function ConsentTermListItem({ consent, onReissue, isReissuing }: Consent
           href={`/api/v1/consents/${encodeURIComponent(consent.id)}/pdf`}
           target="_blank"
           rel="noopener noreferrer"
-          className="shrink-0 rounded-lg bg-primary-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition-colors hover:bg-primary-700"
+          className="shrink-0 rounded-lg bg-primary-600 px-2.5 py-1 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-700"
         >
           PDF Assinado
         </a>
       )}
 
       {consent.status === "BLOCKED" && consent.isSuperseded && (
-        <span className="shrink-0 text-[11px] font-semibold text-neutral-900/70">
-          Novo link gerado
-        </span>
+        <span className="shrink-0 text-xs font-semibold text-neutral-900/70">Novo link gerado</span>
       )}
 
       {consent.status === "BLOCKED" && !consent.isSuperseded && (
@@ -97,7 +95,7 @@ export function ConsentTermListItem({ consent, onReissue, isReissuing }: Consent
           onClick={() => {
             onReissue(consent.id);
           }}
-          className="shrink-0 rounded-lg bg-primary-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-55"
+          className="shrink-0 rounded-lg bg-primary-600 px-2.5 py-1 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-55"
         >
           {isReissuing ? "Gerando novo link..." : "Gerar novo link"}
         </button>

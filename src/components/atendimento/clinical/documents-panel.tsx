@@ -7,21 +7,17 @@ import { getTodayBahiaDateString } from "@/components/shared/quick-schedule-moda
 import { searchExams } from "@/lib/catalogs/br-clinical-catalogs";
 import type { BrExamCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
-import { documentLinkMessage, whatsAppHref } from "@/lib/client/patient-messages";
-import { useActiveClinicName } from "@/components/layout/active-clinic";
-import { extractApiErrorMessage, formatDateTimeBahia } from "./types";
+import { extractApiErrorMessage } from "./types";
 import { ConsentTermsSection } from "./consent-terms-section";
+import { IssuedDocumentsList } from "./issued-documents-list";
+import { Button } from "@/components/ui/button";
+import { InlineAlert } from "@/components/ui/inline-alert";
 import { ultrasoundDocumentPrefill } from "./ultrasound/ultrasound-report-prefill";
 import { TemplateStrip } from "./template-strip";
 import type { MedicalDocumentType } from "./template-strip";
 import { useUnsavedWorkGuard } from "@/lib/client/use-unsaved-work-guard";
-import {
-  clinicalDocumentListResponseSchema,
-  documentShareLinkResponseSchema,
-  UNEXPECTED_RESPONSE_MESSAGE,
-} from "./api-schemas";
+import { clinicalDocumentListResponseSchema, UNEXPECTED_RESPONSE_MESSAGE } from "./api-schemas";
 import type { ClinicalDocumentDto, ClinicalTemplateDto } from "./api-schemas";
-import type { ClinicalDocumentType } from "@/db/schema/enums";
 import { apiFetch } from "@/lib/client/api-fetch";
 import {
   defaultPrescriptionTitle,
@@ -37,12 +33,6 @@ import { postDocument, useDocumentIssuance } from "./use-document-issuance";
 import { CERTIFICATE_KIND_OPTIONS } from "./certificate-kind-options";
 import type { MedicalCertificateKindValue } from "./certificate-kind-options";
 import { AnaphylaxisPlanFields } from "./anaphylaxis-plan-fields";
-
-interface DocumentShareLinkState {
-  readonly url: string;
-  readonly expiresAt: string;
-  readonly copied: boolean;
-}
 
 /** Lets the workspace shortcuts (`Alt+R`, `Alt+E`) start a document of a given type. */
 export interface DocumentsPanelHandle {
@@ -113,16 +103,6 @@ const MEDICAL_DOC_OPTIONS: readonly {
   },
 ];
 
-const DOC_TYPE_LABELS: Readonly<Record<ClinicalDocumentType, string>> = {
-  PRESCRIPTION: "Receituário",
-  MEDICAL_CERTIFICATE: "Atestado",
-  REFERRAL: "Encaminhamento",
-  EXAM_REQUEST: "Exames",
-  ULTRASOUND_REPORT: "Laudo USG",
-  PSYCHOLOGY_DECLARATION: "Declaração Psicológica",
-  ANAPHYLAXIS_ACTION_PLAN: "Plano de Anafilaxia",
-};
-
 /** The builder starts with nothing written and safety still loading. */
 const INITIAL_PRESCRIPTION_STATUS: PrescriptionDraftStatus = {
   hasUnsavedWork: false,
@@ -139,7 +119,6 @@ export function DocumentsPanel({
   onCountChange,
   onDocumentCreated,
 }: DocumentsPanelProps) {
-  const clinicName = useActiveClinicName();
   const [documents, setDocuments] = useState<readonly ClinicalDocumentDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -193,17 +172,6 @@ export function DocumentsPanel({
   const [usgFindingInput, setUsgFindingInput] = useState("");
   const [impression, setImpression] = useState("");
   const [usgObservations, setUsgObservations] = useState("");
-
-  // Document share links state
-  const [sharingDocId, setSharingDocId] = useState<string | null>(null);
-  const [shareLinksByDocId, setShareLinksByDocId] = useState<
-    Readonly<Record<string, DocumentShareLinkState>>
-  >({});
-
-  // Document revocation inline form state
-  const [revokingDocId, setRevokingDocId] = useState<string | null>(null);
-  const [revokeReason, setRevokeReason] = useState("");
-  const [isRevokingDoc, setIsRevokingDoc] = useState(false);
 
   const examSuggestions = useMemo(() => searchExams(examInput, 10), [examInput]);
 
@@ -462,120 +430,10 @@ export function DocumentsPanel({
     return content;
   }
 
-  async function copyShareUrl(docId: string, url: string): Promise<void> {
-    try {
-      if (typeof navigator !== "undefined" && navigator.clipboard !== undefined) {
-        await navigator.clipboard.writeText(url);
-        setShareLinksByDocId((prev) => {
-          const current = prev[docId];
-          if (current === undefined) {
-            return prev;
-          }
-          return {
-            ...prev,
-            [docId]: { ...current, copied: true },
-          };
-        });
-      }
-    } catch {
-      // Clipboard may be unavailable in restricted contexts
-    }
-  }
-
-  async function handleShareDocument(doc: ClinicalDocumentDto): Promise<void> {
-    setSharingDocId(doc.id);
-    setErrorMessage(null);
-    try {
-      const response = await apiFetch(`/api/v1/documents/${encodeURIComponent(doc.id)}/share`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      const json: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        setErrorMessage(
-          extractApiErrorMessage(json, "Não foi possível gerar o link protegido do documento."),
-        );
-        return;
-      }
-      const parsed = documentShareLinkResponseSchema.safeParse(json);
-      if (!parsed.success) {
-        setErrorMessage(UNEXPECTED_RESPONSE_MESSAGE);
-        return;
-      }
-      const origin = typeof window !== "undefined" ? window.location.origin : "";
-      const fullUrl = `${origin}${parsed.data.data.path}`;
-      const { expiresAt } = parsed.data.data;
-
-      let copied = false;
-      try {
-        if (typeof navigator !== "undefined" && navigator.clipboard !== undefined) {
-          await navigator.clipboard.writeText(fullUrl);
-          copied = true;
-        }
-      } catch {
-        copied = false;
-      }
-
-      setShareLinksByDocId((prev) => ({
-        ...prev,
-        [doc.id]: { url: fullUrl, expiresAt, copied },
-      }));
-      setSuccessMessage(
-        copied
-          ? "Link protegido por CPF gerado e copiado para a área de transferência."
-          : "Link protegido por CPF gerado com sucesso.",
-      );
-    } catch {
-      setErrorMessage("Erro de comunicação ao gerar o link de compartilhamento.");
-    } finally {
-      setSharingDocId(null);
-    }
-  }
-
-  async function handleRevokeDocument(doc: ClinicalDocumentDto): Promise<void> {
-    const trimmedReason = revokeReason.trim();
-    if (trimmedReason.length < 3) {
-      setErrorMessage("Informe o motivo da anulação (mínimo de 3 caracteres).");
-      return;
-    }
-
-    setIsRevokingDoc(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-    try {
-      const response = await apiFetch(`/api/v1/documents/${encodeURIComponent(doc.id)}/revoke`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: trimmedReason }),
-      });
-      const json: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        setErrorMessage(extractApiErrorMessage(json, "Não foi possível anular o documento."));
-        return;
-      }
-
-      setRevokingDocId(null);
-      setRevokeReason("");
-      setShareLinksByDocId((prev) => {
-        if (prev[doc.id] === undefined) {
-          return prev;
-        }
-        const next = { ...prev };
-        delete next[doc.id];
-        return next;
-      });
-      setSuccessMessage("Documento anulado com sucesso.");
-      await loadDocuments();
-      if (doc.documentType === "PRESCRIPTION") {
-        prescriptionBuilderRef.current?.reloadLastPrescription();
-      }
-    } catch {
-      setErrorMessage("Erro de comunicação ao anular o documento clínico.");
-    } finally {
-      setIsRevokingDoc(false);
+  async function handleDocumentRevoked(doc: ClinicalDocumentDto): Promise<void> {
+    await loadDocuments();
+    if (doc.documentType === "PRESCRIPTION") {
+      prescriptionBuilderRef.current?.reloadLastPrescription();
     }
   }
 
@@ -831,33 +689,23 @@ export function DocumentsPanel({
       {/* Issue Document Form */}
       <section>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-neutral-900">Emitir Documento (PDF)</h3>
+          <h3 className="text-sm font-semibold text-neutral-900">Novo documento</h3>
           {specialtyPayload.specialty === "ULTRASSONOGRAFIA" && (
-            <button
-              type="button"
-              onClick={handlePrefillFromUltrasound}
-              className="rounded-lg border border-primary-300 bg-primary-50 px-2.5 py-1 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-200/40"
-            >
+            <Button size="sm" variant="secondary" onClick={handlePrefillFromUltrasound}>
               Importar Laudo USG
-            </button>
+            </Button>
           )}
         </div>
 
         {errorMessage !== null && (
-          <div
-            role="alert"
-            className="mb-3 rounded-lg border border-danger-300 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-800"
-          >
-            {errorMessage}
+          <div className="mb-3">
+            <InlineAlert tone="error">{errorMessage}</InlineAlert>
           </div>
         )}
 
         {successMessage !== null && (
-          <div
-            role="status"
-            className="mb-3 rounded-lg border border-success-300 bg-success-50 px-3 py-2 text-xs font-medium text-success-900"
-          >
-            {successMessage}
+          <div className="mb-3">
+            <InlineAlert tone="success">{successMessage}</InlineAlert>
           </div>
         )}
 
@@ -869,10 +717,7 @@ export function DocumentsPanel({
         >
           <div className="grid gap-2.5 sm:grid-cols-2">
             <div>
-              <label
-                htmlFor="doc-type"
-                className="mb-1 block text-[11px] font-semibold text-neutral-900"
-              >
+              <label htmlFor="doc-type" className="mb-1 block text-sm font-medium text-neutral-800">
                 Tipo de Documento
               </label>
               <select
@@ -894,7 +739,7 @@ export function DocumentsPanel({
             <div>
               <label
                 htmlFor="doc-title"
-                className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                className="mb-1 block text-sm font-medium text-neutral-800"
               >
                 Título no Cabeçalho
               </label>
@@ -947,7 +792,7 @@ export function DocumentsPanel({
           {/* EXAM_REQUEST: Structured exam list builder */}
           {documentType === "EXAM_REQUEST" && (
             <div className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
-              <span className="block text-[11px] font-bold uppercase tracking-wide text-primary-700">
+              <span className="block text-xs font-semibold text-primary-700">
                 Exames Solicitados ({examsList.length})
               </span>
 
@@ -966,7 +811,7 @@ export function DocumentsPanel({
                         onClick={() => {
                           handleRemoveExam(index);
                         }}
-                        className="shrink-0 text-[11px] font-semibold text-danger-700 hover:underline"
+                        className="shrink-0 text-xs font-semibold text-danger-700 hover:underline"
                       >
                         Remover
                       </button>
@@ -991,7 +836,7 @@ export function DocumentsPanel({
                         <span className="truncate text-xs font-medium text-neutral-900">
                           {item.name}
                         </span>
-                        <span className="shrink-0 rounded-full border border-primary-300 bg-primary-50 px-1.5 py-0.5 text-[10px] font-semibold text-primary-700">
+                        <span className="shrink-0 rounded-full border border-primary-300 bg-primary-50 px-1.5 py-0.5 text-xs font-semibold text-primary-700">
                           {item.category}
                         </span>
                       </div>
@@ -1015,7 +860,7 @@ export function DocumentsPanel({
               <div>
                 <label
                   htmlFor="cert-kind"
-                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                  className="mb-1 block text-sm font-medium text-neutral-800"
                 >
                   Tipo de Atestado / Declaração (CFM Res. 2.381/2024)
                 </label>
@@ -1040,7 +885,7 @@ export function DocumentsPanel({
                   <div>
                     <label
                       htmlFor="cert-start-date"
-                      className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                      className="mb-1 block text-sm font-medium text-neutral-800"
                     >
                       Data de Início
                     </label>
@@ -1057,7 +902,7 @@ export function DocumentsPanel({
                   <div>
                     <label
                       htmlFor="cert-days-off"
-                      className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                      className="mb-1 block text-sm font-medium text-neutral-800"
                     >
                       Dias de Afastamento
                     </label>
@@ -1081,7 +926,7 @@ export function DocumentsPanel({
                   <div>
                     <label
                       htmlFor="cert-attendance-date"
-                      className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                      className="mb-1 block text-sm font-medium text-neutral-800"
                     >
                       Data Atendimento
                     </label>
@@ -1098,7 +943,7 @@ export function DocumentsPanel({
                   <div>
                     <label
                       htmlFor="cert-start-time"
-                      className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                      className="mb-1 block text-sm font-medium text-neutral-800"
                     >
                       Horário Início
                     </label>
@@ -1115,7 +960,7 @@ export function DocumentsPanel({
                   <div>
                     <label
                       htmlFor="cert-end-time"
-                      className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                      className="mb-1 block text-sm font-medium text-neutral-800"
                     >
                       Horário Fim
                     </label>
@@ -1137,7 +982,7 @@ export function DocumentsPanel({
                   <div>
                     <label
                       htmlFor="cert-companion-name"
-                      className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                      className="mb-1 block text-sm font-medium text-neutral-800"
                     >
                       Nome do Acompanhante
                     </label>
@@ -1155,7 +1000,7 @@ export function DocumentsPanel({
                   <div>
                     <label
                       htmlFor="cert-companion-cpf"
-                      className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                      className="mb-1 block text-sm font-medium text-neutral-800"
                     >
                       CPF do Acompanhante
                     </label>
@@ -1176,7 +1021,7 @@ export function DocumentsPanel({
               <div>
                 <label
                   htmlFor="cert-purpose"
-                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                  className="mb-1 block text-sm font-medium text-neutral-800"
                 >
                   Finalidade
                 </label>
@@ -1212,7 +1057,7 @@ export function DocumentsPanel({
                     <div>
                       <label
                         htmlFor="cert-cid10"
-                        className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                        className="mb-1 block text-sm font-medium text-neutral-800"
                       >
                         Código CID-10 *
                       </label>
@@ -1240,7 +1085,7 @@ export function DocumentsPanel({
               <div>
                 <label
                   htmlFor="ref-specialty"
-                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                  className="mb-1 block text-sm font-medium text-neutral-800"
                 >
                   Especialidade de Destino
                 </label>
@@ -1258,7 +1103,7 @@ export function DocumentsPanel({
               <div>
                 <label
                   htmlFor="ref-destination"
-                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                  className="mb-1 block text-sm font-medium text-neutral-800"
                 >
                   Local / Profissional de Destino
                 </label>
@@ -1282,7 +1127,7 @@ export function DocumentsPanel({
               <div>
                 <label
                   htmlFor="usg-exam-title"
-                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                  className="mb-1 block text-sm font-medium text-neutral-800"
                 >
                   Exame Realizado
                 </label>
@@ -1302,7 +1147,7 @@ export function DocumentsPanel({
                 <div>
                   <label
                     htmlFor="usg-exam-date"
-                    className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                    className="mb-1 block text-sm font-medium text-neutral-800"
                   >
                     Data do Exame
                   </label>
@@ -1319,7 +1164,7 @@ export function DocumentsPanel({
                 <div>
                   <label
                     htmlFor="usg-equipment"
-                    className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                    className="mb-1 block text-sm font-medium text-neutral-800"
                   >
                     Equipamento
                   </label>
@@ -1339,7 +1184,7 @@ export function DocumentsPanel({
               <div>
                 <label
                   htmlFor="usg-indication"
-                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                  className="mb-1 block text-sm font-medium text-neutral-800"
                 >
                   Indicação Clínica
                 </label>
@@ -1358,7 +1203,7 @@ export function DocumentsPanel({
               <div>
                 <label
                   htmlFor="usg-technique"
-                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                  className="mb-1 block text-sm font-medium text-neutral-800"
                 >
                   Técnica / Equipamento
                 </label>
@@ -1375,7 +1220,7 @@ export function DocumentsPanel({
               </div>
 
               <div>
-                <span className="mb-1 block text-[11px] font-semibold text-neutral-900">
+                <span className="mb-1 block text-sm font-medium text-neutral-800">
                   Achados Estruturados ({usgFindings.length})
                 </span>
                 {usgFindings.length > 0 && (
@@ -1383,7 +1228,7 @@ export function DocumentsPanel({
                     {usgFindings.map((finding, index) => (
                       <li
                         key={`usg-finding-${index}`}
-                        className="flex items-start justify-between gap-2 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[11px] text-neutral-900"
+                        className="flex items-start justify-between gap-2 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
                       >
                         <span className="leading-snug">{finding}</span>
                         <button
@@ -1429,7 +1274,7 @@ export function DocumentsPanel({
               <div>
                 <label
                   htmlFor="usg-impression"
-                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                  className="mb-1 block text-sm font-medium text-neutral-800"
                 >
                   Impressão Diagnóstica / Conclusão
                 </label>
@@ -1448,7 +1293,7 @@ export function DocumentsPanel({
               <div>
                 <label
                   htmlFor="usg-observations"
-                  className="mb-1 block text-[11px] font-semibold text-neutral-900"
+                  className="mb-1 block text-sm font-medium text-neutral-800"
                 >
                   Recomendações / Observações
                 </label>
@@ -1467,10 +1312,7 @@ export function DocumentsPanel({
           )}
 
           <div>
-            <label
-              htmlFor="doc-body"
-              className="mb-1 block text-[11px] font-semibold text-neutral-900"
-            >
+            <label htmlFor="doc-body" className="mb-1 block text-sm font-medium text-neutral-800">
               {currentOption?.bodyLabel ?? "Conteúdo do Documento"}
             </label>
             <textarea
@@ -1498,231 +1340,32 @@ export function DocumentsPanel({
             <span>Liberar para impressão na recepção</span>
           </label>
 
-          <button
-            type="submit"
-            disabled={isSubmitting || isSubmitBlockedByUnverified}
-            className="w-full rounded-xl bg-primary-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-55"
-          >
-            {isSubmitting
-              ? "Emitindo PDF..."
-              : documentType === "PRESCRIPTION" && prescriptionStatus.documentCount > 1
-                ? "Emitir receitas"
-                : "Emitir Documento (PDF)"}
-          </button>
+          {/* The form's one action; Ctrl+Enter submits it from the prescription builder. */}
+          <div className="flex justify-end">
+            <Button
+              type="submit"
+              variant="primary"
+              loading={isSubmitting}
+              disabled={isSubmitBlockedByUnverified}
+              aria-keyshortcuts={documentType === "PRESCRIPTION" ? "Control+Enter" : undefined}
+            >
+              {isSubmitting
+                ? "Emitindo PDF..."
+                : documentType === "PRESCRIPTION" && prescriptionStatus.documentCount > 1
+                  ? "Emitir receitas"
+                  : "Emitir Documento (PDF)"}
+            </Button>
+          </div>
         </form>
       </section>
 
-      {/* Issued Documents List */}
-      <section className="border-t border-neutral-100 pt-4">
-        <h4 className="mb-2.5 text-xs font-bold uppercase tracking-wide text-primary-700">
-          Emitidos neste Atendimento ({documents.length})
-        </h4>
-
-        {isLoading ? (
-          <p className="text-xs text-neutral-900/65">Carregando documentos...</p>
-        ) : documents.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 p-4 text-center text-xs text-neutral-900/70">
-            Nenhum documento emitido até o momento.
-          </div>
-        ) : (
-          <ul className="space-y-2">
-            {documents.map((doc) => {
-              const isRevoked = doc.revokedAt !== null;
-              const isRevokeOpen = revokingDocId === doc.id;
-              const shareState = shareLinksByDocId[doc.id];
-              const docTitle = doc.payload.title ?? DOC_TYPE_LABELS[doc.documentType];
-              const whatsappHref =
-                isRevoked || shareState === undefined
-                  ? null
-                  : whatsAppHref(
-                      "",
-                      documentLinkMessage(clinicName, docTitle, shareState.url, null),
-                    );
-
-              return (
-                <li
-                  key={doc.id}
-                  className={
-                    isRevoked
-                      ? "rounded-xl border border-neutral-200 bg-neutral-50/80 p-2.5"
-                      : "rounded-xl border border-neutral-200 bg-neutral-50/70 p-2.5"
-                  }
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span
-                          className={
-                            isRevoked
-                              ? "inline-flex rounded-full border border-neutral-300 bg-neutral-100 px-2 py-0.5 text-[10px] font-semibold text-neutral-600"
-                              : "inline-flex rounded-full border border-primary-300 bg-primary-50 px-2 py-0.5 text-[10px] font-semibold text-primary-700"
-                          }
-                        >
-                          {DOC_TYPE_LABELS[doc.documentType]}
-                        </span>
-                        {isRevoked && (
-                          <span
-                            title={doc.revocationReason ?? "Documento anulado"}
-                            className="inline-flex rounded-full border border-neutral-300 bg-neutral-200/80 px-2 py-0.5 text-[10px] font-semibold text-neutral-700"
-                          >
-                            Anulado
-                          </span>
-                        )}
-                        <span className="text-[10px] tabular-nums text-neutral-600">
-                          {formatDateTimeBahia(doc.issuedAt)}
-                        </span>
-                      </div>
-                      <p
-                        className={
-                          isRevoked
-                            ? "mt-1 truncate text-xs font-semibold text-neutral-600 line-through"
-                            : "mt-1 truncate text-xs font-bold text-neutral-900"
-                        }
-                      >
-                        {docTitle}
-                      </p>
-                      <p className="mt-0.5 font-mono text-[10px] text-neutral-600">
-                        {doc.verificationCode} •{" "}
-                        {doc.releasedForReception ? "Recepção" : "Consultório"}
-                      </p>
-                      {isRevoked &&
-                        doc.revocationReason !== null &&
-                        doc.revocationReason !== undefined &&
-                        doc.revocationReason.trim().length > 0 && (
-                          <p
-                            title={doc.revocationReason}
-                            className="mt-1 text-[11px] leading-snug text-neutral-600"
-                          >
-                            Motivo da anulação: {doc.revocationReason}
-                          </p>
-                        )}
-                    </div>
-
-                    {!isRevoked && (
-                      <div className="flex shrink-0 flex-col items-end gap-1">
-                        <a
-                          href={`/api/v1/documents/${doc.id}/pdf`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="rounded-lg bg-primary-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition-colors hover:bg-primary-700"
-                        >
-                          Abrir PDF
-                        </a>
-                        <button
-                          type="button"
-                          disabled={sharingDocId === doc.id}
-                          onClick={() => {
-                            void handleShareDocument(doc);
-                          }}
-                          className="rounded-lg border border-primary-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-50 hover:text-neutral-900 disabled:opacity-60"
-                        >
-                          {sharingDocId === doc.id ? "Gerando..." : "Compartilhar"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (isRevokeOpen) {
-                              setRevokingDocId(null);
-                              setRevokeReason("");
-                            } else {
-                              setRevokingDocId(doc.id);
-                              setRevokeReason("");
-                              setErrorMessage(null);
-                            }
-                          }}
-                          className="rounded-md px-2 py-0.5 text-[10px] font-semibold text-danger-700/85 transition-colors hover:bg-danger-50 hover:text-danger-800"
-                        >
-                          {isRevokeOpen ? "Cancelar" : "Anular"}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {!isRevoked && isRevokeOpen && (
-                    <div className="mt-2 space-y-1.5 rounded-lg border border-danger-200 bg-danger-50/60 p-2">
-                      <label
-                        htmlFor={`revoke-reason-${doc.id}`}
-                        className="block text-[11px] font-semibold text-danger-900"
-                      >
-                        Motivo da anulação
-                      </label>
-                      <input
-                        id={`revoke-reason-${doc.id}`}
-                        type="text"
-                        minLength={3}
-                        maxLength={500}
-                        value={revokeReason}
-                        onChange={(event) => {
-                          setRevokeReason(event.target.value);
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-                          if (event.key === "Enter" && revokeReason.trim().length >= 3) {
-                            event.preventDefault();
-                            void handleRevokeDocument(doc);
-                          }
-                        }}
-                        placeholder="Informe o motivo (mín. 3 caracteres)"
-                        className="w-full rounded-lg border border-danger-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-danger-500 focus:outline-none focus:ring-2 focus:ring-danger-200"
-                      />
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          disabled={isRevokingDoc}
-                          onClick={() => {
-                            setRevokingDocId(null);
-                            setRevokeReason("");
-                          }}
-                          className="rounded-md border border-neutral-300 bg-white px-2 py-1 text-[11px] font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 disabled:opacity-60"
-                        >
-                          Cancelar
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isRevokingDoc || revokeReason.trim().length < 3}
-                          onClick={() => {
-                            void handleRevokeDocument(doc);
-                          }}
-                          className="rounded-md bg-danger-700 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-danger-800 disabled:opacity-50"
-                        >
-                          {isRevokingDoc ? "Anulando..." : "Confirmar Anulação"}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {!isRevoked && shareState !== undefined && whatsappHref !== null && (
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-primary-300 bg-white px-2.5 py-1.5">
-                      <span className="text-[10px] font-semibold text-neutral-900">
-                        Link protegido por CPF pronto
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void copyShareUrl(doc.id, shareState.url);
-                          }}
-                          className="rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[10px] font-semibold text-neutral-900 hover:bg-primary-50"
-                        >
-                          {shareState.copied ? "Copiado!" : "Copiar link"}
-                        </button>
-                        <a
-                          href={whatsappHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="rounded-md bg-success-700 px-2 py-0.5 text-[10px] font-semibold text-white transition-colors hover:bg-success-800"
-                        >
-                          WhatsApp
-                        </a>
-                      </div>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+      <IssuedDocumentsList
+        documents={documents}
+        isLoading={isLoading}
+        onError={setErrorMessage}
+        onSuccess={setSuccessMessage}
+        onRevoked={handleDocumentRevoked}
+      />
 
       <ConsentTermsSection
         patientId={patientId}

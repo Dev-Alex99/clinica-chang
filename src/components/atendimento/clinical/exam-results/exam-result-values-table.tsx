@@ -17,7 +17,9 @@ import type {
   ExamResultValuePayload,
   ExamResultValuesPayload,
 } from "./exam-result-entry-dto";
-import { CriticalBadge } from "@/components/shared/status-badge";
+import { Button } from "@/components/ui/button";
+import { CriticalBadge } from "@/components/ui/clinical-badges";
+import { InlineAlert } from "@/components/ui/inline-alert";
 
 /**
  * The lab result table (spec 04, D4): one row per analyte of the exam's panel, the value typed with
@@ -253,17 +255,17 @@ export function ExamResultValuesTable({
     >
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h4 id={`${idPrefix}-title`} className="text-[11px] font-bold text-neutral-900">
+          <h4 id={`${idPrefix}-title`} className="text-sm font-semibold text-neutral-900">
             Valores do resultado{entry.panel === null ? "" : ` — ${entry.panel.displayPt}`}
           </h4>
-          <p className="text-[10px] text-neutral-900/80">
+          <p className="text-xs text-neutral-700">
             Faixas de referência padrão de adultos: pendentes de validação clínica.
           </p>
         </div>
         <div>
           <label
             htmlFor={`${idPrefix}-collected`}
-            className="mb-0.5 block text-[11px] font-semibold text-neutral-900"
+            className="mb-0.5 block text-sm font-medium text-neutral-800"
           >
             Data da coleta
           </label>
@@ -281,155 +283,161 @@ export function ExamResultValuesTable({
       </div>
 
       {codes.length > 0 && (
-        <table className="w-full border-collapse text-xs text-neutral-900">
-          <thead>
-            <tr className="text-left text-[10px] uppercase tracking-wide text-neutral-900/80">
-              <th scope="col" className="py-1 pr-2 font-semibold">
-                Analito
-              </th>
-              <th scope="col" className="py-1 pr-2 font-semibold">
-                Valor e unidade
-              </th>
-              <th scope="col" className="py-1 font-semibold">
-                Referência
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {codes.map((code, index) => {
-              const analyte = byCode.get(code);
-              const row = rows.get(code);
-              if (analyte === undefined || row === undefined) {
-                return null;
-              }
-              const headerId = `${idPrefix}-${code}`;
-              const unitId = `${headerId}-unit`;
-              const warningId = `${headerId}-unit-warning`;
-              const interpretation = interpretationOf(analyte, row);
-              const arrow = interpretationArrow(interpretation);
-              const unitWarning = unitWarningOf(analyte, row);
-              const unitHint = analyte.valueType === "QUANTITY" ? labUnitHint(analyte.code) : null;
-              return (
-                <tr key={code} className="border-t border-neutral-100">
-                  <th id={headerId} scope="row" className="py-1 pr-2 text-left font-semibold">
-                    {analyte.displayPt}
-                  </th>
-                  <td className="py-1 pr-2">
-                    <div className="flex items-center gap-1">
-                      {analyte.valueType === "CODED" ? (
-                        <select
-                          ref={bindValueRef(code)}
-                          // Opening the table lands on the first value: the doctor types and `Tab`s on.
-                          autoFocus={index === 0}
-                          aria-labelledby={headerId}
-                          value={row.valueCode}
-                          onChange={(event) => {
-                            updateRow(code, { valueCode: event.target.value });
-                          }}
-                          className="rounded-lg border border-neutral-200 bg-white px-1.5 py-1 text-xs"
-                        >
-                          <option value="">—</option>
-                          {(analyte.answers ?? []).map((answer) => (
-                            <option key={answer.code} value={answer.code}>
-                              {answer.labelPt}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          ref={bindValueRef(code)}
-                          // Opening the table lands on the first value: the doctor types and `Tab`s on.
-                          autoFocus={index === 0}
-                          type="text"
-                          inputMode="decimal"
-                          autoComplete="off"
-                          enterKeyHint="next"
-                          aria-labelledby={headerId}
-                          aria-describedby={
-                            unitWarning === null ? unitId : `${unitId} ${warningId}`
-                          }
-                          aria-invalid={Number.isNaN(parsePtNumber(row.value)) ? true : undefined}
-                          value={row.value}
-                          onChange={(event) => {
-                            updateRow(code, { value: event.target.value });
-                          }}
-                          className="w-20 rounded-lg border border-neutral-200 bg-white px-1.5 py-1 text-right text-xs tabular-nums focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
-                        />
-                      )}
-                      {analyte.valueType === "QUANTITY" && (
-                        <span id={unitId} className="text-[11px] text-neutral-900/80">
-                          {labUnitLabel(analyte.unit)}
-                        </span>
-                      )}
-                      {isCriticalInterpretation(interpretation) && <CriticalBadge />}
-                      {arrow !== null && (
-                        <span className="font-bold text-warning-800">
-                          <span aria-hidden="true">{arrow}</span>
-                          <span className="sr-only">
-                            {arrow === "↑" ? "Acima da referência" : "Abaixo da referência"}
+        // A narrow sidebar scrolls the table sideways instead of squeezing it (spec 05, D6).
+        <div
+          role="region"
+          aria-labelledby={`${idPrefix}-title`}
+          tabIndex={0}
+          className="-mx-1 overflow-x-auto px-1 focus-visible:outline-2 focus-visible:outline-accent-600"
+        >
+          <table className="w-full min-w-80 border-collapse text-sm text-neutral-900">
+            <thead>
+              <tr className="text-left text-xs text-neutral-700">
+                <th scope="col" className="py-1 pr-2 font-semibold">
+                  Analito
+                </th>
+                <th scope="col" className="py-1 pr-2 font-semibold">
+                  Valor e unidade
+                </th>
+                <th scope="col" className="py-1 font-semibold">
+                  Referência
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {codes.map((code, index) => {
+                const analyte = byCode.get(code);
+                const row = rows.get(code);
+                if (analyte === undefined || row === undefined) {
+                  return null;
+                }
+                const headerId = `${idPrefix}-${code}`;
+                const unitId = `${headerId}-unit`;
+                const warningId = `${headerId}-unit-warning`;
+                const interpretation = interpretationOf(analyte, row);
+                const arrow = interpretationArrow(interpretation);
+                const unitWarning = unitWarningOf(analyte, row);
+                const unitHint =
+                  analyte.valueType === "QUANTITY" ? labUnitHint(analyte.code) : null;
+                return (
+                  <tr key={code} className="border-t border-neutral-100 align-top">
+                    <th id={headerId} scope="row" className="py-1.5 pr-2 text-left font-medium">
+                      {analyte.displayPt}
+                    </th>
+                    <td className="py-1 pr-2">
+                      <div className="flex items-center gap-1">
+                        {analyte.valueType === "CODED" ? (
+                          <select
+                            ref={bindValueRef(code)}
+                            // Opening the table lands on the first value: the doctor types and `Tab`s on.
+                            autoFocus={index === 0}
+                            aria-labelledby={headerId}
+                            value={row.valueCode}
+                            onChange={(event) => {
+                              updateRow(code, { valueCode: event.target.value });
+                            }}
+                            className="rounded-lg border border-neutral-200 bg-white px-1.5 py-1 text-xs"
+                          >
+                            <option value="">—</option>
+                            {(analyte.answers ?? []).map((answer) => (
+                              <option key={answer.code} value={answer.code}>
+                                {answer.labelPt}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            ref={bindValueRef(code)}
+                            // Opening the table lands on the first value: the doctor types and `Tab`s on.
+                            autoFocus={index === 0}
+                            type="text"
+                            inputMode="decimal"
+                            autoComplete="off"
+                            enterKeyHint="next"
+                            aria-labelledby={headerId}
+                            aria-describedby={
+                              unitWarning === null ? unitId : `${unitId} ${warningId}`
+                            }
+                            aria-invalid={Number.isNaN(parsePtNumber(row.value)) ? true : undefined}
+                            value={row.value}
+                            onChange={(event) => {
+                              updateRow(code, { value: event.target.value });
+                            }}
+                            className="w-20 rounded-lg border border-neutral-200 bg-white px-1.5 py-1 text-right text-xs tabular-nums focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
+                          />
+                        )}
+                        {analyte.valueType === "QUANTITY" && (
+                          <span id={unitId} className="text-xs text-neutral-700">
+                            {labUnitLabel(analyte.unit)}
                           </span>
-                        </span>
+                        )}
+                        {isCriticalInterpretation(interpretation) && <CriticalBadge />}
+                        {arrow !== null && (
+                          <span className="font-bold text-warning-800">
+                            <span aria-hidden="true">{arrow}</span>
+                            <span className="sr-only">
+                              {arrow === "↑" ? "Acima da referência" : "Abaixo da referência"}
+                            </span>
+                          </span>
+                        )}
+                        {arrow === null && interpretation === "ABNORMAL" && (
+                          <span className="rounded-full border border-warning-300 bg-warning-50 px-1.5 text-xs font-semibold text-warning-900">
+                            Alterado
+                          </span>
+                        )}
+                      </div>
+                      {unitWarning !== null && (
+                        <p id={warningId} className="mt-0.5 text-xs font-medium text-warning-900">
+                          {unitWarning}
+                        </p>
                       )}
-                      {arrow === null && interpretation === "ABNORMAL" && (
-                        <span className="rounded-full border border-warning-300 bg-warning-50 px-1.5 text-[10px] font-semibold text-warning-900">
-                          Alterado
-                        </span>
+                      {unitHint !== null && (
+                        <p className="mt-0.5 text-xs text-neutral-700">{unitHint}</p>
                       )}
-                    </div>
-                    {unitWarning !== null && (
-                      <p id={warningId} className="mt-0.5 text-[10px] font-medium text-warning-900">
-                        {unitWarning}
-                      </p>
-                    )}
-                    {unitHint !== null && (
-                      <p className="mt-0.5 text-[10px] text-neutral-900/70">{unitHint}</p>
-                    )}
-                  </td>
-                  <td className="py-1 tabular-nums text-neutral-900/70">
-                    {editRanges && analyte.valueType === "QUANTITY" ? (
-                      <span className="flex items-center gap-1">
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          aria-label={`${analyte.displayPt}: referência mínima`}
-                          value={row.low}
-                          onChange={(event) => {
-                            updateRow(code, { low: event.target.value });
-                          }}
-                          className="w-14 rounded border border-neutral-200 bg-white px-1 py-0.5 text-right text-xs"
-                        />
-                        –
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          aria-label={`${analyte.displayPt}: referência máxima`}
-                          value={row.high}
-                          onChange={(event) => {
-                            updateRow(code, { high: event.target.value });
-                          }}
-                          className="w-14 rounded border border-neutral-200 bg-white px-1 py-0.5 text-right text-xs"
-                        />
-                      </span>
-                    ) : analyte.valueType === "QUANTITY" ? (
-                      rangeLabel(numberOrNull(row.low), numberOrNull(row.high))
-                    ) : (
-                      (initialText(analyte) ?? "—")
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    </td>
+                    <td className="py-1 tabular-nums text-neutral-900/70">
+                      {editRanges && analyte.valueType === "QUANTITY" ? (
+                        <span className="flex items-center gap-1">
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            aria-label={`${analyte.displayPt}: referência mínima`}
+                            value={row.low}
+                            onChange={(event) => {
+                              updateRow(code, { low: event.target.value });
+                            }}
+                            className="w-14 rounded border border-neutral-200 bg-white px-1 py-0.5 text-right text-xs"
+                          />
+                          –
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            aria-label={`${analyte.displayPt}: referência máxima`}
+                            value={row.high}
+                            onChange={(event) => {
+                              updateRow(code, { high: event.target.value });
+                            }}
+                            className="w-14 rounded border border-neutral-200 bg-white px-1 py-0.5 text-right text-xs"
+                          />
+                        </span>
+                      ) : analyte.valueType === "QUANTITY" ? (
+                        rangeLabel(numberOrNull(row.low), numberOrNull(row.high))
+                      ) : (
+                        (initialText(analyte) ?? "—")
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
         {addable.length > 0 && (
           <>
-            <label
-              htmlFor={`${idPrefix}-add`}
-              className="text-[11px] font-semibold text-neutral-900"
-            >
+            <label htmlFor={`${idPrefix}-add`} className="text-sm font-medium text-neutral-800">
               Adicionar analito
             </label>
             <select
@@ -452,43 +460,27 @@ export function ExamResultValuesTable({
             </select>
           </>
         )}
-        <button
-          type="button"
+        <Button
+          size="sm"
+          variant="ghost"
           aria-pressed={editRanges}
           onClick={() => {
             setEditRanges((previous) => !previous);
           }}
-          className="rounded-lg border border-neutral-200 bg-white px-2 py-1 text-[11px] font-semibold text-neutral-900 hover:bg-neutral-50"
         >
           Editar faixas de referência
-        </button>
+        </Button>
       </div>
 
-      {shownError !== null && (
-        <p
-          role="alert"
-          className="rounded-lg border border-danger-300 bg-danger-50 px-2.5 py-1.5 text-xs font-medium text-danger-900"
-        >
-          {shownError}
-        </p>
-      )}
+      {shownError !== null && <InlineAlert tone="error">{shownError}</InlineAlert>}
 
-      <div className="flex items-center justify-end gap-1.5">
-        <button
-          type="button"
-          disabled={isSaving}
-          onClick={onCancel}
-          className="rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-xs font-semibold text-neutral-900 hover:bg-neutral-50 disabled:opacity-60"
-        >
+      <div className="flex items-center justify-end gap-2">
+        <Button size="sm" variant="secondary" disabled={isSaving} onClick={onCancel}>
           Cancelar
-        </button>
-        <button
-          type="submit"
-          disabled={isSaving}
-          className="rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
-        >
+        </Button>
+        <Button size="sm" variant="primary" type="submit" loading={isSaving}>
           {isSaving ? "Salvando..." : confirmingUnits ? "Confirmar e salvar" : "Salvar valores"}
-        </button>
+        </Button>
       </div>
     </form>
   );

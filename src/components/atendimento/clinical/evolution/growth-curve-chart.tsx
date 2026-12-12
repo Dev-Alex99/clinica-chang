@@ -203,7 +203,7 @@ function CurveLegend() {
   return (
     <ul
       aria-label="Legenda da curva de crescimento"
-      className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-neutral-900"
+      className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-900"
     >
       <li className="flex items-center gap-1">
         <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3">
@@ -246,7 +246,7 @@ function CurveTable({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-[11px] text-neutral-900">
+      <table className="w-full text-left text-xs text-neutral-900">
         <caption className="sr-only">{`Valores de ${entry.label} na curva da OMS`}</caption>
         <thead>
           <tr className="border-b border-neutral-200">
@@ -345,7 +345,7 @@ export function GrowthCurveView({ entry, patient, birth }: GrowthCurveViewProps)
       </figure>
       {preterm}
       <CurveTable entry={entry} curve={curve} />
-      <p className="text-[11px] text-neutral-900/70">
+      <p className="text-xs text-neutral-900/70">
         Fonte: OMS, Child Growth Standards (2006) e Growth Reference 5–19 anos (2007). Pendente de
         validação clínica.
       </p>

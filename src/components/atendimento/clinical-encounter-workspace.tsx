@@ -10,7 +10,6 @@ import { outcomeForStatus } from "@/lib/client/use-draft-autosave";
 import type { PersistOutcome, SaveTrigger } from "@/lib/client/use-draft-autosave";
 import { usePersistedFlag } from "@/lib/client/use-persisted-flag";
 import { patientDisplayName } from "@/lib/patients/patient-display-name";
-import { Button } from "@/components/ui/button";
 import { AddendumSection, SignedRecordBanner } from "./clinical/addendum-section";
 import {
   clinicalRecordListResponseSchema,
@@ -19,7 +18,7 @@ import {
   specialtyFormMismatchResponseSchema,
   UNEXPECTED_RESPONSE_MESSAGE,
 } from "./clinical/api-schemas";
-import { ContextSidebar } from "./clinical/context-sidebar";
+import { ContextSidebar, ShowSidebarButton } from "./clinical/context-sidebar";
 import { SpecialtyCopyForwardStrip } from "./clinical/copy-forward-controls";
 import { uneditedCopiedSections } from "./clinical/copy-forward-draft";
 import type { ContextSidebarHandle } from "./clinical/context-sidebar";
@@ -114,6 +113,9 @@ function EncounterWorkspace({
 
   const [isSidebarCollapsed, setSidebarCollapsed] = usePersistedFlag(SIDEBAR_COLLAPSED_KEY);
   const sidebarRef = useRef<ContextSidebarHandle | null>(null);
+  const collapseSidebar = useCallback((): void => {
+    setSidebarCollapsed(true);
+  }, [setSidebarCollapsed]);
   useWorkspaceShortcuts(
     (type) => {
       setSidebarCollapsed(false);
@@ -488,22 +490,17 @@ function EncounterWorkspace({
         />
       )}
 
-      <div className="-my-2 hidden justify-end lg:flex">
-        <Button
-          size="sm"
-          variant="ghost"
-          aria-controls={CONTEXT_SIDEBAR_ID}
-          aria-expanded={!isSidebarCollapsed}
-          onClick={() => setSidebarCollapsed(!isSidebarCollapsed)}
-        >
-          {isSidebarCollapsed ? "Mostrar painel" : "Recolher painel"}
-        </Button>
-      </div>
+      {isSidebarCollapsed && (
+        <ShowSidebarButton
+          sidebarId={CONTEXT_SIDEBAR_ID}
+          onShow={() => setSidebarCollapsed(false)}
+        />
+      )}
 
       {/* From `lg` (tablet landscape) up: form 8/12 beside the sidebar; below it, the sidebar goes under. */}
       <div className="grid items-start gap-4 lg:grid-cols-12">
         <div
-          className={`min-w-0 space-y-4 ${isSidebarCollapsed ? "lg:col-span-12" : "lg:col-span-8"}`}
+          className={`min-w-0 space-y-4 ${isSidebarCollapsed ? "lg:col-span-12" : "lg:col-span-7 xl:col-span-8"}`}
         >
           {isSigned && record !== null && <SignedRecordBanner record={record} />}
 
@@ -590,6 +587,7 @@ function EncounterWorkspace({
           encounterId={encounter.id}
           clinicalRecordId={record?.id ?? null}
           collapsed={isSidebarCollapsed}
+          onCollapse={collapseSidebar}
           canInsertToSoap={canEditDraft}
           onInsertToSoap={handleInsertExamToSoap}
         />

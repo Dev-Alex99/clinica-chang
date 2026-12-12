@@ -83,13 +83,13 @@ export function ExternalExamResultEditor({
       aria-labelledby={`${idPrefix}-title`}
       className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50 p-2.5"
     >
-      <h4 id={`${idPrefix}-title`} className="text-[11px] font-bold text-neutral-900">
+      <h4 id={`${idPrefix}-title`} className="text-xs font-bold text-neutral-900">
         Registrar resultado externo
       </h4>
       <div>
         <label
           htmlFor={`${idPrefix}-exam`}
-          className="mb-0.5 block text-[11px] font-semibold text-neutral-900"
+          className="mb-0.5 block text-sm font-medium text-neutral-800"
         >
           Exame trazido pelo paciente *
         </label>

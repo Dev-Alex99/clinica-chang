@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { InlineAlert } from "@/components/ui/inline-alert";
 import { CONTROLLED_FORM_LABELS_PT } from "@/lib/catalogs/controlled-substances";
 import type { ControlledPrescriptionForm } from "@/lib/catalogs/controlled-substances";
 import { classifyPrescribedMedication } from "@/lib/catalogs/medication-classification";
@@ -29,12 +31,9 @@ export function OutOfCatalogNotice({
     return null;
   }
   return (
-    <p
-      role="status"
-      className="rounded-lg border border-warning-300 bg-warning-50 px-2.5 py-1.5 text-[11px] font-medium text-warning-900"
-    >
+    <InlineAlert tone="warning">
       {OUT_OF_CATALOG_WARNING} ({unrecognized.join(", ")})
-    </p>
+    </InlineAlert>
   );
 }
 
@@ -105,23 +104,23 @@ export function ControlledPrescriptionBlockedNotice({
   }
 
   return (
-    <div
-      role="alert"
-      aria-label="Receita bloqueada pela Portaria 344"
-      className="space-y-2 rounded-lg border border-danger-300 bg-danger-50 px-3 py-2 text-xs text-danger-900"
-    >
-      <p className="font-medium">{block.message}</p>
-      <button
-        type="button"
-        disabled={saving}
-        onClick={() => {
-          void registerInPatientList();
-        }}
-        className="rounded-lg border border-danger-400 bg-white px-2.5 py-1 text-[11px] font-semibold text-danger-800 transition-colors hover:bg-danger-100 disabled:opacity-60"
-      >
-        Registrar medicação prescrita em talonário
-      </button>
-      {error !== null && <p className="font-semibold">{error}</p>}
-    </div>
+    <section aria-label="Receita bloqueada pela Portaria 344">
+      <InlineAlert tone="error" title="Receita bloqueada (Portaria 344/98)">
+        <p>{block.message}</p>
+        <div className="mt-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={saving}
+            onClick={() => {
+              void registerInPatientList();
+            }}
+          >
+            Registrar medicação prescrita em talonário
+          </Button>
+        </div>
+        {error !== null && <p className="mt-2 font-semibold">{error}</p>}
+      </InlineAlert>
+    </section>
   );
 }
