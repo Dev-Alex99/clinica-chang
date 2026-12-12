@@ -39,7 +39,7 @@ export function ReportedAllergiesGroup({
     >
       <span
         id={labelId}
-        className="py-0.5 text-[11px] font-bold uppercase tracking-wide text-warning-800"
+        className="py-0.5 text-xs font-bold uppercase tracking-wide text-warning-800"
       >
         {REPORTED_ALLERGIES_LABEL}
       </span>
@@ -56,7 +56,7 @@ export function ReportedAllergiesGroup({
               onClick={() => {
                 onRegister(report);
               }}
-              className="min-h-7 rounded-md bg-danger-700 px-2 text-[11px] font-semibold text-white hover:bg-danger-800 disabled:opacity-50"
+              className="min-h-7 rounded-md bg-danger-700 px-2 text-xs font-semibold text-white hover:bg-danger-800 disabled:opacity-50"
             >
               Registrar alergia
             </button>
@@ -66,7 +66,7 @@ export function ReportedAllergiesGroup({
               onClick={() => {
                 onDismiss(report);
               }}
-              className="min-h-7 rounded-md border border-warning-400 bg-white px-2 text-[11px] font-semibold text-warning-900 hover:bg-warning-100 disabled:opacity-50"
+              className="min-h-7 rounded-md border border-warning-400 bg-white px-2 text-xs font-semibold text-warning-900 hover:bg-warning-100 disabled:opacity-50"
             >
               Descartar
             </button>

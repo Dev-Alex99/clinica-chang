@@ -187,7 +187,7 @@ export function VoiceDictationButton({
       aria-label={effectiveAriaLabel}
       aria-pressed={isListening}
       title={isListening ? "Clique para encerrar o ditado (pt-BR)" : "Ditado por voz (pt-BR)"}
-      className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-accent ${
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-accent ${
         isListening
           ? "border-danger-300 bg-danger-50 text-danger-800 hover:bg-danger-100"
           : "border-neutral-200 bg-neutral-50 text-primary-700 hover:border-primary-300 hover:bg-primary-50 hover:text-neutral-900"

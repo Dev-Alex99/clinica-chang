@@ -103,7 +103,7 @@ export function ConfirmAllergyReportForm({
       }}
       className="mt-2 rounded-xl border border-danger-200 bg-white p-2.5"
     >
-      <p id={introId} className="text-[11px] text-warning-900">
+      <p id={introId} className="text-xs text-warning-900">
         Relato do paciente: “{report.reportedText}”. Ajuste a substância antes de salvar e registre
         uma alergia para cada substância relatada.
       </p>
@@ -112,7 +112,7 @@ export function ConfirmAllergyReportForm({
           key={row.key}
           className="mt-2 grid gap-2 border-t border-danger-100 pt-1.5 first-of-type:border-t-0 sm:grid-cols-2 lg:grid-cols-12"
         >
-          <legend className="text-[11px] font-bold uppercase tracking-wide text-danger-800">
+          <legend className="text-xs font-bold uppercase tracking-wide text-danger-800">
             Alergia {index + 1}
           </legend>
           <AllergyFields

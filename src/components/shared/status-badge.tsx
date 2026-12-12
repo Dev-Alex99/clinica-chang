@@ -29,7 +29,7 @@ export function CriticalBadge({ className = "" }: { readonly className?: string 
   return (
     <span
       data-status="critical"
-      className={`inline-flex items-center gap-1 rounded-full bg-danger-solid px-1.5 py-px text-[10px] font-bold text-white ${className}`.trim()}
+      className={`inline-flex items-center gap-1 rounded-full bg-danger-solid px-1.5 py-px text-xs font-bold text-white ${className}`.trim()}
     >
       <OctagonAlertIcon className="h-3 w-3 shrink-0" />
       Crítico

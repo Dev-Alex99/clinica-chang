@@ -78,7 +78,7 @@ function mapCatalogAllergenCategory(item: BrAllergenCatalogItem): AllergyCategor
 
 const SELECT_CLASS =
   "w-full rounded-lg border border-neutral-300 bg-white px-2 py-1 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent";
-const LABEL_CLASS = "mb-0.5 block text-[11px] font-semibold text-neutral-900";
+const LABEL_CLASS = "mb-0.5 block text-xs font-semibold text-neutral-900";
 
 interface AllergyFieldsProps {
   readonly draft: AllergyDraft;
@@ -137,12 +137,12 @@ export function AllergyFields({ draft, onChange, autoFocus = false }: AllergyFie
             <div className="flex flex-col gap-0.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate text-xs font-semibold text-neutral-900">{item.name}</span>
-                <span className="shrink-0 rounded bg-primary-50 px-1.5 py-0.5 text-[10px] font-semibold text-primary-700">
+                <span className="shrink-0 rounded bg-primary-50 px-1.5 py-0.5 text-xs font-semibold text-primary-700">
                   {item.category}
                 </span>
               </div>
               {item.defaultReaction !== undefined && (
-                <span className="truncate text-[11px] text-neutral-900/65">
+                <span className="truncate text-xs text-neutral-900/65">
                   Reação típica: {item.defaultReaction}
                 </span>
               )}

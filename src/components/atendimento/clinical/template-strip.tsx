@@ -72,7 +72,7 @@ interface EditingTemplate {
 }
 
 const chipClass =
-  "inline-flex items-center overflow-hidden rounded-lg border border-primary-300 bg-white text-[11px] font-semibold text-neutral-900";
+  "inline-flex items-center overflow-hidden rounded-lg border border-primary-300 bg-white text-xs font-semibold text-neutral-900";
 const chipActionClass =
   "border-l border-neutral-100 px-1.5 py-1 text-neutral-900/60 transition-colors disabled:opacity-50";
 
@@ -167,13 +167,13 @@ function CategoryTemplates({
   return (
     <div className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50/80 p-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-wide text-primary-700">
+        <span className="text-xs font-bold uppercase tracking-wide text-primary-700">
           Modelos Favoritos{templates.length > 0 ? ` (${templates.length})` : ""}
         </span>
         <span className="flex items-center gap-1.5">
           <Link
             href="/atendimento/modelos"
-            className="text-[11px] font-semibold text-primary-700 underline-offset-2 hover:underline"
+            className="text-xs font-semibold text-primary-700 underline-offset-2 hover:underline"
           >
             Meus modelos
           </Link>
@@ -183,7 +183,7 @@ function CategoryTemplates({
               setShowSaveTemplateForm((prev) => !prev);
               onError(null);
             }}
-            className="rounded-md border border-primary-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-50 hover:text-neutral-900"
+            className="rounded-md border border-primary-300 bg-white px-2 py-0.5 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50 hover:text-neutral-900"
           >
             {showSaveTemplateForm ? "Cancelar" : "Salvar como Modelo"}
           </button>
@@ -235,7 +235,7 @@ function CategoryTemplates({
             }}
             className="w-full rounded-lg border border-neutral-200 px-2.5 py-1 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
           />
-          <label className="flex items-center gap-1.5 text-[11px] text-neutral-900">
+          <label className="flex items-center gap-1.5 text-xs text-neutral-900">
             <input
               type="checkbox"
               checked={editing.replaceContent}
@@ -251,7 +251,7 @@ function CategoryTemplates({
               onClick={() => {
                 setEditing(null);
               }}
-              className="rounded-md border border-neutral-300 px-2 py-0.5 text-[11px] font-semibold text-neutral-900"
+              className="rounded-md border border-neutral-300 px-2 py-0.5 text-xs font-semibold text-neutral-900"
             >
               Cancelar
             </button>
@@ -261,7 +261,7 @@ function CategoryTemplates({
               onClick={() => {
                 void handleSaveEdit(editing);
               }}
-              className="rounded-md bg-primary-600 px-2 py-0.5 text-[11px] font-semibold text-white disabled:opacity-60"
+              className="rounded-md bg-primary-600 px-2 py-0.5 text-xs font-semibold text-white disabled:opacity-60"
             >
               Salvar alterações
             </button>
@@ -270,7 +270,7 @@ function CategoryTemplates({
       )}
 
       {isLoadingTemplates ? (
-        <p className="text-[11px] text-neutral-900/65">Carregando modelos...</p>
+        <p className="text-xs text-neutral-900/65">Carregando modelos...</p>
       ) : templates.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
           {templates.map((tpl) => {
@@ -294,7 +294,7 @@ function CategoryTemplates({
                   </button>
                 )}
                 {tpl.scope === "CLINIC" && (
-                  <span className="mr-1 rounded bg-primary-50 px-1 text-[10px] font-bold uppercase text-primary-700">
+                  <span className="mr-1 rounded bg-primary-50 px-1 text-xs font-bold uppercase text-primary-700">
                     Clínica
                   </span>
                 )}
@@ -329,7 +329,7 @@ function CategoryTemplates({
           })}
         </div>
       ) : (
-        <p className="text-[11px] text-neutral-900/65">
+        <p className="text-xs text-neutral-900/65">
           Nenhum modelo salvo para este tipo de documento.
         </p>
       )}

@@ -66,7 +66,7 @@ export function AnaphylaxisPlanFields({
   return (
     <div className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
       <div>
-        <p className="mb-1 text-[11px] font-semibold text-neutral-900">
+        <p className="mb-1 text-xs font-semibold text-neutral-900">
           Alérgenos a evitar (alergias confirmadas)
         </p>
         {preview.state === "loading" && (
@@ -90,7 +90,7 @@ export function AnaphylaxisPlanFields({
             ))}
           </ul>
         )}
-        <p className="mt-1 text-[11px] text-neutral-900/70">
+        <p className="mt-1 text-xs text-neutral-900/70">
           Alergias suspeitas não entram no plano. Sinais leves e graves, instruções e SAMU 192 são
           impressos automaticamente.
         </p>
@@ -98,7 +98,7 @@ export function AnaphylaxisPlanFields({
       <div>
         <label
           htmlFor="anaphylaxis-rescue"
-          className="mb-1 block text-[11px] font-semibold text-neutral-900"
+          className="mb-1 block text-xs font-semibold text-neutral-900"
         >
           Medicação de resgate *
         </label>
@@ -113,7 +113,7 @@ export function AnaphylaxisPlanFields({
           placeholder="Medicamento, dose, via e quando repetir (ex.: adrenalina autoinjetável IM na face externa da coxa)."
           className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
         />
-        <p className="mt-1 text-[11px] text-neutral-900/70">
+        <p className="mt-1 text-xs text-neutral-900/70">
           O autoinjetor continua sendo prescrito em uma receita; o plano apenas o menciona.
         </p>
       </div>
