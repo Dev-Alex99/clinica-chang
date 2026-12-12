@@ -40,20 +40,17 @@ afterEach(() => {
 });
 
 describe("ClinicalEncounterWorkspace context sidebar (spec 05/10)", () => {
-  it("loads only the open panel on entry, and each other panel the first time it is opened", async () => {
+  it("loads history and documents on entry, and exams the first time the tab is opened", async () => {
     const { user, sidebar } = await openWorkspace();
     await within(sidebar).findByRole("tab", { name: "Histórico (0)" });
+    // Documents is ready at once: a prescription's safety context and favorites cannot lag.
+    await within(sidebar).findByRole("tab", { name: "Documentos (0)" });
 
     expect(requestedUrls()).not.toContain(EXAMS_URL);
-    expect(requestedUrls()).not.toContain(DOCUMENTS_URL);
 
     await user.click(within(sidebar).getByRole("tab", { name: /^Exames/ }));
     await within(sidebar).findByRole("tab", { name: "Exames (0)" });
     expect(requestedUrls()).toContain(EXAMS_URL);
-    expect(requestedUrls()).not.toContain(DOCUMENTS_URL);
-
-    await user.click(within(sidebar).getByRole("tab", { name: /^Documentos/ }));
-    await within(sidebar).findByRole("tab", { name: "Documentos (0)" });
     expect(requestedUrls()).toContain(DOCUMENTS_URL);
   });
 

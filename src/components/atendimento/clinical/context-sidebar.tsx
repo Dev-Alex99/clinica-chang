@@ -110,9 +110,10 @@ function TabCount({ count }: { readonly count: number }) {
 }
 
 /**
- * History, exams, documents and the evolution of observations beside the prontuário. Only
- * "Histórico" loads on entry; every other panel mounts (and fetches) the first time it is opened,
- * then stays mounted so a half-written document survives a change of tab (spec 05/10).
+ * History, exams, documents and the evolution of observations beside the prontuário. "Exames"
+ * and "Evolução" mount (and fetch) the first time they are opened, then stay mounted (spec 05/10).
+ * "Documentos" loads on entry with "Histórico": the prescription's safety context and the doctor's
+ * favorites must be ready when a medication is picked right after opening the tab, or `Alt+R`.
  */
 export const ContextSidebar = memo(function ContextSidebar({
   ref,
@@ -137,7 +138,7 @@ export const ContextSidebar = memo(function ContextSidebar({
 
   const [activeTab, setActiveTab] = useState<ContextSidebarTab>("history");
   const [opened, setOpened] = useState<ReadonlySet<ContextSidebarTab>>(
-    () => new Set<ContextSidebarTab>(["history"]),
+    () => new Set<ContextSidebarTab>(["history", "documents"]),
   );
   const [counts, setCounts] = useState<Readonly<Record<ContextSidebarTab, number | null>>>({
     history: null,
