@@ -1,262 +1,98 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent } from "react";
-import type { PaymentMethod, PaymentStatus } from "@/db/schema/enums";
-import { ModalDialog } from "@/components/shared/modal-dialog";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { CloseIcon, DownloadIcon, PlusIcon } from "@/components/ui/icons";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import { LoadingState } from "@/components/ui/loading-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { Panel } from "@/components/ui/panel";
 import { apiFetch } from "@/lib/client/api-fetch";
-import { formatBrl, formatBrlInput, parseBrlToCents } from "./money-format";
+import { formatLongDatePtBr } from "@/lib/format/dates";
+import { CashierSummary } from "./cashier-summary";
+import {
+  EMPTY_SUMMARY,
+  bahiaDateToInstant,
+  dailyPaymentsResponseSchema,
+  extractApiErrorMessage,
+  getTodayBahiaDate,
+  pricesResponseSchema,
+  readJson,
+  receiptHref,
+} from "./cashier-types";
+import type { DailySummary, PaymentRecord, ServicePrice } from "./cashier-types";
+import { FileLink } from "./file-link";
+import { formatBrl } from "./money-format";
+import { PaymentsTable } from "./payments-table";
+import { PriceList } from "./price-list";
+
+// The dialogs load on first use: the page opens on the day's figures (spec 05, ticket 06).
+const RegisterPaymentDialog = dynamic(
+  () => import("./register-payment-dialog").then((module) => module.RegisterPaymentDialog),
+  { ssr: false },
+);
+const RefundPaymentDialog = dynamic(
+  () => import("./refund-payment-dialog").then((module) => module.RefundPaymentDialog),
+  { ssr: false },
+);
+const PriceEditorDialog = dynamic(
+  () => import("./price-editor-dialog").then((module) => module.PriceEditorDialog),
+  { ssr: false },
+);
 
 export interface FinanceiroClientProps {
   readonly isAdmin: boolean;
 }
 
-interface PaymentRecord {
-  readonly id: string;
-  readonly receiptNumber: string;
-  readonly patientId: string;
-  readonly patientDisplayName: string;
-  readonly appointmentId: string | null;
-  readonly encounterId: string | null;
-  readonly serviceName: string;
-  readonly amountCents: number;
-  readonly paymentMethod: PaymentMethod;
-  readonly status: PaymentStatus;
-  readonly notes: string | null;
-  readonly receivedByUserId: string;
-  readonly receivedByName: string;
-  readonly paidAt: string;
-  readonly cancelledAt: string | null;
-  readonly cancellationReason: string | null;
-  readonly createdAt: string;
-}
-
-interface DailySummary {
-  readonly totalPaidCents: number;
-  readonly countPaid: number;
-  readonly countCancelled: number;
-  readonly byMethod: Readonly<Record<PaymentMethod, number>>;
-}
-
-interface DailyPaymentsResponseData {
-  readonly dateBahia: string;
-  readonly payments: readonly PaymentRecord[];
-  readonly summary: DailySummary;
-}
-
-interface ServicePriceRecord {
-  readonly id: string;
-  readonly name: string;
-  readonly specialtyId: string | null;
-  readonly specialtyName: string | null;
-  readonly amountCents: number;
-  readonly isActive: boolean;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
-
-interface PatientSearchItem {
-  readonly id: string;
-  readonly cpf: string | null;
-  readonly fullName: string;
-  readonly socialName: string | null;
-  readonly phone: string;
-}
-
-interface ApiErrorPayload {
-  readonly error?: {
-    readonly code?: string;
-    readonly message?: string;
-    readonly details?: readonly {
-      readonly path?: string;
-      readonly message?: string;
-    }[];
-  };
-}
-
-interface BannerState {
-  readonly tone: "success" | "error";
+interface Notice {
   readonly message: string;
   readonly receiptPaymentId?: string;
-  readonly receiptNumber?: string;
 }
 
-const PAYMENT_METHOD_OPTIONS: readonly {
-  readonly value: PaymentMethod;
-  readonly label: string;
-  readonly shortLabel: string;
-}[] = [
-  { value: "PIX", label: "Pix", shortLabel: "Pix" },
-  { value: "CREDIT_CARD", label: "Cartão Crédito", shortLabel: "Crédito" },
-  { value: "DEBIT_CARD", label: "Cartão Débito", shortLabel: "Débito" },
-  { value: "CASH", label: "Dinheiro", shortLabel: "Dinheiro" },
-  { value: "TRANSFER", label: "Transferência", shortLabel: "Transferência" },
-];
-
-const PAYMENT_METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {
-  PIX: "Pix",
-  CREDIT_CARD: "Cartão Crédito",
-  DEBIT_CARD: "Cartão Débito",
-  CASH: "Dinheiro",
-  TRANSFER: "Transferência",
-};
-
-const EMPTY_SUMMARY: DailySummary = {
-  totalPaidCents: 0,
-  countPaid: 0,
-  countCancelled: 0,
-  byMethod: {
-    PIX: 0,
-    CREDIT_CARD: 0,
-    DEBIT_CARD: 0,
-    CASH: 0,
-    TRANSFER: 0,
-  },
-};
-
-function getTodayBahiaDate(): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Bahia",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-
-  const year = parts.find((part) => part.type === "year")?.value ?? "2026";
-  const month = parts.find((part) => part.type === "month")?.value ?? "01";
-  const day = parts.find((part) => part.type === "day")?.value ?? "01";
-  return `${year}-${month}-${day}`;
-}
-
-function formatTimeBahia(isoDate: string): string {
-  const parsed = new Date(isoDate);
-  if (Number.isNaN(parsed.getTime())) {
-    return "--:--";
-  }
-
-  return new Intl.DateTimeFormat("pt-BR", {
-    timeZone: "America/Bahia",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(parsed);
-}
-
-function formatCpf(cpf: string | null): string | null {
-  if (cpf === null) {
-    return null;
-  }
-  const digits = cpf.replace(/\D/g, "");
-  if (digits.length !== 11) {
-    return cpf;
-  }
-  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
-}
-
-function resolvePatientName(patient: PatientSearchItem): string {
-  const social = patient.socialName?.trim() ?? "";
-  return social.length > 0 ? social : patient.fullName.trim();
-}
-
-function extractApiErrorMessage(payload: unknown, fallback: string): string {
-  if (typeof payload !== "object" || payload === null) {
-    return fallback;
-  }
-  const typed = payload as ApiErrorPayload;
-  const firstDetail = typed.error?.details?.[0]?.message;
-  if (typeof firstDetail === "string" && firstDetail.trim().length > 0) {
-    return firstDetail;
-  }
-  if (typeof typed.error?.message === "string" && typed.error.message.trim().length > 0) {
-    return typed.error.message;
-  }
-  return fallback;
-}
+type OpenDialog =
+  | { readonly kind: "register"; readonly prefill: ServicePrice | null }
+  | { readonly kind: "refund"; readonly payment: PaymentRecord }
+  | { readonly kind: "price"; readonly price: ServicePrice | null }
+  | null;
 
 export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
   const todayBahia = useMemo(() => getTodayBahiaDate(), []);
-  const [selectedDate, setSelectedDate] = useState<string>(todayBahia);
+  const [selectedDate, setSelectedDate] = useState(todayBahia);
 
   const [payments, setPayments] = useState<readonly PaymentRecord[]>([]);
   const [summary, setSummary] = useState<DailySummary>(EMPTY_SUMMARY);
-  const [isLoadingPayments, setIsLoadingPayments] = useState<boolean>(true);
+  const [isLoadingPayments, setIsLoadingPayments] = useState(true);
   const [paymentsError, setPaymentsError] = useState<string | null>(null);
 
-  const [prices, setPrices] = useState<readonly ServicePriceRecord[]>([]);
-  const [isLoadingPrices, setIsLoadingPrices] = useState<boolean>(true);
+  const [prices, setPrices] = useState<readonly ServicePrice[]>([]);
+  const [isLoadingPrices, setIsLoadingPrices] = useState(true);
   const [pricesError, setPricesError] = useState<string | null>(null);
-  const [isPricesOpen, setIsPricesOpen] = useState<boolean>(true);
 
-  const [banner, setBanner] = useState<BannerState | null>(null);
-
-  // Payment creation modal state
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
-  const [patientQuery, setPatientQuery] = useState<string>("");
-  const [patientResults, setPatientResults] = useState<readonly PatientSearchItem[]>([]);
-  const [isSearchingPatients, setIsSearchingPatients] = useState<boolean>(false);
-  const [patientSearchError, setPatientSearchError] = useState<string | null>(null);
-  const [selectedPatient, setSelectedPatient] = useState<PatientSearchItem | null>(null);
-  const [serviceName, setServiceName] = useState<string>("");
-  const [amountInput, setAmountInput] = useState<string>("");
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("PIX");
-  const [notes, setNotes] = useState<string>("");
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [isSubmittingPayment, setIsSubmittingPayment] = useState<boolean>(false);
-
-  // Cancellation modal state
-  const [cancellingPayment, setCancellingPayment] = useState<PaymentRecord | null>(null);
-  const [cancelReason, setCancelReason] = useState<string>("");
-  const [cancelError, setCancelError] = useState<string | null>(null);
-  const [isSubmittingCancel, setIsSubmittingCancel] = useState<boolean>(false);
-
-  // Admin price editor modal state
-  const [isPriceModalOpen, setIsPriceModalOpen] = useState<boolean>(false);
-  const [editingPriceId, setEditingPriceId] = useState<string | null>(null);
-  const [priceNameInput, setPriceNameInput] = useState<string>("");
-  const [priceAmountInput, setPriceAmountInput] = useState<string>("");
-  const [priceIsActive, setPriceIsActive] = useState<boolean>(true);
-  const [priceFormError, setPriceFormError] = useState<string | null>(null);
-  const [isSubmittingPrice, setIsSubmittingPrice] = useState<boolean>(false);
-
-  const patientInputRef = useRef<HTMLInputElement | null>(null);
-
-  const activePrices = useMemo(() => prices.filter((price) => price.isActive), [prices]);
-
-  const cardTotalCents = summary.byMethod.CREDIT_CARD + summary.byMethod.DEBIT_CARD;
-  const isTodaySelected = selectedDate === todayBahia;
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [dialog, setDialog] = useState<OpenDialog>(null);
 
   const loadPayments = useCallback(async (dateValue: string): Promise<void> => {
     setIsLoadingPayments(true);
     setPaymentsError(null);
-
     try {
       const response = await apiFetch(
         `/api/v1/finance/payments?date=${encodeURIComponent(dateValue)}`,
-        {
-          method: "GET",
-          credentials: "same-origin",
-          cache: "no-store",
-        },
+        { method: "GET", credentials: "same-origin", cache: "no-store" },
       );
-
-      const payload: unknown = await response.json();
-      if (!response.ok) {
+      const payload = await readJson(response);
+      const parsed = dailyPaymentsResponseSchema.safeParse(payload);
+      if (!response.ok || !parsed.success) {
         setPaymentsError(
           extractApiErrorMessage(payload, "Não foi possível carregar os pagamentos do dia."),
         );
         return;
       }
-
-      const data = (payload as { data?: DailyPaymentsResponseData }).data;
-      if (data === undefined) {
-        setPaymentsError("Resposta inesperada ao carregar o caixa diário.");
-        return;
-      }
-
-      setPayments(data.payments);
-      setSummary(data.summary);
+      setPayments(parsed.data.data.payments);
+      setSummary(parsed.data.data.summary);
     } catch {
-      setPaymentsError("Falha de conexão ao consultar o caixa diário. Tente novamente.");
+      setPaymentsError("Falha de conexão ao carregar o caixa. Tente novamente.");
     } finally {
       setIsLoadingPayments(false);
     }
@@ -265,24 +101,21 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
   const loadPrices = useCallback(async (): Promise<void> => {
     setIsLoadingPrices(true);
     setPricesError(null);
-
     try {
       const response = await apiFetch("/api/v1/finance/prices", {
         method: "GET",
         credentials: "same-origin",
         cache: "no-store",
       });
-
-      const payload: unknown = await response.json();
-      if (!response.ok) {
+      const payload = await readJson(response);
+      const parsed = pricesResponseSchema.safeParse(payload);
+      if (!response.ok || !parsed.success) {
         setPricesError(
           extractApiErrorMessage(payload, "Não foi possível carregar a tabela de preços."),
         );
         return;
       }
-
-      const data = (payload as { data?: readonly ServicePriceRecord[] }).data;
-      setPrices(data ?? []);
+      setPrices(parsed.data.data);
     } catch {
       setPricesError("Falha de conexão ao carregar a tabela de preços.");
     } finally {
@@ -298,1334 +131,241 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
     void loadPrices();
   }, [loadPrices]);
 
-  // Debounced patient search inside "+ Registrar Pagamento" modal
-  useEffect(() => {
-    if (!isCreateModalOpen || selectedPatient !== null) {
-      return;
-    }
-
-    const trimmed = patientQuery.trim();
-    if (trimmed.length < 2) {
-      setPatientResults([]);
-      setPatientSearchError(null);
-      setIsSearchingPatients(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      setIsSearchingPatients(true);
-      setPatientSearchError(null);
-
-      void (async () => {
-        try {
-          const response = await apiFetch(
-            `/api/v1/patients?q=${encodeURIComponent(trimmed)}&limit=8`,
-            {
-              method: "GET",
-              credentials: "same-origin",
-              cache: "no-store",
-              signal: controller.signal,
-            },
-          );
-          const payload: unknown = await response.json();
-          if (!response.ok) {
-            setPatientSearchError(
-              extractApiErrorMessage(payload, "Não foi possível buscar pacientes."),
-            );
-            setPatientResults([]);
-            return;
-          }
-
-          const items = (payload as { data?: readonly PatientSearchItem[] }).data ?? [];
-          setPatientResults(items);
-        } catch (error: unknown) {
-          if (error instanceof DOMException && error.name === "AbortError") {
-            return;
-          }
-          setPatientSearchError("Falha de conexão ao buscar pacientes.");
-          setPatientResults([]);
-        } finally {
-          setIsSearchingPatients(false);
-        }
-      })();
-    }, 220);
-
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [isCreateModalOpen, patientQuery, selectedPatient]);
-
-  function openCreatePaymentModal(prefillPrice?: ServicePriceRecord): void {
-    setSelectedPatient(null);
-    setPatientQuery("");
-    setPatientResults([]);
-    setPatientSearchError(null);
-    setServiceName(prefillPrice !== undefined ? prefillPrice.name : "");
-    setAmountInput(prefillPrice !== undefined ? formatBrlInput(prefillPrice.amountCents) : "");
-    setPaymentMethod("PIX");
-    setNotes("");
-    setCreateError(null);
-    setIsCreateModalOpen(true);
-
-    window.setTimeout(() => {
-      patientInputRef.current?.focus();
-    }, 40);
-  }
-
-  function handleSelectQuickPrice(price: ServicePriceRecord): void {
-    setServiceName(price.name);
-    setAmountInput(formatBrlInput(price.amountCents));
-    setCreateError(null);
-  }
-
-  async function handleCreatePaymentSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    setCreateError(null);
-
-    if (selectedPatient === null) {
-      setCreateError("Selecione um paciente para registrar o pagamento.");
-      return;
-    }
-
-    const trimmedService = serviceName.trim();
-    if (trimmedService.length < 2) {
-      setCreateError("Informe a descrição do serviço (mínimo 2 caracteres).");
-      return;
-    }
-
-    const amountCents = parseBrlToCents(amountInput);
-    if (amountCents === null) {
-      setCreateError("Informe um valor válido em reais (ex.: 150,00).");
-      return;
-    }
-
-    setIsSubmittingPayment(true);
-    try {
-      const response = await apiFetch("/api/v1/finance/payments", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          patientId: selectedPatient.id,
-          serviceName: trimmedService,
-          amountCents,
-          paymentMethod,
-          notes: notes.trim().length > 0 ? notes.trim() : null,
-        }),
-      });
-
-      const payload: unknown = await response.json();
-      if (!response.ok) {
-        setCreateError(extractApiErrorMessage(payload, "Não foi possível registrar o pagamento."));
-        return;
-      }
-
-      const created = (payload as { data?: PaymentRecord }).data;
-      setIsCreateModalOpen(false);
-      setBanner(
-        created !== undefined
-          ? {
-              tone: "success",
-              message: `Pagamento ${created.receiptNumber} registrado (${formatBrl(created.amountCents)}).`,
-              receiptPaymentId: created.id,
-              receiptNumber: created.receiptNumber,
-            }
-          : {
-              tone: "success",
-              message: "Pagamento registrado com sucesso.",
-            },
-      );
-
-      const currentToday = getTodayBahiaDate();
-      if (selectedDate !== currentToday) {
-        setSelectedDate(currentToday);
-      } else {
-        await loadPayments(selectedDate);
-      }
-    } catch {
-      setCreateError("Falha de conexão ao salvar o pagamento. Tente novamente.");
-    } finally {
-      setIsSubmittingPayment(false);
-    }
-  }
-
-  function openCancelModal(payment: PaymentRecord): void {
-    setCancellingPayment(payment);
-    setCancelReason("");
-    setCancelError(null);
-  }
-
-  async function handleCancelPaymentSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    if (cancellingPayment === null) {
-      return;
-    }
-
-    const trimmedReason = cancelReason.trim();
-    if (trimmedReason.length < 3) {
-      setCancelError("Informe o motivo do estorno ou cancelamento (mínimo 3 caracteres).");
-      return;
-    }
-
-    setCancelError(null);
-    setIsSubmittingCancel(true);
-
-    try {
-      const response = await apiFetch(
-        `/api/v1/finance/payments/${encodeURIComponent(cancellingPayment.id)}`,
-        {
-          method: "PATCH",
-          credentials: "same-origin",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ reason: trimmedReason }),
-        },
-      );
-
-      const payload: unknown = await response.json();
-      if (!response.ok) {
-        setCancelError(extractApiErrorMessage(payload, "Não foi possível cancelar o pagamento."));
-        return;
-      }
-
-      const receiptNum = cancellingPayment.receiptNumber;
-      setCancellingPayment(null);
-      setBanner({
-        tone: "success",
-        message: `Pagamento ${receiptNum} estornado e cancelado com sucesso.`,
-      });
-      await loadPayments(selectedDate);
-    } catch {
-      setCancelError("Falha de conexão ao estornar o pagamento. Tente novamente.");
-    } finally {
-      setIsSubmittingCancel(false);
-    }
-  }
-
-  function openNewPriceModal(): void {
-    setEditingPriceId(null);
-    setPriceNameInput("");
-    setPriceAmountInput("");
-    setPriceIsActive(true);
-    setPriceFormError(null);
-    setIsPriceModalOpen(true);
-  }
-
-  function openEditPriceModal(price: ServicePriceRecord): void {
-    setEditingPriceId(price.id);
-    setPriceNameInput(price.name);
-    setPriceAmountInput(formatBrlInput(price.amountCents));
-    setPriceIsActive(price.isActive);
-    setPriceFormError(null);
-    setIsPriceModalOpen(true);
-  }
-
-  async function handleSavePriceSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    setPriceFormError(null);
-
-    const trimmedName = priceNameInput.trim();
-    if (trimmedName.length < 2) {
-      setPriceFormError("Informe o nome do serviço (mínimo 2 caracteres).");
-      return;
-    }
-
-    const amountCents = parseBrlToCents(priceAmountInput);
-    if (amountCents === null) {
-      setPriceFormError("Informe um valor válido em reais (ex.: 180,00).");
-      return;
-    }
-
-    setIsSubmittingPrice(true);
-    try {
-      const body: {
-        id?: string;
-        name: string;
-        amountCents: number;
-        isActive: boolean;
-      } = {
-        name: trimmedName,
-        amountCents,
-        isActive: priceIsActive,
-      };
-      if (editingPriceId !== null) {
-        body.id = editingPriceId;
-      }
-
-      const response = await apiFetch("/api/v1/finance/prices", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-      });
-
-      const payload: unknown = await response.json();
-      if (!response.ok) {
-        setPriceFormError(
-          extractApiErrorMessage(payload, "Não foi possível salvar o serviço na tabela."),
-        );
-        return;
-      }
-
-      setIsPriceModalOpen(false);
-      setBanner({
-        tone: "success",
-        message:
-          editingPriceId !== null
-            ? `Serviço "${trimmedName}" atualizado na tabela de preços.`
-            : `Serviço "${trimmedName}" adicionado à tabela de preços.`,
-      });
-      await loadPrices();
-    } catch {
-      setPriceFormError("Falha de conexão ao salvar o serviço. Tente novamente.");
-    } finally {
-      setIsSubmittingPrice(false);
-    }
-  }
-
-  const csvExportHref = `/api/v1/finance/payments?date=${encodeURIComponent(selectedDate)}&format=csv`;
+  const activePrices = useMemo(() => prices.filter((price) => price.isActive), [prices]);
   const visiblePrices = isAdmin ? prices : activePrices;
+  const isToday = selectedDate === todayBahia;
+  const longDate = formatLongDatePtBr(bahiaDateToInstant(selectedDate), "sentence-start");
+  const csvHref = `/api/v1/finance/payments?date=${encodeURIComponent(selectedDate)}&format=csv`;
+
+  function openRegister(prefill: ServicePrice | null = null): void {
+    setDialog({ kind: "register", prefill });
+  }
+
+  function handleRegistered(payment: PaymentRecord): void {
+    setDialog(null);
+    setNotice({
+      message: `Pagamento ${payment.receiptNumber} registrado (${formatBrl(payment.amountCents)}).`,
+      receiptPaymentId: payment.id,
+    });
+    // A payment is always recorded today: show today's cashier.
+    const today = getTodayBahiaDate();
+    if (selectedDate === today) {
+      void loadPayments(today);
+    } else {
+      setSelectedDate(today);
+    }
+  }
+
+  function handleRefunded(payment: PaymentRecord): void {
+    setDialog(null);
+    setNotice({ message: `Pagamento ${payment.receiptNumber} estornado.` });
+    void loadPayments(selectedDate);
+  }
+
+  function handlePriceSaved(name: string, isNew: boolean): void {
+    setDialog(null);
+    setNotice({
+      message: isNew
+        ? `Serviço "${name}" adicionado à tabela de preços.`
+        : `Serviço "${name}" atualizado.`,
+    });
+    void loadPrices();
+  }
 
   return (
-    <div className="space-y-4">
-      {/* Compact Top Bar */}
-      <section className="rounded-xl border border-neutral-200 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(20,26,24,0.04)]">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-lg font-bold tracking-tight text-neutral-900">Caixa Particular</h1>
-
-            <div className="flex items-center gap-1.5">
-              <label htmlFor="caixa-date-picker" className="sr-only">
-                Data do caixa (horário da Bahia)
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Caixa"
+        description={isToday ? `${longDate} · hoje` : longDate}
+        actions={
+          <>
+            <div className="flex items-center gap-1">
+              <label htmlFor="cashier-date" className="sr-only">
+                Data do caixa
               </label>
               <input
-                id="caixa-date-picker"
+                id="cashier-date"
                 type="date"
                 value={selectedDate}
                 onChange={(event) => {
-                  const nextDate = event.target.value;
-                  if (nextDate.length === 10) {
-                    setSelectedDate(nextDate);
-                  }
+                  if (event.target.value.length === 10) setSelectedDate(event.target.value);
                 }}
-                className="min-h-9 rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-sm font-medium tabular-nums text-neutral-900 transition-colors hover:border-primary-300 focus:border-primary-600 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/30"
+                className="h-10 rounded-md border border-neutral-300 bg-white px-3 text-sm tabular-nums text-neutral-900 focus-visible:border-primary-600 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-600 pointer-coarse:min-h-11"
               />
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedDate(todayBahia);
-                }}
-                disabled={isTodaySelected}
-                className="inline-flex min-h-9 items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-primary-700 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-default disabled:border-neutral-100 disabled:bg-neutral-50 disabled:text-neutral-900/45"
-              >
-                Hoje
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={csvExportHref}
-              download
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-sm font-semibold text-neutral-900 transition-colors hover:border-primary-300 hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-            >
-              <svg
-                aria-hidden="true"
-                className="h-4 w-4 text-primary-700"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              <span>Exportar CSV (Excel)</span>
-            </a>
-
-            <button
-              type="button"
-              onClick={() => {
-                openCreatePaymentModal();
-              }}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary-600 px-3.5 py-1.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1"
-            >
-              <svg
-                aria-hidden="true"
-                className="h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <line x1="12" y1="5" x2="12" y2="19" />
-                <line x1="5" y1="12" x2="19" y2="12" />
-              </svg>
-              <span>Registrar Pagamento</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Feedback Banner */}
-      {banner !== null && (
-        <div
-          role={banner.tone === "error" ? "alert" : "status"}
-          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm ${
-            banner.tone === "success"
-              ? "border-primary-300 bg-primary-50 text-neutral-900"
-              : "border-danger-200 bg-danger-50 text-danger-900"
-          }`}
-        >
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-medium">{banner.message}</span>
-            {banner.receiptPaymentId !== undefined && (
-              <a
-                href={`/api/v1/finance/payments/${encodeURIComponent(banner.receiptPaymentId)}/receipt`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-md border border-primary-600/30 bg-white px-2.5 py-1 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-600 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-              >
-                <span>Abrir Recibo PDF</span>
-              </a>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setBanner(null);
-            }}
-            aria-label="Fechar aviso"
-            className="rounded-md p-1 text-neutral-900/70 transition-colors hover:bg-white/70 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-          >
-            <svg
-              aria-hidden="true"
-              className="h-4 w-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        </div>
-      )}
-
-      {/* Compact Daily Summary Strip */}
-      <section
-        aria-label="Resumo financeiro do dia"
-        className="grid grid-cols-2 overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-[0_1px_2px_rgba(20,26,24,0.04)] sm:grid-cols-3 lg:grid-cols-5"
-      >
-        <div className="border-b border-r border-neutral-100 bg-primary-50/65 px-4 py-3 sm:border-b-0">
-          <p className="text-xs font-semibold text-primary-700">Total Recebido (R$)</p>
-          <p className="mt-1 text-xl font-bold tabular-nums tracking-tight text-neutral-900">
-            {formatBrl(summary.totalPaidCents)}
-          </p>
-          {summary.byMethod.TRANSFER > 0 && (
-            <p className="mt-0.5 text-xs tabular-nums text-neutral-900/70">
-              Transferência: {formatBrl(summary.byMethod.TRANSFER)}
-            </p>
-          )}
-        </div>
-
-        <div className="border-b border-neutral-100 px-4 py-3 sm:border-b-0 sm:border-r">
-          <p className="text-xs font-semibold text-neutral-900/70">Pix</p>
-          <p className="mt-1 text-lg font-bold tabular-nums text-neutral-900">
-            {formatBrl(summary.byMethod.PIX)}
-          </p>
-        </div>
-
-        <div className="border-b border-r border-neutral-100 px-4 py-3 sm:border-b-0">
-          <p className="text-xs font-semibold text-neutral-900/70">Cartão (Créd/Déb)</p>
-          <p className="mt-1 text-lg font-bold tabular-nums text-neutral-900">
-            {formatBrl(cardTotalCents)}
-          </p>
-          {cardTotalCents > 0 && (
-            <p className="mt-0.5 text-[11px] tabular-nums text-neutral-900/65">
-              Créd {formatBrl(summary.byMethod.CREDIT_CARD)} · Déb{" "}
-              {formatBrl(summary.byMethod.DEBIT_CARD)}
-            </p>
-          )}
-        </div>
-
-        <div className="border-b border-neutral-100 px-4 py-3 sm:border-b-0 lg:border-r">
-          <p className="text-xs font-semibold text-neutral-900/70">Dinheiro</p>
-          <p className="mt-1 text-lg font-bold tabular-nums text-neutral-900">
-            {formatBrl(summary.byMethod.CASH)}
-          </p>
-        </div>
-
-        <div className="col-span-2 px-4 py-3 sm:col-span-1">
-          <p className="text-xs font-semibold text-neutral-900/70">Atendimentos Pagos</p>
-          <div className="mt-1 flex items-baseline gap-2">
-            <p className="text-lg font-bold tabular-nums text-neutral-900">{summary.countPaid}</p>
-            {summary.countCancelled > 0 && (
-              <span className="text-xs font-medium tabular-nums text-danger-700">
-                ({summary.countCancelled}{" "}
-                {summary.countCancelled === 1 ? "estornado" : "estornados"})
-              </span>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Main Operate Grid: Daily Payments Table + Price Table */}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-        {/* Pagamentos do Dia */}
-        <section className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-[0_1px_2px_rgba(20,26,24,0.04)] lg:col-span-8">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 px-4 py-3">
-            <h2 className="text-sm font-bold text-neutral-900">Pagamentos do Dia</h2>
-            <span className="text-xs font-medium tabular-nums text-neutral-900/65">
-              {payments.length} {payments.length === 1 ? "lançamento" : "lançamentos"}
-            </span>
-          </div>
-
-          {paymentsError !== null ? (
-            <div className="flex flex-col items-start gap-3 px-4 py-6">
-              <p className="text-sm font-medium text-danger-800">{paymentsError}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  void loadPayments(selectedDate);
-                }}
-                className="inline-flex min-h-9 items-center rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-900 transition-colors hover:bg-primary-50"
-              >
-                Tentar novamente
-              </button>
-            </div>
-          ) : isLoadingPayments ? (
-            <div className="space-y-2.5 px-4 py-5">
-              {[0, 1, 2, 3].map((rowIndex) => (
-                <div key={rowIndex} className="h-10 animate-pulse rounded-lg bg-primary-50/70" />
-              ))}
-            </div>
-          ) : payments.length === 0 ? (
-            <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-              <p className="text-sm font-semibold text-neutral-900">
-                Nenhum pagamento registrado nesta data
-              </p>
-              <p className="mt-1 max-w-sm text-xs text-neutral-900/70">
-                Lance um recebimento particular para emitir o recibo em PDF e atualizar o fechamento
-                do caixa.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  openCreatePaymentModal();
-                }}
-                className="mt-4 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-              >
-                <span>+ Registrar Pagamento</span>
-              </button>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-neutral-100 text-left text-sm">
-                <thead>
-                  <tr className="bg-neutral-50 text-xs font-semibold text-neutral-900/75">
-                    <th scope="col" className="whitespace-nowrap px-3.5 py-2.5">
-                      Recibo
-                    </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-2.5">
-                      Hora
-                    </th>
-                    <th scope="col" className="px-3 py-2.5">
-                      Paciente
-                    </th>
-                    <th scope="col" className="px-3 py-2.5">
-                      Serviço
-                    </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-2.5">
-                      Forma
-                    </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">
-                      Valor
-                    </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-2.5">
-                      Status
-                    </th>
-                    <th scope="col" className="whitespace-nowrap px-3.5 py-2.5 text-right">
-                      Ações
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100">
-                  {payments.map((payment) => {
-                    const isCancelled = payment.status === "CANCELLED";
-                    return (
-                      <tr
-                        key={payment.id}
-                        className={`transition-colors ${
-                          isCancelled ? "bg-danger-50/35" : "hover:bg-neutral-50/80"
-                        }`}
-                      >
-                        <td className="whitespace-nowrap px-3.5 py-2.5 font-mono text-xs font-semibold tabular-nums text-neutral-900">
-                          {payment.receiptNumber}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-xs font-medium tabular-nums text-neutral-900/80">
-                          {formatTimeBahia(payment.paidAt)}
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <div className="font-semibold text-neutral-900">
-                            {payment.patientDisplayName}
-                          </div>
-                          {payment.notes !== null && payment.notes.length > 0 && (
-                            <p className="mt-0.5 max-w-[220px] truncate text-xs text-neutral-900/65">
-                              {payment.notes}
-                            </p>
-                          )}
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <div className="text-sm text-neutral-900">{payment.serviceName}</div>
-                          {isCancelled && payment.cancellationReason !== null && (
-                            <p className="mt-0.5 max-w-[240px] text-xs text-danger-700">
-                              Motivo: {payment.cancellationReason}
-                            </p>
-                          )}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-xs font-medium text-neutral-900/85">
-                          {PAYMENT_METHOD_LABELS[payment.paymentMethod]}
-                        </td>
-                        <td
-                          className={`whitespace-nowrap px-3 py-2.5 text-right text-sm font-bold tabular-nums ${
-                            isCancelled ? "text-neutral-900/45 line-through" : "text-neutral-900"
-                          }`}
-                        >
-                          {formatBrl(payment.amountCents)}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2.5">
-                          {isCancelled ? (
-                            <span className="inline-flex items-center rounded-full border border-danger-200 bg-danger-50 px-2 py-0.5 text-xs font-semibold text-danger-800">
-                              Estornado
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center rounded-full border border-success-200 bg-success-50 px-2 py-0.5 text-xs font-semibold text-success-800">
-                              Pago
-                            </span>
-                          )}
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-2.5 text-right">
-                          <div className="inline-flex items-center justify-end gap-1.5">
-                            <a
-                              href={`/api/v1/finance/payments/${encodeURIComponent(payment.id)}/receipt`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-neutral-200 bg-primary-50/60 px-2.5 py-1 text-xs font-semibold text-primary-700 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-                            >
-                              <span>Recibo PDF</span>
-                            </a>
-                            {!isCancelled && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  openCancelModal(payment);
-                                }}
-                                className="inline-flex min-h-8 items-center rounded-md border border-danger-200 bg-white px-2.5 py-1 text-xs font-semibold text-danger-700 transition-colors hover:bg-danger-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-danger-500"
-                              >
-                                Estornar
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-
-        {/* Tabela de Preços Side Column */}
-        <aside className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-[0_1px_2px_rgba(20,26,24,0.04)] lg:col-span-4">
-          <div className="flex items-center justify-between gap-2 border-b border-neutral-100 px-4 py-3">
-            <button
-              type="button"
-              onClick={() => {
-                setIsPricesOpen((prev) => !prev);
-              }}
-              aria-expanded={isPricesOpen}
-              className="inline-flex items-center gap-2 text-left text-sm font-bold text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-            >
-              <span>Tabela de Preços</span>
-              <svg
-                aria-hidden="true"
-                className={`h-4 w-4 text-primary-700 transition-transform ${
-                  isPricesOpen ? "rotate-180" : ""
-                }`}
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
-            </button>
-
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => {
-                  openNewPriceModal();
-                }}
-                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-neutral-200 bg-primary-50/70 px-2.5 py-1 text-xs font-semibold text-primary-700 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-              >
-                <span>+ Novo Serviço</span>
-              </button>
-            )}
-          </div>
-
-          {isPricesOpen && (
-            <div>
-              {pricesError !== null ? (
-                <div className="space-y-2 px-4 py-4">
-                  <p className="text-xs font-medium text-danger-800">{pricesError}</p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void loadPrices();
-                    }}
-                    className="inline-flex min-h-8 items-center rounded-md border border-neutral-200 px-2.5 py-1 text-xs font-semibold text-neutral-900 hover:bg-primary-50"
-                  >
-                    Recarregar
-                  </button>
-                </div>
-              ) : isLoadingPrices ? (
-                <div className="space-y-2 px-4 py-4">
-                  {[0, 1, 2].map((index) => (
-                    <div key={index} className="h-9 animate-pulse rounded-lg bg-primary-50/70" />
-                  ))}
-                </div>
-              ) : visiblePrices.length === 0 ? (
-                <div className="px-4 py-6 text-center">
-                  <p className="text-xs font-medium text-neutral-900/75">
-                    Nenhum serviço cadastrado na tabela de preços.
-                  </p>
-                  <p className="mt-1 text-xs text-neutral-900/60">
-                    Você ainda pode lançar pagamentos informando serviço e valor manualmente.
-                  </p>
-                </div>
-              ) : (
-                <ul className="divide-y divide-neutral-100">
-                  {visiblePrices.map((price) => (
-                    <li
-                      key={price.id}
-                      className={`flex items-center justify-between gap-2 px-4 py-2.5 transition-colors ${
-                        price.isActive ? "hover:bg-neutral-50" : "bg-neutral-50/70 opacity-70"
-                      }`}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate text-sm font-semibold text-neutral-900">
-                            {price.name}
-                          </span>
-                          {!price.isActive && (
-                            <span className="inline-flex shrink-0 rounded-full border border-neutral-300 bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-600">
-                              Inativo
-                            </span>
-                          )}
-                        </div>
-                        {price.specialtyName !== null && (
-                          <p className="truncate text-xs text-neutral-900/65">
-                            {price.specialtyName}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span className="text-sm font-bold tabular-nums text-neutral-900">
-                          {formatBrl(price.amountCents)}
-                        </span>
-                        {price.isActive && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              openCreatePaymentModal(price);
-                            }}
-                            title={`Registrar pagamento de ${price.name}`}
-                            className="inline-flex min-h-7 items-center rounded-md border border-neutral-200 bg-white px-2 py-1 text-xs font-semibold text-primary-700 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-                          >
-                            Cobrar
-                          </button>
-                        )}
-                        {isAdmin && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              openEditPriceModal(price);
-                            }}
-                            className="inline-flex min-h-7 items-center rounded-md border border-neutral-200 bg-white px-2 py-1 text-xs font-semibold text-neutral-900/80 transition-colors hover:bg-primary-50 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-                          >
-                            Editar
-                          </button>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+              {isToday ? null : (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setSelectedDate(todayBahia);
+                  }}
+                >
+                  Hoje
+                </Button>
               )}
             </div>
-          )}
-        </aside>
+            <FileLink href={csvHref} look="secondary" mode="download" icon={<DownloadIcon />}>
+              Exportar CSV
+            </FileLink>
+            <Button
+              variant="primary"
+              icon={<PlusIcon />}
+              onClick={() => {
+                openRegister();
+              }}
+            >
+              Registrar pagamento
+            </Button>
+          </>
+        }
+      />
+
+      {notice === null ? null : (
+        <InlineAlert tone="success">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="min-w-0 flex-1">{notice.message}</span>
+            {notice.receiptPaymentId === undefined ? null : (
+              <FileLink href={receiptHref(notice.receiptPaymentId)} look="ghost" mode="open">
+                Abrir recibo (PDF)
+              </FileLink>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<CloseIcon />}
+              aria-label="Fechar aviso"
+              onClick={() => {
+                setNotice(null);
+              }}
+            >
+              {null}
+            </Button>
+          </div>
+        </InlineAlert>
+      )}
+
+      <CashierSummary summary={summary} />
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-8">
+          <Panel
+            title="Pagamentos do dia"
+            actions={
+              <span className="text-sm tabular-nums text-neutral-600">
+                {payments.length} {payments.length === 1 ? "lançamento" : "lançamentos"}
+              </span>
+            }
+          >
+            {paymentsError !== null ? (
+              <div className="flex flex-col items-start gap-3">
+                <InlineAlert tone="error">{paymentsError}</InlineAlert>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    void loadPayments(selectedDate);
+                  }}
+                >
+                  Tentar novamente
+                </Button>
+              </div>
+            ) : isLoadingPayments ? (
+              <LoadingState label="Carregando pagamentos" rows={4} />
+            ) : payments.length === 0 ? (
+              <EmptyState
+                title="Nenhum pagamento nesta data"
+                description="Use “Registrar pagamento” para lançar um recebimento particular e emitir o recibo em PDF."
+              />
+            ) : (
+              <PaymentsTable
+                caption={`Pagamentos de ${formatLongDatePtBr(bahiaDateToInstant(selectedDate))}`}
+                payments={payments}
+                onRefund={(payment) => {
+                  setDialog({ kind: "refund", payment });
+                }}
+              />
+            )}
+          </Panel>
+        </div>
+
+        <div className="min-w-0 lg:col-span-4">
+          <Panel
+            title="Tabela de preços"
+            actions={
+              isAdmin ? (
+                <Button
+                  size="sm"
+                  icon={<PlusIcon />}
+                  onClick={() => {
+                    setDialog({ kind: "price", price: null });
+                  }}
+                >
+                  Novo serviço
+                </Button>
+              ) : undefined
+            }
+          >
+            {pricesError !== null ? (
+              <div className="flex flex-col items-start gap-3">
+                <InlineAlert tone="error">{pricesError}</InlineAlert>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    void loadPrices();
+                  }}
+                >
+                  Recarregar
+                </Button>
+              </div>
+            ) : isLoadingPrices ? (
+              <LoadingState label="Carregando tabela de preços" rows={3} />
+            ) : visiblePrices.length === 0 ? (
+              <EmptyState
+                title="Nenhum serviço na tabela"
+                description="Ainda é possível registrar pagamentos informando serviço e valor."
+              />
+            ) : (
+              <PriceList
+                prices={visiblePrices}
+                isAdmin={isAdmin}
+                onCharge={(price) => {
+                  openRegister(price);
+                }}
+                onEdit={(price) => {
+                  setDialog({ kind: "price", price });
+                }}
+              />
+            )}
+          </Panel>
+        </div>
       </div>
 
-      {/* Modal: + Registrar Pagamento */}
-      {isCreateModalOpen && (
-        <ModalDialog
-          labelledBy="registrar-pagamento-title"
-          onClose={() => setIsCreateModalOpen(false)}
-          busy={isSubmittingPayment}
-          dismissOnBackdrop
-          className="max-w-xl rounded-xl border-neutral-200"
-        >
-          <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-3.5">
-            <h2 id="registrar-pagamento-title" className="text-base font-bold text-neutral-900">
-              Registrar Pagamento
-            </h2>
-            <button
-              data-dialog-dismiss
-              type="button"
-              disabled={isSubmittingPayment}
-              onClick={() => {
-                setIsCreateModalOpen(false);
-              }}
-              aria-label="Fechar janela"
-              className="rounded-lg p-1.5 text-neutral-900/70 transition-colors hover:bg-primary-50 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-            >
-              <svg
-                aria-hidden="true"
-                className="h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
-          </div>
-
-          <form
-            onSubmit={(event) => {
-              void handleCreatePaymentSubmit(event);
-            }}
-            className="space-y-4 px-5 py-4"
-          >
-            {/* Patient Search */}
-            <div>
-              <label
-                htmlFor="pagamento-paciente-busca"
-                className="block text-xs font-semibold text-neutral-900"
-              >
-                Paciente
-              </label>
-
-              {selectedPatient !== null ? (
-                <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-primary-300 bg-primary-50/70 px-3 py-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-neutral-900">
-                      {resolvePatientName(selectedPatient)}
-                    </p>
-                    <p className="text-xs tabular-nums text-neutral-900/75">
-                      {formatCpf(selectedPatient.cpf) ?? "Sem CPF"} · {selectedPatient.phone}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedPatient(null);
-                      setPatientQuery("");
-                      setPatientResults([]);
-                      window.setTimeout(() => {
-                        patientInputRef.current?.focus();
-                      }, 30);
-                    }}
-                    className="shrink-0 rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-xs font-semibold text-primary-700 hover:bg-primary-50"
-                  >
-                    Trocar
-                  </button>
-                </div>
-              ) : (
-                <div className="mt-1.5 space-y-1.5">
-                  <input
-                    ref={patientInputRef}
-                    id="pagamento-paciente-busca"
-                    type="text"
-                    value={patientQuery}
-                    onChange={(event) => {
-                      setPatientQuery(event.target.value);
-                    }}
-                    placeholder="Buscar por nome ou CPF (mín. 2 letras)..."
-                    autoComplete="off"
-                    className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-900/45 focus:border-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/30"
-                  />
-
-                  {isSearchingPatients && (
-                    <p className="text-xs text-neutral-900/65">Buscando pacientes...</p>
-                  )}
-
-                  {patientSearchError !== null && (
-                    <p className="text-xs font-medium text-danger-700">{patientSearchError}</p>
-                  )}
-
-                  {!isSearchingPatients &&
-                    patientQuery.trim().length >= 2 &&
-                    patientResults.length === 0 &&
-                    patientSearchError === null && (
-                      <p className="text-xs text-neutral-900/65">
-                        Nenhum paciente encontrado para &ldquo;{patientQuery.trim()}&rdquo;.
-                      </p>
-                    )}
-
-                  {patientResults.length > 0 && (
-                    <ul className="max-h-44 divide-y divide-neutral-100 overflow-y-auto rounded-lg border border-neutral-200 bg-white">
-                      {patientResults.map((patient) => (
-                        <li key={patient.id}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedPatient(patient);
-                              setPatientResults([]);
-                              setCreateError(null);
-                            }}
-                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-primary-50/75 focus:bg-primary-50 focus:outline-none"
-                          >
-                            <span className="truncate font-semibold text-neutral-900">
-                              {resolvePatientName(patient)}
-                            </span>
-                            <span className="shrink-0 text-xs tabular-nums text-neutral-900/70">
-                              {formatCpf(patient.cpf) ?? patient.phone}
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Quick Service Picker from Tabela de Preços */}
-            {activePrices.length > 0 && (
-              <div>
-                <span className="block text-xs font-semibold text-neutral-900">
-                  Seleção rápida (Tabela de Preços)
-                </span>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {activePrices.map((price) => {
-                    const isPicked =
-                      serviceName.trim() === price.name &&
-                      amountInput.trim() === formatBrlInput(price.amountCents);
-                    return (
-                      <button
-                        key={price.id}
-                        type="button"
-                        onClick={() => {
-                          handleSelectQuickPrice(price);
-                        }}
-                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 ${
-                          isPicked
-                            ? "border-primary-600 bg-primary-600 text-white"
-                            : "border-neutral-200 bg-neutral-50 text-neutral-900 hover:border-primary-300 hover:bg-primary-50"
-                        }`}
-                      >
-                        <span>{price.name}</span>
-                        <span
-                          className={`tabular-nums ${
-                            isPicked ? "text-primary-50" : "text-primary-700"
-                          }`}
-                        >
-                          {formatBrl(price.amountCents)}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Service Name & Amount */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="sm:col-span-2">
-                <label
-                  htmlFor="pagamento-servico"
-                  className="block text-xs font-semibold text-neutral-900"
-                >
-                  Serviço / Procedimento
-                </label>
-                <input
-                  id="pagamento-servico"
-                  type="text"
-                  required
-                  value={serviceName}
-                  onChange={(event) => {
-                    setServiceName(event.target.value);
-                  }}
-                  placeholder="Ex.: Consulta Clínica Geral"
-                  className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-900/45 focus:border-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/30"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="pagamento-valor"
-                  className="block text-xs font-semibold text-neutral-900"
-                >
-                  Valor (R$)
-                </label>
-                <div className="relative mt-1.5">
-                  <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-neutral-900/60">
-                    R$
-                  </span>
-                  <input
-                    id="pagamento-valor"
-                    type="text"
-                    inputMode="decimal"
-                    required
-                    value={amountInput}
-                    onChange={(event) => {
-                      setAmountInput(event.target.value);
-                    }}
-                    placeholder="150,00"
-                    className="w-full rounded-lg border border-neutral-200 bg-white py-2 pl-9 pr-3 text-right text-sm font-semibold tabular-nums text-neutral-900 placeholder:text-neutral-900/45 focus:border-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/30"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Payment Method Pills */}
-            <div>
-              <span className="block text-xs font-semibold text-neutral-900">
-                Forma de Pagamento
-              </span>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {PAYMENT_METHOD_OPTIONS.map((option) => {
-                  const isSelected = paymentMethod === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => {
-                        setPaymentMethod(option.value);
-                      }}
-                      aria-pressed={isSelected}
-                      className={`inline-flex min-h-9 items-center rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 ${
-                        isSelected
-                          ? "border-primary-600 bg-primary-600 text-white"
-                          : "border-neutral-200 bg-white text-neutral-900 hover:border-primary-300 hover:bg-primary-50"
-                      }`}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Optional Notes */}
-            <div>
-              <label
-                htmlFor="pagamento-observacoes"
-                className="block text-xs font-semibold text-neutral-900"
-              >
-                Observações (opcional)
-              </label>
-              <textarea
-                id="pagamento-observacoes"
-                rows={2}
-                value={notes}
-                onChange={(event) => {
-                  setNotes(event.target.value);
-                }}
-                placeholder="Ex.: Retorno com desconto, comprovante conferido..."
-                className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-900/45 focus:border-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/30"
-              />
-            </div>
-
-            {createError !== null && (
-              <p role="alert" className="text-xs font-semibold text-danger-700">
-                {createError}
-              </p>
-            )}
-
-            <div className="flex items-center justify-end gap-2 border-t border-neutral-100 pt-3.5">
-              <button
-                data-dialog-dismiss
-                type="button"
-                disabled={isSubmittingPayment}
-                onClick={() => {
-                  setIsCreateModalOpen(false);
-                }}
-                className="inline-flex min-h-9 items-center rounded-lg border border-neutral-200 bg-white px-3.5 py-1.5 text-sm font-semibold text-neutral-900 hover:bg-primary-50 disabled:opacity-60"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                disabled={isSubmittingPayment}
-                className="inline-flex min-h-9 items-center rounded-lg bg-primary-600 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {isSubmittingPayment ? "Registrando..." : "Confirmar Pagamento"}
-              </button>
-            </div>
-          </form>
-        </ModalDialog>
-      )}
-
-      {/* Modal: Estornar / Cancelar Pagamento */}
-      {cancellingPayment !== null && (
-        <ModalDialog
-          labelledBy="cancelar-pagamento-title"
-          onClose={() => setCancellingPayment(null)}
-          busy={isSubmittingCancel}
-          dismissOnBackdrop
-          className="max-w-md rounded-xl border-neutral-200"
-        >
-          <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-3.5">
-            <h2 id="cancelar-pagamento-title" className="text-base font-bold text-neutral-900">
-              Estornar / Cancelar Pagamento
-            </h2>
-            <button
-              data-dialog-dismiss
-              type="button"
-              disabled={isSubmittingCancel}
-              onClick={() => {
-                setCancellingPayment(null);
-              }}
-              aria-label="Fechar janela"
-              className="rounded-lg p-1.5 text-neutral-900/70 transition-colors hover:bg-primary-50 hover:text-neutral-900"
-            >
-              <svg
-                aria-hidden="true"
-                className="h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
-          </div>
-
-          <form
-            onSubmit={(event) => {
-              void handleCancelPaymentSubmit(event);
-            }}
-            className="space-y-4 px-5 py-4"
-          >
-            <div className="rounded-lg border border-danger-200 bg-danger-50/70 px-3.5 py-2.5 text-xs text-neutral-900">
-              <div className="flex items-center justify-between font-semibold">
-                <span className="font-mono tabular-nums">{cancellingPayment.receiptNumber}</span>
-                <span className="tabular-nums">{formatBrl(cancellingPayment.amountCents)}</span>
-              </div>
-              <p className="mt-1 text-neutral-900/80">
-                {cancellingPayment.patientDisplayName} — {cancellingPayment.serviceName}
-              </p>
-            </div>
-
-            <div>
-              <label
-                htmlFor="cancelar-motivo"
-                className="block text-xs font-semibold text-neutral-900"
-              >
-                Motivo do estorno / cancelamento
-              </label>
-              <textarea
-                id="cancelar-motivo"
-                rows={3}
-                required
-                value={cancelReason}
-                onChange={(event) => {
-                  setCancelReason(event.target.value);
-                }}
-                placeholder="Informe o motivo do estorno (ex.: lançamento em duplicidade, desistência do paciente)..."
-                className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-900/45 focus:border-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/30"
-              />
-            </div>
-
-            {cancelError !== null && (
-              <p role="alert" className="text-xs font-semibold text-danger-700">
-                {cancelError}
-              </p>
-            )}
-
-            <div className="flex items-center justify-end gap-2 border-t border-neutral-100 pt-3.5">
-              <button
-                data-dialog-dismiss
-                type="button"
-                disabled={isSubmittingCancel}
-                onClick={() => {
-                  setCancellingPayment(null);
-                }}
-                className="inline-flex min-h-9 items-center rounded-lg border border-neutral-200 bg-white px-3.5 py-1.5 text-sm font-semibold text-neutral-900 hover:bg-primary-50 disabled:opacity-60"
-              >
-                Voltar
-              </button>
-              <button
-                type="submit"
-                disabled={isSubmittingCancel}
-                className="inline-flex min-h-9 items-center rounded-lg bg-danger-700 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-danger-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-danger-500 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {isSubmittingCancel ? "Estornando..." : "Confirmar Estorno"}
-              </button>
-            </div>
-          </form>
-        </ModalDialog>
-      )}
-
-      {/* Modal: Admin Tabela de Preços Create/Edit */}
-      {isAdmin && isPriceModalOpen && (
-        <ModalDialog
-          labelledBy="tabela-preco-modal-title"
-          onClose={() => setIsPriceModalOpen(false)}
-          busy={isSubmittingPrice}
-          dismissOnBackdrop
-          className="max-w-md rounded-xl border-neutral-200"
-        >
-          <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-3.5">
-            <h2 id="tabela-preco-modal-title" className="text-base font-bold text-neutral-900">
-              {editingPriceId !== null ? "Editar Serviço" : "Novo Serviço"}
-            </h2>
-            <button
-              data-dialog-dismiss
-              type="button"
-              disabled={isSubmittingPrice}
-              onClick={() => {
-                setIsPriceModalOpen(false);
-              }}
-              aria-label="Fechar janela"
-              className="rounded-lg p-1.5 text-neutral-900/70 transition-colors hover:bg-primary-50 hover:text-neutral-900"
-            >
-              <svg
-                aria-hidden="true"
-                className="h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
-          </div>
-
-          <form
-            onSubmit={(event) => {
-              void handleSavePriceSubmit(event);
-            }}
-            className="space-y-4 px-5 py-4"
-          >
-            <div>
-              <label htmlFor="preco-nome" className="block text-xs font-semibold text-neutral-900">
-                Nome do Serviço
-              </label>
-              <input
-                id="preco-nome"
-                type="text"
-                required
-                value={priceNameInput}
-                onChange={(event) => {
-                  setPriceNameInput(event.target.value);
-                }}
-                placeholder="Ex.: Ultrassonografia Obstétrica"
-                className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-900/45 focus:border-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/30"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="preco-valor" className="block text-xs font-semibold text-neutral-900">
-                Valor Padrão (R$)
-              </label>
-              <div className="relative mt-1.5">
-                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-neutral-900/60">
-                  R$
-                </span>
-                <input
-                  id="preco-valor"
-                  type="text"
-                  inputMode="decimal"
-                  required
-                  value={priceAmountInput}
-                  onChange={(event) => {
-                    setPriceAmountInput(event.target.value);
-                  }}
-                  placeholder="180,00"
-                  className="w-full rounded-lg border border-neutral-200 bg-white py-2 pl-9 pr-3 text-right text-sm font-semibold tabular-nums text-neutral-900 placeholder:text-neutral-900/45 focus:border-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600/30"
-                />
-              </div>
-            </div>
-
-            {editingPriceId !== null && (
-              <label className="flex items-center gap-2 text-sm font-medium text-neutral-900">
-                <input
-                  type="checkbox"
-                  checked={priceIsActive}
-                  onChange={(event) => {
-                    setPriceIsActive(event.target.checked);
-                  }}
-                  className="h-4 w-4 rounded border-neutral-200 text-primary-700 focus:ring-primary-600"
-                />
-                <span>Serviço ativo para seleção rápida no caixa</span>
-              </label>
-            )}
-
-            {priceFormError !== null && (
-              <p role="alert" className="text-xs font-semibold text-danger-700">
-                {priceFormError}
-              </p>
-            )}
-
-            <div className="flex items-center justify-end gap-2 border-t border-neutral-100 pt-3.5">
-              <button
-                data-dialog-dismiss
-                type="button"
-                disabled={isSubmittingPrice}
-                onClick={() => {
-                  setIsPriceModalOpen(false);
-                }}
-                className="inline-flex min-h-9 items-center rounded-lg border border-neutral-200 bg-white px-3.5 py-1.5 text-sm font-semibold text-neutral-900 hover:bg-primary-50 disabled:opacity-60"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                disabled={isSubmittingPrice}
-                className="inline-flex min-h-9 items-center rounded-lg bg-primary-600 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {isSubmittingPrice ? "Salvando..." : "Salvar Serviço"}
-              </button>
-            </div>
-          </form>
-        </ModalDialog>
-      )}
+      {dialog?.kind === "register" ? (
+        <RegisterPaymentDialog
+          prices={activePrices}
+          prefill={dialog.prefill}
+          onClose={() => {
+            setDialog(null);
+          }}
+          onRegistered={handleRegistered}
+        />
+      ) : null}
+      {dialog?.kind === "refund" ? (
+        <RefundPaymentDialog
+          payment={dialog.payment}
+          onClose={() => {
+            setDialog(null);
+          }}
+          onRefunded={handleRefunded}
+        />
+      ) : null}
+      {isAdmin && dialog?.kind === "price" ? (
+        <PriceEditorDialog
+          price={dialog.price}
+          onClose={() => {
+            setDialog(null);
+          }}
+          onSaved={handlePriceSaved}
+        />
+      ) : null}
     </div>
   );
 }

@@ -1,5 +1,4 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ESLint } from "eslint";
@@ -324,22 +323,6 @@ describe("measurement for `pnpm lint:ratchets`", () => {
     );
   }
 
-  /**
-   * A legacy file that still has a recorded `apiJsonCasts` allowance in `ratchets.json`: the
-   * first one listed, so the test follows the list as files drop their casts.
-   */
-  const recordedCasts: unknown = JSON.parse(
-    readFileSync(path.join(repoRoot, "eslint-rules/ratchets.json"), "utf8"),
-  );
-  const legacyCastPath =
-    typeof recordedCasts === "object" &&
-    recordedCasts !== null &&
-    "apiJsonCasts" in recordedCasts &&
-    typeof recordedCasts.apiJsonCasts === "object" &&
-    recordedCasts.apiJsonCasts !== null
-      ? (Object.keys(recordedCasts.apiJsonCasts)[0] ?? "")
-      : "";
-
   const castCode = [
     "type Dto = { readonly id: string };",
     "export async function load(res: Response): Promise<Dto> {",
@@ -348,10 +331,10 @@ describe("measurement for `pnpm lint:ratchets`", () => {
     "",
   ].join("\n");
 
-  it("counts every cast in application code, ignoring the recorded allowances", () => {
-    const source = readFileSync(path.join(repoRoot, legacyCastPath), "utf8");
-
-    expect(measuredRuleIds(legacyCastPath, source)).toContain(API_CAST_RULE);
+  // `apiJsonCasts` in ratchets.json is empty since the cashier dropped the last casts (spec
+  // 05/06): the measurement is checked on application code with no allowance of its own.
+  it("counts every cast in application code", () => {
+    expect(measuredRuleIds("src/components/example/load.ts", castCode)).toContain(API_CAST_RULE);
   });
 
   it("counts nothing where the lint does not apply the rule (e2e, scripts)", () => {
