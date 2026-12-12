@@ -33,6 +33,14 @@ On 2026-12-11, while building the separate commercial landing repository `curade
 - **Assets (`curadesk-landing@ea29c5e`):** `public/brand/curadesk-{mark,mark-dark,mono-mark,lockup,lockup-dark}.svg`, `public/favicon.svg`, `public/apple-touch-icon.png`, and `public/og-image.png`.
 - **Follow-up note:** As of `curadesk-landing@ea29c5e`, the **Abraço CD** mark is live in `curadesk-landing`; `clinica-chang` still carries the earlier archway mark until synced.
 
+### 2026-12-12 — "Abraço CD" replaces the arch in the app (ticket brand/03)
+On 2026-12-12 Alejandro decided to bring the landing's **Abraço CD** symbol (`curadesk-landing@fe50a21`, `public/brand/`) into the app. The entrance arch of the 2026-12-11 entry is history. Palette and typography do not change.
+
+- **Components:** `CuraDeskMark` and `CuraDeskLogo` (`src/components/brand/curadesk-logo.tsx`) draw the landing's geometry: a jade outer ribbon (the C), a lavender inner ribbon (the D) and a central dot. Light: `primary-600` / `accent` / `primary-500`; dark: `primary-500` / `accent` / `primary-300`; mono: `currentColor`, the inner ribbon at 0.4 opacity.
+- **Wordmark:** "CuraDesk" (capital C and D, as on the landing), Sora 600 at 26px, -0.03em tracking, "Cura" in `neutral-950`/`neutral-50` and "Desk" in `primary-600`/`primary-300`. Converted to outlines from `@fontsource-variable/sora` with fontTools (variable font instanced at `wght=600`, GPOS kerning applied), so it renders without the font. Lockup `viewBox` is `0 0 176 48` (the landing's `198` leaves empty space on the right).
+- **Icons:** `src/app/icon.svg` is the landing's `favicon.svg`; `curadesk-logo.test.tsx` fails if it drifts from `CuraDeskMark`. `src/app/apple-icon.png` (180) and `public/icons/icon-{192,512}.png` are the mark at 48% of a `primary-50` tile, like the landing's `apple-touch-icon.png`, which keeps it inside the maskable safe zone. At 16 px the favicon still reads as a ring with a dot.
+- **Consumers:** login, inactivity lock, app header, public pages and the TV panel (`tv-live-display.tsx`, `tv-pairing-screen.tsx`) use the components, so they changed with them.
+
 ## Related Pages
 
 - [Wiki Index](../index.md)

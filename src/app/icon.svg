@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path d="M5 44V25A19 19 0 0 1 43 25V44Z" fill="#028058"/><path d="M17 44V30A7 7 0 0 1 31 30V44Z" fill="#bfb2f9"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" role="img" aria-label="CuraDesk">
+  <title>CuraDesk</title>
+  <path d="M24 7C14.6112 7 7 14.6112 7 24C7 33.3888 14.6112 41 24 41V32.5C19.3056 32.5 15.5 28.6944 15.5 24C15.5 19.3056 19.3056 15.5 24 15.5H37.5C35.2 10.5 30 7 24 7Z" fill="#028058"/>
+  <path d="M24 41C33.3888 41 41 33.3888 41 24C41 21.8 40.55 19.7 39.75 17.8H29.5C31.3 19.3 32.5 21.5 32.5 24C32.5 28.6944 28.6944 32.5 24 32.5V41Z" fill="#bfb2f9"/>
+  <circle cx="24" cy="24" r="4" fill="#009f6e"/>
+</svg>
