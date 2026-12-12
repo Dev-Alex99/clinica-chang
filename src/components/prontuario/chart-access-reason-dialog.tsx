@@ -131,7 +131,7 @@ export function ChartAccessReasonDialog({
                   value={code}
                   checked={reason === code}
                   onChange={() => setReason(code)}
-                  className="h-4 w-4 accent-primary-600"
+                  className="h-4 w-4 shrink-0 accent-primary-600"
                   {...(index === 0 ? { "data-autofocus": true } : {})}
                 />
                 {CHART_ACCESS_REASON_LABELS[code]}
