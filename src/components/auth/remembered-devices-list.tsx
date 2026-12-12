@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useId, useState } from "react";
 import { z } from "zod";
+import { Button } from "@/components/ui/button";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import { LoadingState } from "@/components/ui/loading-state";
 import { apiFetch } from "@/lib/client/api-fetch";
 
 const DEVICES_URL = "/api/auth/mfa/remembered-devices";
@@ -29,9 +32,6 @@ const DATE_FORMAT = new Intl.DateTimeFormat("pt-BR", {
 function formatDate(iso: string): string {
   return DATE_FORMAT.format(new Date(iso));
 }
-
-const SECONDARY_BUTTON_CLASS =
-  "min-h-9 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm font-semibold text-neutral-900 hover:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-not-allowed disabled:opacity-60";
 
 /**
  * "Dispositivos lembrados": the browsers that skip the authenticator code at login for 30 days,
@@ -81,22 +81,19 @@ export function RememberedDevicesList() {
 
   return (
     <section aria-labelledby={headingId} className="mt-4 border-t border-neutral-200 pt-4">
-      <h3 id={headingId} className="text-sm font-bold text-neutral-900">
+      <h3 id={headingId} className="text-sm font-semibold text-neutral-900">
         Dispositivos lembrados
       </h3>
       <p className="mt-1 text-xs text-neutral-600">
         Nestes navegadores o login pede só a senha, por até 30 dias.
       </p>
       {error !== null && (
-        <p
-          role="alert"
-          className="mt-2 rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-sm font-medium text-danger-800"
-        >
-          {error}
-        </p>
+        <div className="mt-2">
+          <InlineAlert tone="error">{error}</InlineAlert>
+        </div>
       )}
       {devices === null && error === null && (
-        <p className="mt-2 text-sm text-neutral-600">Carregando...</p>
+        <LoadingState label="Carregando dispositivos lembrados" rows={1} />
       )}
       {devices?.length === 0 && (
         <p className="mt-2 text-sm text-neutral-600">Nenhum dispositivo lembrado.</p>
@@ -119,25 +116,21 @@ export function RememberedDevicesList() {
                       : `Último uso em ${formatDate(device.lastUsedAt)}`}
                   </p>
                 </div>
-                <button
-                  type="button"
+                <Button
+                  size="sm"
                   disabled={busy}
                   onClick={() => void forget(`${DEVICES_URL}/${device.id}`)}
-                  className={SECONDARY_BUTTON_CLASS}
                 >
                   Esquecer
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void forget(DEVICES_URL)}
-            className={`mt-2 ${SECONDARY_BUTTON_CLASS}`}
-          >
-            Esquecer todos os dispositivos
-          </button>
+          <div className="mt-2">
+            <Button size="sm" disabled={busy} onClick={() => void forget(DEVICES_URL)}>
+              Esquecer todos os dispositivos
+            </Button>
+          </div>
         </>
       )}
     </section>

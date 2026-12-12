@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { MfaEnrollment } from "@/components/auth/mfa-enrollment";
 import { RememberedDevicesList } from "@/components/auth/remembered-devices-list";
-import { ModalDialog } from "@/components/shared/modal-dialog";
+import { Button } from "@/components/ui/button";
+import { DialogFrame } from "@/components/ui/dialog-frame";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import { LoadingState } from "@/components/ui/loading-state";
 import { apiFetch } from "@/lib/client/api-fetch";
 
 const statusResponseSchema = z.object({
@@ -22,7 +25,6 @@ interface MfaSettingsDialogProps {
 
 /** Profile entry point: shows the second-factor status or lets the user enroll voluntarily. */
 export function MfaSettingsDialog({ onClose }: MfaSettingsDialogProps) {
-  const titleId = useId();
   const [status, setStatus] = useState<MfaStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -51,54 +53,37 @@ export function MfaSettingsDialog({ onClose }: MfaSettingsDialogProps) {
   }, []);
 
   return (
-    <ModalDialog
-      labelledBy={titleId}
+    <DialogFrame
+      title="Verificação em duas etapas"
       onClose={onClose}
-      className="max-w-md rounded-2xl border-neutral-200 p-6"
+      actions={
+        status?.enabled === false ? undefined : (
+          <Button data-dialog-dismiss onClick={onClose}>
+            Fechar
+          </Button>
+        )
+      }
     >
-      <h2 id={titleId} className="text-lg font-bold text-neutral-900">
-        Verificação em duas etapas
-      </h2>
-      <div className="mt-3">
-        {loadError !== null && (
-          <p
-            role="alert"
-            className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-sm font-medium text-danger-800"
-          >
-            {loadError}
+      {loadError !== null && <InlineAlert tone="error">{loadError}</InlineAlert>}
+      {status === null && loadError === null && (
+        <LoadingState label="Carregando a verificação em duas etapas" rows={3} />
+      )}
+      {status?.enabled === true && (
+        <div className="flex flex-col gap-4 text-sm text-neutral-700">
+          <InlineAlert tone="success" title="Ativa">
+            O login pede o código do aplicativo autenticador, exceto nos dispositivos lembrados.
+          </InlineAlert>
+          <p>
+            Códigos de recuperação disponíveis:{" "}
+            <strong className="tabular-nums">{status.recoveryCodesRemaining}</strong>.
           </p>
-        )}
-        {status === null && loadError === null && (
-          <p className="text-sm text-neutral-600">Carregando...</p>
-        )}
-        {status?.enabled === true && (
-          <div className="space-y-2 text-sm text-neutral-700">
-            <p className="font-semibold text-success-800">
-              Ativa: o login pede o código do aplicativo autenticador, exceto nos dispositivos
-              lembrados.
-            </p>
-            <p>
-              Códigos de recuperação disponíveis: <strong>{status.recoveryCodesRemaining}</strong>.
-            </p>
-            <p>
-              Perdeu o celular? Peça a um administrador para redefinir sua verificação em duas
-              etapas.
-            </p>
-            <RememberedDevicesList />
-          </div>
-        )}
-        {status?.enabled === false && <MfaEnrollment finishLabel="Concluir" onFinished={onClose} />}
-      </div>
-      <div className="mt-4 flex justify-end">
-        <button
-          type="button"
-          data-dialog-dismiss
-          onClick={onClose}
-          className="min-h-10 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-900 hover:bg-neutral-50"
-        >
-          Fechar
-        </button>
-      </div>
-    </ModalDialog>
+          <p>
+            Perdeu o celular? Peça a um administrador para redefinir sua verificação em duas etapas.
+          </p>
+          <RememberedDevicesList />
+        </div>
+      )}
+      {status?.enabled === false && <MfaEnrollment finishLabel="Concluir" onFinished={onClose} />}
+    </DialogFrame>
   );
 }

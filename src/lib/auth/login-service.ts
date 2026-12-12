@@ -31,8 +31,6 @@ import {
 } from "@/lib/auth/remembered-devices/remembered-device-service";
 import type { RememberedDeviceGrant } from "@/lib/auth/remembered-devices/remembered-device-service";
 
-const DEFAULT_USERNAME_DOMAIN = "clinicachang.cloud";
-
 export const loginBodySchema = z
   .object({
     identifier: z.string().trim().min(1).max(255).optional(),
@@ -51,7 +49,7 @@ export const loginBodySchema = z
       (value.identifier !== undefined && value.identifier.length > 0) ||
       (value.email !== undefined && value.email.length > 0) ||
       value.unlockCurrentSession === true,
-    { message: "Informe um usuário ou e-mail válido." },
+    { message: "Informe um e-mail válido." },
   );
 
 export interface PasswordLoginInput {
@@ -196,23 +194,15 @@ async function findUserByIdentifier(
   db: PlatformDb,
   identifier: string,
 ): Promise<LoginUserRow | undefined> {
-  if (identifier.includes("@")) {
-    const [exactMatch] = await db
-      .select(loginUserColumns)
-      .from(users)
-      .where(sql`lower(${users.email}) = ${identifier}`)
-      .limit(1);
-    return exactMatch;
-  }
-
-  // A bare user name is only a shortcut for the default domain. Matching the local part of any
-  // e-mail would be ambiguous across clinics and would let anyone probe for accounts (spec 02, D2).
-  const [defaultDomainMatch] = await db
+  // Only the full e-mail signs in: a bare user name matches no account. Matching the local part
+  // of an e-mail would be ambiguous across clinics and would let anyone probe for accounts
+  // (spec 02, D2), and the platform has no default domain (spec 05, D-E).
+  const [exactMatch] = await db
     .select(loginUserColumns)
     .from(users)
-    .where(sql`lower(${users.email}) = ${`${identifier}@${DEFAULT_USERNAME_DOMAIN}`}`)
+    .where(sql`lower(${users.email}) = ${identifier}`)
     .limit(1);
-  return defaultDomainMatch;
+  return exactMatch;
 }
 
 type SecondFactorResult =

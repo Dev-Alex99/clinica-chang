@@ -85,7 +85,8 @@ export function phantomTag(): string {
 export function phantomIds(ids: ClinicGraphIds): ClinicGraphIds {
   const phantom: Record<string, string> = {};
   for (const key of Object.keys(ids)) {
-    phantom[key] = generateUuidV7();
+    // An e-mail nobody has: a bare name is refused before any lookup (spec 05, D-E).
+    phantom[key] = key.endsWith("Email") ? `${generateUuidV7()}@fantasma.test` : generateUuidV7();
   }
   return { ...ids, ...phantom };
 }

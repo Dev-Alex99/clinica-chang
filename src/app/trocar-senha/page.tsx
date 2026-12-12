@@ -3,7 +3,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ForcedPasswordChange } from "@/components/layout/forced-password-change";
 import { getMfaStatus } from "@/lib/auth/mfa/mfa-service";
-import { resolveSessionContext, SESSION_COOKIE_NAME } from "@/lib/auth/session";
+import {
+  findSessionIdentity,
+  resolveSessionContext,
+  SESSION_COOKIE_NAME,
+} from "@/lib/auth/session";
 import { getPlatformName } from "@/lib/env";
 
 export function generateMetadata(): Metadata {
@@ -22,10 +26,25 @@ export default async function ChangeRequiredPasswordPage() {
   if (session.kind === "UNAUTHENTICATED") {
     redirect("/login");
   }
+  // The same live session without the opt-in is refused only while it owes a new password.
+  const forced = (await findSessionIdentity(token)) === null;
+  const platformName = getPlatformName();
   if (session.kind === "NO_CLINIC") {
-    return <ForcedPasswordChange nextPath="/selecionar-clinica" />;
+    return (
+      <ForcedPasswordChange
+        forced={forced}
+        nextPath="/selecionar-clinica"
+        platformName={platformName}
+      />
+    );
   }
   const mfa = await getMfaStatus(session.actor);
 
-  return <ForcedPasswordChange nextPath={mfa.required && !mfa.enabled ? "/configurar-mfa" : "/"} />;
+  return (
+    <ForcedPasswordChange
+      forced={forced}
+      nextPath={mfa.required && !mfa.enabled ? "/configurar-mfa" : "/"}
+      platformName={platformName}
+    />
+  );
 }

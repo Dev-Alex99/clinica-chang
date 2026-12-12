@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ZodError } from "zod";
 import type { ClinicId } from "@/db/clinic-id";
 import { auditLogs, rooms, specialties } from "@/db/schema";
 import { createTenantScope } from "@/db/tenant-scope";
@@ -107,6 +108,25 @@ describe("deploy bootstrap of a clinic", () => {
         and(eq(auditLogs.clinicId, clinicId), eq(auditLogs.action, "PLATFORM_ADMIN_BOOTSTRAPPED")),
       );
     expect(audits).toHaveLength(1);
+  });
+
+  it("refuses a bare user name as the first administrator's e-mail, before touching the clinic", async () => {
+    const clinicId = await emptyClinic();
+    const admin = {
+      email: `fundador.${suffix()}`,
+      password: "Senha-Do-Deploy-2026",
+      fullName: "Dr. Fundador",
+      crm: "54321",
+    };
+
+    await expect(bootstrapClinic(databases.owner, clinicId, admin)).rejects.toBeInstanceOf(
+      ZodError,
+    );
+    const roomCodes = await databases.owner
+      .select({ code: rooms.code })
+      .from(rooms)
+      .where(eq(rooms.clinicId, clinicId));
+    expect(roomCodes).toEqual([]);
   });
 
   it("without deploy admin settings it only seeds the template", async () => {

@@ -211,7 +211,7 @@ export const ADMIN_PROBES: readonly ServiceProbe[] = [
   {
     operation: inviteClinicMember,
     // Spec 02, ticket 14: an existing account of the other clinic gets the same answer as an email
-    // nobody has (the phantom run types a fresh user name), with nothing of that account in it.
+    // nobody has (the phantom run types a fresh e-mail), with nothing of that account in it.
     scenario: "invites the other clinic's doctor by email",
     expect: "noLeak",
     withoutPositiveControl: "the answer is the typed email and a new code, the same for any email",

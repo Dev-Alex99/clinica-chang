@@ -70,6 +70,24 @@ describe("ClinicPicker", () => {
     expect(navigate).toHaveBeenCalledWith("/");
   });
 
+  it("keeps choosing a clinic and using an invitation code as two separate blocks", () => {
+    render(
+      <ClinicPicker
+        platformName="Plataforma Teste"
+        clinics={[CLINIC_A, CLINIC_B]}
+        activeClinicId={null}
+        navigate={vi.fn()}
+      />,
+    );
+
+    const picker = screen.getByRole("region", { name: "Selecione a clínica" });
+    const invitation = screen.getByRole("region", { name: "Usar código de convite" });
+    expect(picker.contains(invitation)).toBe(false);
+    expect(invitation.contains(screen.getByLabelText("Código do convite"))).toBe(true);
+    expect(picker.contains(screen.getByRole("button", { name: /Clínica Aurora/ }))).toBe(true);
+    expect(picker.contains(screen.getByRole("button", { name: "Sair da conta" }))).toBe(true);
+  });
+
   it("sends the user to the MFA enrollment when the chosen clinic requires it", async () => {
     stubActiveClinicApi();
     const navigate = vi.fn();

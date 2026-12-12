@@ -19,9 +19,6 @@ import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth/password-po
 import { PLATFORM_ACTOR_ROLE } from "./clinic-provisioning";
 import { seedClinicTemplate } from "./clinic-template";
 
-/** Default domain of a bare user name in `BOOTSTRAP_ADMIN_EMAIL`, as on the login form. */
-const DEFAULT_EMAIL_DOMAIN = "clinicachang.cloud";
-
 /** Settings of the first administrator, read from the deploy's `BOOTSTRAP_ADMIN_*` variables. */
 export const bootstrapAdminSchema = z.object({
   email: z
@@ -29,8 +26,9 @@ export const bootstrapAdminSchema = z.object({
     .trim()
     .toLowerCase()
     .min(1)
-    .transform((value) => (value.includes("@") ? value : `${value}@${DEFAULT_EMAIL_DOMAIN}`))
-    .pipe(z.string().email().max(255)),
+    .max(255)
+    // The full e-mail: the platform has no default domain (spec 05, D-E).
+    .email(),
   password: z.string().trim().min(MIN_PASSWORD_LENGTH).max(MAX_PASSWORD_LENGTH),
   fullName: z.string().trim().min(3).max(200),
   crm: z.string().trim().min(1).max(20),

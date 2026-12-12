@@ -4,7 +4,7 @@ import {
   resolveActorRole,
   translateWriteError,
 } from "@/lib/admin/admin-user-access";
-import { createAdminUserSchema, DEFAULT_USER_EMAIL_DOMAIN } from "@/lib/admin/admin-user-schemas";
+import { createAdminUserSchema } from "@/lib/admin/admin-user-schemas";
 import type { CreateAdminUserInput } from "@/lib/admin/admin-user-schemas";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -30,13 +30,8 @@ export interface InviteClinicMemberOptions {
   readonly now?: () => Date;
 }
 
-function normalizeIdentifierToEmail(identifier: string): string {
-  const normalized = identifier.trim().toLowerCase();
-  return normalized.includes("@") ? normalized : `${normalized}@${DEFAULT_USER_EMAIL_DOMAIN}`;
-}
-
 /**
- * Invites someone to the clinic by email (or user name at the default domain). Nothing is linked:
+ * Invites someone to the clinic by their full email. Nothing is linked:
  * the clinic gets a pending invitation with a single-use code that expires in 72 hours, stored
  * hashed, which the account's holder accepts after signing in with their own credentials. A new
  * email also gets its account, with the temporary password typed here, and no clinic until it
@@ -53,7 +48,7 @@ export async function inviteClinicMember(
   await authorizeUserChange(scope, actor, "create", clientMeta, "Denied member invitation");
 
   const parsed = createAdminUserSchema.parse(input);
-  const email = normalizeIdentifierToEmail(parsed.identifier);
+  const email = parsed.identifier;
   const membership = membershipFromInput(parsed);
   // Hashed whether or not the account exists, so the response time does not tell.
   const passwordHash = await hashPassword(parsed.password);
