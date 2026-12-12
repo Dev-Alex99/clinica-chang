@@ -6,7 +6,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
-import { PlusIcon } from "@/components/ui/icons";
+import { InfoIcon, PlusIcon } from "@/components/ui/icons";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { LoadingState } from "@/components/ui/loading-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -26,6 +26,7 @@ import type { TemplateResult } from "./template-api";
 import { TemplateEditor } from "./template-editor";
 import type { TemplateDraft } from "./template-editor";
 import { emptyContentOf } from "./template-fields";
+import { TEMPLATE_CATEGORY_GUIDES, templatesIntroOf } from "./template-guide";
 import { TemplateRow } from "./template-row";
 
 interface MyTemplatesClientProps {
@@ -45,11 +46,6 @@ const CREATE_LABELS: Readonly<Record<ClinicalTemplateCategory, string | null>> =
   ULTRASOUND_REPORT: "Novo laudo de ultrassonografia",
   SOAP_SNIPPET: "Novo trecho SOAP",
   PSYCHOLOGY_SESSION: "Novo modelo de sessão",
-};
-
-/** What an empty category says about how its first template appears. */
-const EMPTY_HINTS: Readonly<Partial<Record<ClinicalTemplateCategory, string>>> = {
-  PRESCRIPTION: "Monte a receita no atendimento e use “Salvar como modelo” para criar um kit.",
 };
 
 function normalize(text: string): string {
@@ -142,12 +138,14 @@ export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
 
   const categories = templateCategoriesOf(domain ?? "MEDICAL");
   const isSearching = term.length > 0;
+  const intro = templatesIntroOf(domain);
 
   function renderCategory(category: ClinicalTemplateCategory) {
     const inCategory = filtered.filter((template) => template.category === category);
     if (isSearching && inCategory.length === 0) return null;
     const createLabel = domain === null ? null : CREATE_LABELS[category];
     const isCreatingHere = creating === category;
+    const guide = TEMPLATE_CATEGORY_GUIDES[category];
     return (
       <Panel
         key={category}
@@ -185,11 +183,19 @@ export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
               }}
             />
           )}
+          <p className="max-w-prose text-sm text-neutral-600">{guide.summary}</p>
           {inCategory.length === 0 ? (
             isCreatingHere ? null : (
-              <p className="text-sm text-neutral-600">
-                {EMPTY_HINTS[category] ?? "Nenhum modelo nesta seção."}
-              </p>
+              <div className="flex max-w-prose flex-col gap-1 rounded-md bg-neutral-50 px-3 py-2.5 text-sm text-neutral-700">
+                {domain === null ? (
+                  <p>Nenhum modelo da clínica nesta seção.</p>
+                ) : (
+                  <>
+                    <p>{guide.example}</p>
+                    <p>{guide.howToCreate}</p>
+                  </>
+                )}
+              </div>
             )
           ) : (
             <ul className="divide-y divide-neutral-200">
@@ -257,7 +263,15 @@ export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-      <PageHeader title="Modelos" description="Modelos não devem conter dados de pacientes." />
+      <div className="flex flex-col gap-2">
+        <PageHeader title="Modelos" description={intro.description} />
+        <p className="flex items-start gap-2 text-sm text-neutral-700">
+          <span className="mt-0.5 text-primary-700">
+            <InfoIcon size="md" />
+          </span>
+          <span>{intro.privacyNote}</span>
+        </p>
+      </div>
 
       <div className="max-w-md">
         <Field label="Buscar modelo">

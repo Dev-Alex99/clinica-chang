@@ -173,7 +173,7 @@ describe("MyTemplatesClient (Meus modelos)", () => {
     ]);
     render(<MyTemplatesClient domain="MEDICAL" />);
 
-    screen.getByText("Modelos não devem conter dados de pacientes.");
+    screen.getByText(/Mantenha os modelos genéricos/);
     const exams = await screen.findByRole("region", { name: "Pedidos de exame" });
     const sharedRow = within(exams).getByRole("listitem", { name: "Check-up da clínica" });
     within(sharedRow).getByText("Clínica");
@@ -282,6 +282,70 @@ describe("MyTemplatesClient (Meus modelos)", () => {
       { category: "EXAM_REQUEST", title: "Rotina", content: { exams: ["Hemograma"] } },
     ]);
     within(exams).getByRole("listitem", { name: "Rotina" });
+  });
+
+  it("explains what templates are and how to create them, here or during the consult", async () => {
+    fakeTemplatesApi([]);
+    render(<MyTemplatesClient domain="MEDICAL" />);
+
+    screen.getByText(
+      /Textos e receitas que você reutiliza para escrever menos durante o atendimento\./,
+    );
+    screen.getByText(/Crie um aqui com os botões “Novo…” ou salve na consulta/);
+    screen.getByText(/Mantenha os modelos genéricos: os dados de cada paciente/);
+    expect(screen.queryByText(/não devem conter/)).toBeNull();
+    await screen.findByRole("region", { name: "Kits de receita" });
+  });
+
+  it("explains each empty section with an example and where the consult uses it", async () => {
+    fakeTemplatesApi([]);
+    render(<MyTemplatesClient domain="MEDICAL" />);
+
+    const expectations: readonly (readonly [string, RegExp, RegExp])[] = [
+      ["Kits de receita", /Ex\.: um kit “Rinite alérgica”/, /“Salvar como modelo”/],
+      ["Medicamentos favoritos", /Ex\.:/, /estrela “Salvar como favorito”/],
+      ["Pedidos de exame", /Ex\.: “Check-up anual”/, /Solicitação de exames/],
+      ["Atestados", /Ex\.:/, /Atestado médico/],
+      ["Laudos de ultrassonografia", /Ex\.:/, /“Meus modelos deste exame”/],
+      ["Trechos SOAP", /Ex\.:/, /digite um ponto e o atalho e aperte Tab/],
+    ];
+    for (const [section, example, usage] of expectations) {
+      const region = await screen.findByRole("region", { name: section });
+      within(region).getByText(example);
+      within(region).getByText(usage);
+    }
+  });
+
+  it("shortens the explanation to one line once a section has templates", async () => {
+    fakeTemplatesApi([SNIPPET]);
+    render(<MyTemplatesClient domain="MEDICAL" />);
+
+    const snippets = await screen.findByRole("region", { name: "Trechos SOAP" });
+    await within(snippets).findByRole("listitem", { name: "IVAS — anamnese" });
+    within(snippets).getByText(/Na evolução, digite um ponto e o atalho e aperte Tab/);
+    expect(within(snippets).queryByText(/Ex\.:/)).toBeNull();
+    // A section still empty keeps its example.
+    within(screen.getByRole("region", { name: "Pedidos de exame" })).getByText(/Ex\.:/);
+  });
+
+  it("tells an administrator without a council where clinic templates come from", async () => {
+    fakeTemplatesApi([]);
+    render(<MyTemplatesClient domain={null} />);
+
+    screen.getByText(/Modelos que os profissionais compartilharam com a clínica/);
+    await screen.findByRole("region", { name: "Kits de receita" });
+    expect(screen.queryByText(/Crie um aqui/)).toBeNull();
+  });
+
+  it("explains session templates to a psychologist, with nothing medical on the page", async () => {
+    fakeTemplatesApi([]);
+    const { container } = render(<MyTemplatesClient domain="PSYCHOLOGY" />);
+
+    const sessions = await screen.findByRole("region", { name: "Modelos de sessão" });
+    within(sessions).getByText(/Ex\.:/);
+    within(sessions).getByText(/“Aplicar modelo”/);
+    screen.getByText(/Textos que você reutiliza para escrever menos no registro da sessão\./);
+    expect(container.textContent).not.toMatch(MEDICAL_WORDS);
   });
 
   it("shows a psychologist only session templates, with nothing medical on the page", async () => {

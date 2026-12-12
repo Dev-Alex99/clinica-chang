@@ -95,7 +95,9 @@ export function SaveSnippetForm({ section, text, onCancel, onSaved }: SaveSnippe
           />
         </div>
       </div>
-      <p className="text-xs text-neutral-900/65">Modelos não devem conter dados de pacientes.</p>
+      <p className="text-xs text-neutral-900/65">
+        Mantenha o trecho genérico, sem dados do paciente.
+      </p>
       {error !== null && (
         <p role="alert" className="text-xs font-medium text-danger-800">
           {error}

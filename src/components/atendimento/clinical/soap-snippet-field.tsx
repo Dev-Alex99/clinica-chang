@@ -223,7 +223,7 @@ export function SoapSnippetField({
             autoHighlight
             ariaLabel={PICKER_LABEL}
             placeholder="Buscar trecho SOAP por nome ou texto..."
-            emptyMessage="Nenhum trecho para esta seção. Crie em Meus modelos ou salve uma seleção."
+            emptyMessage="Nenhum trecho para esta seção. Crie um na página Modelos ou salve uma seleção."
             renderOption={(snippet) => (
               <span className="block text-xs">
                 <span className="font-semibold">{snippet.name}</span>

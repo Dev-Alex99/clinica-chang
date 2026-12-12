@@ -24,7 +24,10 @@ export function Panel({ title, actions, children }: PanelProps) {
       {hasHeader ? (
         <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-neutral-200 px-4 py-3">
           {title === undefined ? null : (
-            <h2 id={titleId} className="min-w-0 flex-1 text-base font-semibold text-neutral-900">
+            <h2
+              id={titleId}
+              className="min-w-0 flex-1 basis-40 text-base font-semibold text-neutral-900"
+            >
               {title}
             </h2>
           )}

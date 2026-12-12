@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DialogFrame } from "@/components/ui/dialog-frame";
@@ -16,6 +15,7 @@ import type {
 } from "@/lib/templates/template-content";
 import { fetchTemplates, INCOMPATIBLE_TEMPLATE_LABEL } from "../templates/template-api";
 import type { SessionFormState } from "./workspace-model";
+import { ManageTemplatesLink } from "../templates/manage-templates-link";
 
 export type SessionTemplateFields = TemplateContentOf<"PSYCHOLOGY_SESSION">["fields"];
 
@@ -160,13 +160,8 @@ export function PsychologySessionTemplates({
         </Button>
       </div>
       <p className="mt-1.5 text-xs text-neutral-600">
-        Modelos não devem conter dados de pacientes.{" "}
-        <Link
-          href="/atendimento/modelos"
-          className="font-medium text-primary-700 underline underline-offset-2 hover:text-primary-800"
-        >
-          Gerenciar meus modelos
-        </Link>
+        Mantenha os modelos genéricos: os dados de cada paciente você completa na sessão.{" "}
+        <ManageTemplatesLink />
       </p>
       {loadError !== null && (
         <p role="status" className="mt-1 text-xs text-danger-text">
