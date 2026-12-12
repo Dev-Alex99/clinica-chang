@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { ClinicalDocumentType, ClinicalTemplateCategory } from "@/db/schema/enums";
-import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   INCOMPATIBLE_TEMPLATE_LABEL,
   applicableTemplate,

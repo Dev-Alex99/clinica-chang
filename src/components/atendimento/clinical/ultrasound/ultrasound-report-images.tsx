@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { compressReportImage } from "./compress-report-image";
 import {
   fetchReportImages,
@@ -60,6 +61,7 @@ export function UltrasoundReportImages({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const inputId = useId();
   const listLabelId = useId();
+  const { confirm, confirmDialog } = useConfirm();
 
   const load = useCallback(async (recordId: string): Promise<void> => {
     const result = await fetchReportImages(recordId);
@@ -143,11 +145,12 @@ export function UltrasoundReportImages({
   }
 
   async function remove(image: EditableImage, n: string): Promise<void> {
-    if (
-      !window.confirm(
-        `Remover a imagem ${n} (${image.fileName}) do laudo? Ela não poderá voltar ao laudo.`,
-      )
-    ) {
+    const confirmed = await confirm({
+      title: `Remover a imagem ${n} do laudo?`,
+      message: `A imagem ${image.fileName} sai do laudo e não poderá voltar a ele.`,
+      confirmLabel: "Remover imagem",
+    });
+    if (!confirmed) {
       return;
     }
     setBusy(true);
@@ -188,6 +191,7 @@ export function UltrasoundReportImages({
       className="rounded-xl border border-neutral-200 bg-neutral-50 p-4"
       aria-labelledby={listLabelId}
     >
+      {confirmDialog}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h4

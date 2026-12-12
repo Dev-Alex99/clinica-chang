@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test";
 import { signIn } from "./support/staff-session";
 
 // Dev-only staff created by `src/db/seed.ts` in the disposable E2E database.

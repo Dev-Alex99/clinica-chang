@@ -1,9 +1,18 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
-import type { MouseEvent, ReactNode } from "react";
+import { useRef } from "react";
+import type { ReactNode } from "react";
+import { useConfirm } from "@/components/ui/use-confirm";
+import type { ConfirmRequest } from "@/components/ui/use-confirm";
+import { NativeModal } from "./native-modal";
 
-const DISCARD_MESSAGE = "Descartar os dados preenchidos neste formulário?";
+const DISCARD_REQUEST: ConfirmRequest = {
+  title: "Descartar os dados digitados?",
+  message: "O que foi preenchido neste formulário será perdido.",
+  confirmLabel: "Descartar",
+  cancelLabel: "Continuar editando",
+  tone: "danger",
+};
 
 export interface ModalDialogProps {
   readonly labelledBy: string;
@@ -16,9 +25,18 @@ export interface ModalDialogProps {
   readonly children: ReactNode;
 }
 
+/** Typing in a search box is not filling a form: closing never asks to discard it. */
+function isFormData(target: EventTarget, dialog: HTMLDialogElement): boolean {
+  if (!(target instanceof Element) || target.closest("dialog") !== dialog) {
+    return false;
+  }
+  return !(target instanceof HTMLInputElement && target.type === "search");
+}
+
 /**
- * Native modal `<dialog>`, mounted only while open. Once the user types, any dismissal
- * (Escape, backdrop or an element marked `data-dialog-dismiss`) asks for confirmation.
+ * Native modal `<dialog>`, mounted only while open. Once the user types into a field of the
+ * form (search boxes do not count), any dismissal (Escape, backdrop or an element marked
+ * `data-dialog-dismiss`) asks with the app's confirmation before the data is lost.
  * Mark the preferred initial focus with `data-autofocus`.
  */
 export function ModalDialog({
@@ -29,87 +47,63 @@ export function ModalDialog({
   className,
   children,
 }: ModalDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const isTouchedRef = useRef(false);
-  const pressedBackdropRef = useRef(false);
-
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog === null) {
-      return;
-    }
-    if (!dialog.open) {
-      dialog.showModal();
-    }
-    dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
-    return () => {
-      dialog.close();
-    };
-  }, []);
-
-  function mayDiscard(): boolean {
-    return !busy && (!isTouchedRef.current || window.confirm(DISCARD_MESSAGE));
-  }
+  // A dismissal the user already confirmed, replayed on its own element.
+  const confirmedDismissRef = useRef<Element | null>(null);
+  const { confirm, confirmDialog } = useConfirm();
 
   function requestClose(): void {
-    if (mayDiscard()) {
-      onClose();
+    if (busy) {
+      return;
     }
-  }
-
-  function isBackdrop(event: MouseEvent<HTMLDialogElement>): boolean {
-    const box = event.currentTarget.getBoundingClientRect();
-    return (
-      event.target === event.currentTarget &&
-      (event.clientX < box.left ||
-        event.clientX > box.right ||
-        event.clientY < box.top ||
-        event.clientY > box.bottom)
-    );
+    if (!isTouchedRef.current) {
+      onClose();
+      return;
+    }
+    void confirm(DISCARD_REQUEST).then((confirmed) => {
+      if (confirmed) onClose();
+    });
   }
 
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby={labelledBy}
-      onInput={() => {
-        isTouchedRef.current = true;
-      }}
-      onCancel={(event) => {
-        if (event.target !== event.currentTarget) {
-          return;
-        }
-        event.preventDefault();
-        requestClose();
-      }}
-      onClose={(event) => {
-        // Browsers may force-close on a repeated Escape; stay open while mounted.
-        const dialog = event.currentTarget;
-        if (event.target === dialog && dialog.isConnected && !dialog.open) {
-          dialog.showModal();
-        }
-      }}
-      onMouseDown={(event) => {
-        pressedBackdropRef.current = isBackdrop(event);
-      }}
-      onClick={(event) => {
-        if (dismissOnBackdrop && pressedBackdropRef.current && isBackdrop(event)) {
-          requestClose();
+    <NativeModal
+      labelledBy={labelledBy}
+      onRequestClose={requestClose}
+      dismissOnBackdrop={dismissOnBackdrop}
+      className={className}
+      onInput={(event) => {
+        if (isFormData(event.target, event.currentTarget)) {
+          isTouchedRef.current = true;
         }
       }}
       onClickCapture={(event) => {
-        if (
-          event.target instanceof Element &&
-          event.target.closest("[data-dialog-dismiss]") !== null &&
-          !mayDiscard()
-        ) {
-          event.preventDefault();
-          event.stopPropagation();
+        const dismiss =
+          event.target instanceof Element ? event.target.closest("[data-dialog-dismiss]") : null;
+        if (dismiss === null || dismiss.closest("dialog") !== event.currentTarget) {
+          return;
         }
+        if (confirmedDismissRef.current === dismiss) {
+          confirmedDismissRef.current = null;
+          return;
+        }
+        if (!busy && !isTouchedRef.current) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        if (busy) {
+          return;
+        }
+        void confirm(DISCARD_REQUEST).then((confirmed) => {
+          if (confirmed && dismiss instanceof HTMLElement && dismiss.isConnected) {
+            confirmedDismissRef.current = dismiss;
+            dismiss.click();
+          }
+        });
       }}
-      className={`m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] overflow-y-auto border bg-white text-neutral-900 shadow-xl ${className}`}
     >
       {children}
-    </dialog>
+      {confirmDialog}
+    </NativeModal>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { MEDICAL_FORM_KEY_LABELS } from "@/lib/clinical/specialty-form-key";
 import type { MedicalFormKey } from "@/lib/clinical/specialty-form-key";

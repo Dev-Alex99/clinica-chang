@@ -39,6 +39,29 @@ const eslintConfig = [
       ],
       "@typescript-eslint/consistent-type-imports": ["error", { prefer: "type-imports" }],
       "no-console": "error",
+      // The browser's own dialogs ("Cancel/OK" in English, unstyled) never reach the user: ask
+      // with useConfirm()/ConfirmDialog (src/components/ui). The `beforeunload` prompt is the only
+      // browser dialog left, and it is not called this way.
+      "no-alert": "error",
+      "no-restricted-globals": [
+        "error",
+        ...["alert", "confirm", "prompt"].map((name) => ({
+          name,
+          message:
+            "Use useConfirm() or ConfirmDialog from src/components/ui, not a browser dialog.",
+        })),
+      ],
+      "no-restricted-properties": [
+        "error",
+        ...["window", "globalThis", "self"].flatMap((object) =>
+          ["alert", "confirm", "prompt"].map((property) => ({
+            object,
+            property,
+            message:
+              "Use useConfirm() or ConfirmDialog from src/components/ui, not a browser dialog.",
+          })),
+        ),
+      ],
     },
   },
   {
@@ -67,6 +90,23 @@ const eslintConfig = [
             "ExpressionStatement > AwaitExpression > CallExpression[callee.name=/^open(Patient|Encounter)Chart$/]",
           message:
             "Keep the PatientChart (`const chart = await openPatientChart(...)`) and key the clinical reads and writes on it (`chart.patientId`, or pass `chart`).",
+        },
+      ],
+    },
+  },
+  {
+    // Every spec runs under the fixture that fails on native dialogs and console errors.
+    files: ["e2e/**/*.spec.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@playwright/test",
+              message: "Import test and expect from ./support/test, which watches the browser.",
+            },
+          ],
         },
       ],
     },

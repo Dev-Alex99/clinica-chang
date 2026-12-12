@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./support/test";
 import { openAccountMenu, signInWithRecoveryCodes } from "./support/staff-session";
 
 // Dev-only account created by `src/db/seed-staff.ts`; no other spec signs in with it, so its MFA

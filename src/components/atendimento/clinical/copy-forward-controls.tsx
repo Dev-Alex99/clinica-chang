@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useState } from "react";
-import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   COPY_FORWARD_SECTION_LABELS,
   isCopyForwardValueEmpty,

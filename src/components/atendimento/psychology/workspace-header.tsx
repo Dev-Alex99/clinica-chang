@@ -2,6 +2,7 @@ import type { EncounterStatus } from "@/db/schema/enums";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { CalendarIcon, ChevronLeftIcon, LockIcon } from "@/components/ui/icons";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { UnsavedWorkLeaveGuard } from "@/components/shared/unsaved-work-leave-guard";
 import { DraftStatus } from "../draft-status";
 import { PsychologySignConfirmDialog } from "../psychology-sign-confirm-bar";
 import {
@@ -228,6 +229,8 @@ export function PsychologyWorkspaceHeader(props: PsychologyWorkspaceHeaderProps)
           onConfirm={props.onConfirmSign}
         />
       )}
+      {/* The header shows the draft's save state, so it also guards leaving with it unsaved. */}
+      <UnsavedWorkLeaveGuard />
     </header>
   );
 }

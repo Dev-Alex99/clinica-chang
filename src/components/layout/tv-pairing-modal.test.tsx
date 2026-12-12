@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { TvPairingModal } from "./tv-pairing-modal";
 
 const RECEPTION_TV = {
@@ -44,10 +44,6 @@ function stubApi(initialDevices: readonly unknown[]): Request[] {
   );
   return requests;
 }
-
-beforeEach(() => {
-  vi.spyOn(window, "confirm").mockReturnValue(true);
-});
 
 afterEach(() => {
   vi.unstubAllGlobals();

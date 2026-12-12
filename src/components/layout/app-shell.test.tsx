@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseClinicId } from "@/db/clinic-id";
 import type { AuthActor, Role } from "@/lib/auth/roles";
+import { registerUnsavedWork } from "@/lib/client/unsaved-changes";
 import { AppShell } from "./app-shell";
 
 const navigation = vi.hoisted(() => ({ pathname: "/atendimento" }));
@@ -220,6 +221,30 @@ describe("AppShell account menu", () => {
     const { menu } = await openAccountMenu(["SECRETARY"]);
 
     expect(within(menu).getByRole("button", { name: "Sair" })).toBeDefined();
+  });
+
+  it("asks in the app before signing out over work it cannot save, and stays on Cancel", async () => {
+    const unregister = registerUnsavedWork({
+      hasUnsaved: () => true,
+      flush: () => Promise.resolve(false),
+    });
+    try {
+      const { user, menu } = await openAccountMenu(["DOCTOR"]);
+
+      await user.click(within(menu).getByRole("button", { name: "Sair" }));
+
+      const question = await screen.findByRole("dialog", { name: "Sair da conta?" });
+      expect(document.activeElement).toBe(
+        within(question).getByRole("button", { name: "Continuar na página" }),
+      );
+      await user.click(within(question).getByRole("button", { name: "Continuar na página" }));
+      expect(screen.queryByRole("dialog", { name: "Sair da conta?" })).toBeNull();
+      expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).includes("logout"))).toBe(
+        false,
+      );
+    } finally {
+      unregister();
+    }
   });
 
   it("no longer shows role pills or the Painel TV button in the bar", () => {

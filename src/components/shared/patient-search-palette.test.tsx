@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -180,5 +180,36 @@ describe("PatientSearchPalette", () => {
 
     expect(screen.queryByRole("dialog", { name: "Buscar paciente" })).toBeNull();
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it("closes on a click outside after a search without asking to discard anything", async () => {
+    stubApi({});
+    const user = userEvent.setup();
+    render(<Palette audience="CLINICIAN" />);
+    await openAndSearch(user);
+
+    const palette = screen.getByRole("dialog", { name: "Buscar paciente" });
+    // jsdom lays nothing out: the panel's box is empty, so any pointer position is outside it.
+    fireEvent.mouseDown(palette, { clientX: 900, clientY: 900 });
+    fireEvent.click(palette, { clientX: 900, clientY: 900 });
+
+    expect(screen.queryByRole("dialog", { name: "Buscar paciente" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: /Descartar/ })).toBeNull();
+  });
+
+  it("closes on Escape from the panel after a search without asking to discard anything", async () => {
+    stubApi({});
+    const user = userEvent.setup();
+    render(<Palette audience="CLINICIAN" />);
+    await openAndSearch(user);
+
+    // jsdom has no Escape-to-cancel: the cancel event is what the browser fires on Escape.
+    fireEvent(
+      screen.getByRole("dialog", { name: "Buscar paciente" }),
+      new Event("cancel", { cancelable: true }),
+    );
+
+    expect(screen.queryByRole("dialog", { name: "Buscar paciente" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: /Descartar/ })).toBeNull();
   });
 });

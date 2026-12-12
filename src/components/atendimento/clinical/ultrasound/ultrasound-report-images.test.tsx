@@ -111,20 +111,23 @@ describe("images of the ultrasound report (spec 04, D8)", () => {
   it("removes a draft's image after confirming, keeping the arrangement not yet saved (review N4)", async () => {
     const user = userEvent.setup();
     const calls = stubApi({ frozen: false, images: [image(1), image(2), image(3)] });
-    const confirm = vi
-      .spyOn(window, "confirm")
-      .mockReturnValueOnce(false)
-      .mockReturnValueOnce(true);
     render(<UltrasoundReportImages clinicalRecordId={RECORD_ID} disabled={false} />);
     await screen.findByRole("img", { name: "Imagem 3 do laudo" });
     await user.type(screen.getByRole("textbox", { name: "Legenda da imagem 1" }), "Rim");
+    const removeButton = screen.getByRole("button", { name: "Remover imagem 2 do laudo" });
 
-    await user.click(screen.getByRole("button", { name: "Remover imagem 2 do laudo" }));
+    await user.click(removeButton);
+    const question = screen.getByRole("dialog", { name: "Remover a imagem 2 do laudo?" });
+    expect(question.textContent).toContain("corte-2.jpg");
+    expect(document.activeElement).toBe(within(question).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(question).getByRole("button", { name: "Cancelar" }));
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);
-    await user.click(screen.getByRole("button", { name: "Remover imagem 2 do laudo" }));
+    expect(document.activeElement).toBe(removeButton);
+
+    await user.click(removeButton);
+    await user.click(screen.getByRole("button", { name: "Remover imagem" }));
 
     await screen.findByText("Imagem 2 removida do laudo.");
-    expect(confirm).toHaveBeenCalledTimes(2);
     const items = within(screen.getByRole("list", { name: "Imagens do laudo" })).getAllByRole(
       "listitem",
     );
@@ -140,7 +143,6 @@ describe("images of the ultrasound report (spec 04, D8)", () => {
       "disabled",
       false,
     );
-    confirm.mockRestore();
   });
 
   it("shows a signed report's images read-only", async () => {

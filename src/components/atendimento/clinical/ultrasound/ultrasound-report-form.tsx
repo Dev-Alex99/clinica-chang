@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { BiologicalSex } from "@/db/schema/enums";
 import type { SpecialtyPayload, UltrassonografiaV2Payload } from "@/lib/clinical/clinical-schemas";
 import {

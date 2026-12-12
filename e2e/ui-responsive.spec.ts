@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "./support/test";
 import { z } from "zod";
 import { DEMO_IDS } from "../src/db/seed-demo-ids";
 import { expectNoSeriousAccessibilityViolations } from "./support/accessibility";

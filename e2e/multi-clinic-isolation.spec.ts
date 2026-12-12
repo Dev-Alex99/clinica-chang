@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./support/test";
 import { z } from "zod";
 import { LEGACY_CLINIC_ID } from "../src/db/clinic-id";
 import { CLINIC_CHANG_QUEUE_PATIENT, DEMO_CLINIC_QUEUE_PATIENT } from "../src/db/seed-demo-queues";

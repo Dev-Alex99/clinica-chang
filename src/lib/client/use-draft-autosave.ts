@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { subscribeSessionRestored } from "./session-store";
 import { useShortcuts } from "./shortcuts/use-shortcuts";
-import { hasUnsavedWork, registerUnsavedWork } from "./unsaved-changes";
+import { registerUnsavedWork } from "./unsaved-changes";
 
 /** `rejected`: the server or validation refused this content. `retry`: transient failure. */
 export type PersistOutcome = "saved" | "rejected" | "retry";
@@ -12,7 +12,6 @@ export type SaveTrigger = "manual" | "auto";
 const DEBOUNCE_MS = 10_000;
 const MAX_UNSAVED_MS = 45_000;
 const RETRY_MS = 30_000;
-const LEAVE_MESSAGE = "Há alterações ainda não salvas. Sair desta página mesmo assim?";
 
 export function outcomeForStatus(status: number): PersistOutcome {
   return status === 401 || status === 408 || status === 429 || status >= 500 ? "retry" : "rejected";
@@ -149,34 +148,10 @@ export function useDraftAutosave(options: DraftAutosaveOptions) {
       }
     }
 
-    // Capture on `window` so it runs before the router's own link handler.
-    function handleLinkClick(event: MouseEvent): void {
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) {
-        return;
-      }
-      const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
-      if (
-        !(anchor instanceof HTMLAnchorElement) ||
-        anchor.target === "_blank" ||
-        anchor.hasAttribute("download") ||
-        anchor.origin !== window.location.origin ||
-        anchor.pathname === window.location.pathname ||
-        // Any registered work on the page, e.g. a document not yet issued, not just this draft.
-        !hasUnsavedWork()
-      ) {
-        return;
-      }
-      if (!window.confirm(LEAVE_MESSAGE)) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    }
-
+    // Links that leave the page ask through UnsavedWorkLeaveGuard, rendered by the workspace.
     window.addEventListener("beforeunload", handleBeforeUnload);
-    window.addEventListener("click", handleLinkClick, true);
     return () => {
       window.removeEventListener("beforeunload", handleBeforeUnload);
-      window.removeEventListener("click", handleLinkClick, true);
       unregister();
       // Browser back/forward cannot be intercepted, so persist on the way out.
       if (isDirtyNow() && optionsRef.current.canAutosave) {

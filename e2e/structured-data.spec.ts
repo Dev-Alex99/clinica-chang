@@ -1,4 +1,4 @@
-import { expect, test, type APIResponse, type Page } from "@playwright/test";
+import { expect, test, type APIResponse, type Page } from "./support/test";
 import { z } from "zod";
 import { LEGACY_CLINIC_ID } from "../src/db/clinic-id";
 import { DEMO_IDS } from "../src/db/seed-demo-ids";

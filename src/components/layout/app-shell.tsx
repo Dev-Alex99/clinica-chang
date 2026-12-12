@@ -10,6 +10,7 @@ import { ActiveClinicProvider } from "@/components/layout/active-clinic";
 import { ClinicContextChangedDialog } from "@/components/layout/clinic-context-changed-dialog";
 import { PatientSearchPalette } from "@/components/shared/patient-search-palette";
 import { ShortcutsHelp } from "@/components/shared/shortcuts-help";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { rememberActiveClinic } from "@/lib/client/clinic-context";
 import type { ShellClinic } from "@/lib/client/clinic-context";
 import { flushUnsavedWork, hasUnsavedWork } from "@/lib/client/unsaved-changes";
@@ -48,6 +49,7 @@ export function AppShell({ actor, accountName, clinic, children }: AppShellProps
   const [accountDialog, setAccountDialog] = useState<AccountDialog>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
 
   const isClinician = hasAnyRole(actor, ["DOCTOR", "PSYCHOLOGIST"]);
   const council = councilLabel(actor);
@@ -63,7 +65,12 @@ export function AppShell({ actor, accountName, clinic, children }: AppShellProps
     if (
       hasUnsavedWork() &&
       !(await flushUnsavedWork()) &&
-      !window.confirm("Há alterações não salvas que serão perdidas. Sair mesmo assim?")
+      !(await confirm({
+        title: "Sair da conta?",
+        message: "Há alterações não salvas que serão perdidas.",
+        confirmLabel: "Sair sem salvar",
+        cancelLabel: "Continuar na página",
+      }))
     ) {
       return;
     }
@@ -128,6 +135,7 @@ export function AppShell({ actor, accountName, clinic, children }: AppShellProps
           {children}
         </main>
 
+        {confirmDialog}
         {accountDialog === "password" && <ChangePasswordDialog onClose={closeAccountDialog} />}
         {accountDialog === "mfa" && <MfaSettingsDialog onClose={closeAccountDialog} />}
 

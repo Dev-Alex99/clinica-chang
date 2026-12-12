@@ -6,7 +6,7 @@ import { z } from "zod";
 import { AutocompleteInput } from "@/components/shared/autocomplete-input";
 import { searchMedications } from "@/lib/catalogs/br-clinical-catalogs";
 import type { BrMedicationCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
-import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { notifyPatientSafetyChanged } from "@/lib/client/patient-safety";
 import { isMedicationInUse } from "@/lib/clinical/medication-in-use";
 import { extractApiErrorMessage, formatBirthDatePtBr } from "./types";

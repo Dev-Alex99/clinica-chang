@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 import type { ReactNode } from "react";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import { CloseIcon } from "./icons";
@@ -47,18 +47,6 @@ export function DialogFrame({
   children,
 }: DialogFrameProps) {
   const titleId = useId();
-  // The element that had focus when the dialog mounted (its opener), captured before the
-  // dialog takes focus. Removing an open <dialog> does not run the browser's own focus return.
-  const [opener] = useState<Element | null>(() =>
-    typeof document === "undefined" ? null : document.activeElement,
-  );
-
-  useEffect(
-    () => () => {
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
-    },
-    [opener],
-  );
 
   return (
     <ModalDialog

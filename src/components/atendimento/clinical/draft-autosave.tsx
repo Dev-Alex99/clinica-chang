@@ -2,6 +2,7 @@
 
 import { useImperativeHandle } from "react";
 import type { Ref } from "react";
+import { UnsavedWorkLeaveGuard } from "@/components/shared/unsaved-work-leave-guard";
 import { useDraftAutosave } from "@/lib/client/use-draft-autosave";
 import type { PersistOutcome, SaveTrigger } from "@/lib/client/use-draft-autosave";
 import { DraftStatus } from "../draft-status";
@@ -59,15 +60,17 @@ export function DraftAutosave({
     resetBaseline,
   ]);
 
-  if (!showStatus) {
-    return null;
-  }
   return (
-    <DraftStatus
-      isSaving={isSaving}
-      isDirty={autosave.isDirty}
-      lastSavedAt={autosave.lastSavedAt}
-      problem={autosave.hasAutosaveFailed ? problem : null}
-    />
+    <>
+      <UnsavedWorkLeaveGuard />
+      {showStatus ? (
+        <DraftStatus
+          isSaving={isSaving}
+          isDirty={autosave.isDirty}
+          lastSavedAt={autosave.lastSavedAt}
+          problem={autosave.hasAutosaveFailed ? problem : null}
+        />
+      ) : null}
+    </>
   );
 }

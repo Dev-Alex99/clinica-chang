@@ -81,3 +81,64 @@ describe("DialogFrame", () => {
     expect(footer?.tagName).toBe("FOOTER");
   });
 });
+
+describe("DialogFrame with data the user typed", () => {
+  const DISCARD_TITLE = "Descartar os dados digitados?";
+
+  async function openAndType(): Promise<HTMLElement> {
+    render(<ReferralHarness />);
+    await userEvent.click(screen.getByRole("button", { name: "Encaminhar" }));
+    await userEvent.type(screen.getByLabelText("Motivo"), "Dor lombar");
+    return screen.getByRole("dialog", { name: "Encaminhar paciente", hidden: true });
+  }
+
+  function confirmation(): HTMLElement {
+    return screen.getByRole("dialog", { name: DISCARD_TITLE, hidden: true });
+  }
+
+  it("asks in the app, starting on the safe choice, before the × discards it", async () => {
+    await openAndType();
+
+    await userEvent.click(screen.getByRole("button", { name: "Fechar" }));
+
+    expect(confirmation()).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Continuar editando" }));
+    expect(screen.getByRole("dialog", { name: "Encaminhar paciente", hidden: true })).toBeTruthy();
+  });
+
+  it("keeps the form on Escape and gives focus back to the button that asked", async () => {
+    await openAndType();
+    const closeButton = screen.getByRole("button", { name: "Fechar" });
+    await userEvent.click(closeButton);
+
+    fireEvent(confirmation(), new Event("cancel", { cancelable: true }));
+
+    expect(screen.queryByRole("dialog", { name: DISCARD_TITLE, hidden: true })).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>("Motivo").value).toBe("Dor lombar");
+    expect(document.activeElement).toBe(closeButton);
+  });
+
+  it("closes after the user chooses to discard, from Escape on the form", async () => {
+    const form = await openAndType();
+
+    fireEvent(form, new Event("cancel", { cancelable: true }));
+    await userEvent.click(screen.getByRole("button", { name: "Descartar" }));
+
+    expect(screen.queryByRole("dialog", { name: "Encaminhar paciente", hidden: true })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: DISCARD_TITLE, hidden: true })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Encaminhar" }));
+  });
+
+  it("discards from a footer button marked as a dismissal only after the choice", async () => {
+    await openAndType();
+    // The harness's Cancelar is a plain button; mark it the way the forms mark theirs.
+    const cancel = screen.getByRole("button", { name: "Cancelar" });
+    cancel.setAttribute("data-dialog-dismiss", "");
+
+    await userEvent.click(cancel);
+    expect(screen.getByRole("dialog", { name: "Encaminhar paciente", hidden: true })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Descartar" }));
+
+    expect(screen.queryByRole("dialog", { name: "Encaminhar paciente", hidden: true })).toBeNull();
+  });
+});

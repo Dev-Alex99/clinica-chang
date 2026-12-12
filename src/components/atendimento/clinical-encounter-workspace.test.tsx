@@ -272,8 +272,6 @@ describe("ClinicalEncounterWorkspace", () => {
 describe("ClinicalEncounterWorkspace leave guard", () => {
   it("asks before leaving for the queue while a document is half-written, even with the SOAP saved", async () => {
     fakeWorkspaceApi({ data: [serverDraftRecord()] });
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal("confirm", confirm);
     const user = userEvent.setup();
 
     renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
@@ -283,19 +281,20 @@ describe("ClinicalEncounterWorkspace leave guard", () => {
       screen.getByRole("textbox", { name: "Orientações Gerais (opcional com itens)" }),
       "Repouso relativo.",
     );
-    await user.click(screen.getByRole("link", { name: "Fila" }));
+    const queueLink = screen.getByRole("link", { name: "Fila" });
+    await user.click(queueLink);
 
-    expect(confirm).toHaveBeenCalledWith(
-      "Há alterações ainda não salvas. Sair desta página mesmo assim?",
-    );
+    const question = screen.getByRole("dialog", { name: "Sair desta página?", hidden: true });
+    expect(question.textContent).toContain("Há alterações ainda não salvas");
+    await user.click(screen.getByRole("button", { name: "Continuar na página" }));
+    expect(screen.queryByRole("dialog", { name: "Sair desta página?", hidden: true })).toBeNull();
+    expect(document.activeElement).toBe(queueLink);
   });
 
   it("asks before leaving while an addendum to the signed prontuário is half-written", async () => {
     fakeWorkspaceApi({
       data: [{ ...serverDraftRecord(), status: "SIGNED", signedAt: "2026-12-10T12:30:00.000Z" }],
     });
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal("confirm", confirm);
     const user = userEvent.setup();
 
     renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
@@ -303,11 +302,14 @@ describe("ClinicalEncounterWorkspace leave guard", () => {
       await screen.findByRole("textbox", { name: "Motivo do Adendo *" }),
       "Resultado de exame",
     );
-    await user.click(screen.getByRole("link", { name: "Fila" }));
+    const queueLink = screen.getByRole("link", { name: "Fila" });
+    await user.click(queueLink);
 
-    expect(confirm).toHaveBeenCalledWith(
-      "Há alterações ainda não salvas. Sair desta página mesmo assim?",
-    );
+    const question = screen.getByRole("dialog", { name: "Sair desta página?", hidden: true });
+    expect(question.textContent).toContain("Há alterações ainda não salvas");
+    await user.click(screen.getByRole("button", { name: "Continuar na página" }));
+    expect(screen.queryByRole("dialog", { name: "Sair desta página?", hidden: true })).toBeNull();
+    expect(document.activeElement).toBe(queueLink);
   });
 });
 

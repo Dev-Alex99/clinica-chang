@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { QueueVisitFacts } from "@/components/shared/queue-visit-facts";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button, ButtonLink } from "@/components/ui/button";

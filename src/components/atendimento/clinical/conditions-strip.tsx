@@ -8,7 +8,7 @@ import { CONDITION_STATUSES } from "@/db/schema/enums";
 import type { ConditionStatus } from "@/db/schema/enums";
 import { searchConditions } from "@/lib/catalogs/br-clinical-catalogs";
 import type { BrConditionCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
-import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { extractApiErrorMessage } from "./types";
 import type { PatientSummaryMedicalDto, SummaryListStatus } from "./use-patient-summary";
 import { apiFetch } from "@/lib/client/api-fetch";
