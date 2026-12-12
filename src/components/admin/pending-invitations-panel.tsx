@@ -3,9 +3,23 @@
 import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
 import { extractApiErrorMessage } from "@/components/admin/admin-api-errors";
+import { Button } from "@/components/ui/button";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import { LoadingState } from "@/components/ui/loading-state";
+import { Panel } from "@/components/ui/panel";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { roleSchema } from "@/lib/auth/roles";
 import type { Role } from "@/lib/auth/roles";
+import {
+  TABLE,
+  TABLE_BODY,
+  TABLE_CELL,
+  TABLE_CONTAINER,
+  TABLE_HEAD,
+  TABLE_HEAD_CELL,
+  TABLE_LEAD_CELL,
+  TABLE_ROW,
+} from "./admin-table";
 
 const ROLE_LABELS: Readonly<Record<Role, string>> = {
   ADMIN: "Administração",
@@ -123,126 +137,105 @@ export function PendingInvitationsPanel({
   const reference = now ?? new Date();
 
   return (
-    <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs">
-      <div className="flex items-center gap-2">
-        <h2 className="text-sm font-bold text-neutral-900">Convites pendentes</h2>
-        <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary-700">
-          {isLoading ? "—" : invitations.length}
-        </span>
+    <Panel title="Convites pendentes">
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-neutral-600">
+          Códigos entregues e ainda não aceitos. Revogue um código perdido ou entregue à pessoa
+          errada.
+        </p>
+        {loadError === null ? null : <InlineAlert tone="error">{loadError}</InlineAlert>}
+        {feedback === null ? null : (
+          <InlineAlert tone={feedback.kind === "success" ? "success" : "error"}>
+            {feedback.message}
+          </InlineAlert>
+        )}
+        {isLoading ? (
+          <LoadingState label="Carregando convites pendentes" rows={2} />
+        ) : loadError === null && invitations.length === 0 ? (
+          <p className="text-sm text-neutral-600">Nenhum convite pendente.</p>
+        ) : (
+          <div className={TABLE_CONTAINER}>
+            <table aria-label="Convites pendentes" className={TABLE}>
+              <thead className={TABLE_HEAD}>
+                <tr>
+                  <th scope="col" className={TABLE_HEAD_CELL}>
+                    E-mail
+                  </th>
+                  <th scope="col" className={TABLE_HEAD_CELL}>
+                    Perfis
+                  </th>
+                  <th scope="col" className={TABLE_HEAD_CELL}>
+                    Criado em
+                  </th>
+                  <th scope="col" className={TABLE_HEAD_CELL}>
+                    Expira em
+                  </th>
+                  <th scope="col" className={TABLE_HEAD_CELL}>
+                    <span className="sr-only">Ações</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className={`${TABLE_BODY} text-neutral-900`}>
+                {invitations.map((invitation) => {
+                  const expired = new Date(invitation.expiresAt).getTime() <= reference.getTime();
+                  const confirming = confirmingId === invitation.id;
+                  return (
+                    <tr key={invitation.id} className={TABLE_ROW}>
+                      <td className={`${TABLE_LEAD_CELL} font-medium break-all`}>
+                        {invitation.maskedEmail}
+                      </td>
+                      <td data-label="Perfis" className={TABLE_CELL}>
+                        {invitation.roles.map((role) => ROLE_LABELS[role]).join(", ")}
+                      </td>
+                      <td data-label="Criado em" className={`${TABLE_CELL} tabular-nums`}>
+                        {formatDateTime(invitation.createdAt)}
+                      </td>
+                      <td data-label="Expira em" className={`${TABLE_CELL} tabular-nums`}>
+                        {expired ? (
+                          <span className="rounded-full border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700">
+                            Expirado
+                          </span>
+                        ) : (
+                          formatDateTime(invitation.expiresAt)
+                        )}
+                      </td>
+                      <td className={`${TABLE_CELL} text-right @max-2xl:justify-end`}>
+                        {confirming ? (
+                          <span className="inline-flex gap-2">
+                            <Button size="sm" onClick={() => setConfirmingId(null)}>
+                              Cancelar
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              loading={revokingId === invitation.id}
+                              onClick={() => void revoke(invitation)}
+                              aria-label={`Confirmar revogação de ${invitation.maskedEmail}`}
+                            >
+                              Revogar
+                            </Button>
+                          </span>
+                        ) : (
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              setFeedback(null);
+                              setConfirmingId(invitation.id);
+                            }}
+                            aria-label={`Revogar convite de ${invitation.maskedEmail}`}
+                          >
+                            Revogar
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
-      <p className="mt-1 text-xs text-neutral-600">
-        Códigos entregues e ainda não aceitos. Revogue um código perdido ou entregue à pessoa
-        errada.
-      </p>
-
-      {loadError !== null && (
-        <div
-          role="alert"
-          className="mt-3 rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-900"
-        >
-          {loadError}
-        </div>
-      )}
-      {feedback !== null && (
-        <div
-          role="status"
-          className={`mt-3 rounded-lg border px-3 py-2 text-xs font-medium ${
-            feedback.kind === "success"
-              ? "border-success-200 bg-success-50 text-success-900"
-              : "border-danger-200 bg-danger-50 text-danger-900"
-          }`}
-        >
-          {feedback.message}
-        </div>
-      )}
-
-      {!isLoading && loadError === null && invitations.length === 0 ? (
-        <p className="mt-3 text-xs text-neutral-500">Nenhum convite pendente.</p>
-      ) : (
-        <div className="mt-3 overflow-x-auto">
-          <table aria-label="Convites pendentes" className="w-full text-left text-xs">
-            <thead className="text-[11px] uppercase tracking-wide text-neutral-500">
-              <tr>
-                <th scope="col" className="py-2 pr-3 font-semibold">
-                  E-mail
-                </th>
-                <th scope="col" className="py-2 pr-3 font-semibold">
-                  Perfis
-                </th>
-                <th scope="col" className="py-2 pr-3 font-semibold">
-                  Criado em
-                </th>
-                <th scope="col" className="py-2 pr-3 font-semibold">
-                  Expira em
-                </th>
-                <th scope="col" className="py-2 font-semibold">
-                  <span className="sr-only">Ações</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100 text-neutral-900">
-              {invitations.map((invitation) => {
-                const expired = new Date(invitation.expiresAt).getTime() <= reference.getTime();
-                const confirming = confirmingId === invitation.id;
-                return (
-                  <tr key={invitation.id}>
-                    <td className="py-2 pr-3 font-medium">{invitation.maskedEmail}</td>
-                    <td className="py-2 pr-3">
-                      {invitation.roles.map((role) => ROLE_LABELS[role]).join(", ")}
-                    </td>
-                    <td className="py-2 pr-3 tabular-nums">
-                      {formatDateTime(invitation.createdAt)}
-                    </td>
-                    <td className="py-2 pr-3 tabular-nums">
-                      {expired ? (
-                        <span className="rounded-full bg-neutral-100 px-2 py-0.5 font-semibold text-neutral-600">
-                          Expirado
-                        </span>
-                      ) : (
-                        formatDateTime(invitation.expiresAt)
-                      )}
-                    </td>
-                    <td className="py-2 text-right">
-                      {confirming ? (
-                        <span className="inline-flex gap-1">
-                          <button
-                            type="button"
-                            disabled={revokingId === invitation.id}
-                            onClick={() => void revoke(invitation)}
-                            aria-label={`Confirmar revogação de ${invitation.maskedEmail}`}
-                            className="min-h-8 rounded-lg bg-danger-700 px-3 py-1 font-semibold text-white hover:bg-danger-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-300 disabled:opacity-60"
-                          >
-                            Confirmar
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmingId(null)}
-                            className="min-h-8 rounded-lg border border-neutral-200 px-3 py-1 font-semibold text-neutral-700 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                          >
-                            Cancelar
-                          </button>
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setFeedback(null);
-                            setConfirmingId(invitation.id);
-                          }}
-                          aria-label={`Revogar convite de ${invitation.maskedEmail}`}
-                          className="min-h-8 rounded-lg border border-danger-200 px-3 py-1 font-semibold text-danger-800 hover:bg-danger-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-300"
-                        >
-                          Revogar
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
+    </Panel>
   );
 }
