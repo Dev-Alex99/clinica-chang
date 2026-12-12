@@ -254,7 +254,7 @@ WHERE p.is_active AND NOT EXISTS (SELECT 1 FROM professional_schedules s WHERE s
 
 ## 10. Pasos posteriores en la aplicación
 
-1. **Login y MFA de la administradora.** En `https://clinicachang.cloud/login`, `adalfa` con su contraseña actual. Pide configurar el aplicativo autenticador: escanea el QR, introduce el código y **guarda los códigos de recuperación** en el gestor de contraseñas.
+1. **Login y MFA de la administradora.** En `https://clinicachang.cloud/login`, `adalfa@clinicachang.cloud` (el e-mail completo: el login ya no acepta `adalfa` sin dominio) con su contraseña actual. Pide configurar el aplicativo autenticador: escanea el QR, introduce el código y **guarda los códigos de recuperación** en el gestor de contraseñas.
 2. **Datos de la clínica (antes del *backfill*).** En Configurações, revisa nombre, razón social, CNPJ, CNES, teléfono y correo. Si la dirección se había guardado en la versión anterior, llega entera en el campo «Rua» (en el ensayo: `Rua Roque Reinaldo, nº 11 - Bairro Ruy Falcão - Pau Brasil - BA - CEP 45890-000`, ciudad `Pau Brasil/BA`): repártela en rua, número, bairro, CEP, UF y cidade. El *backfill* imprime en los PDF antiguos los datos que haya en ese momento.
 3. **Backfill de los PDF emitidos antes del almacenamiento inmutable** (spec 01, ticket 02). En el VPS, con `APP` reasignado al contenedor `app` nuevo (paso 1.1):
    ```bash

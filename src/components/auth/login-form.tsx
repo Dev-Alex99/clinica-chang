@@ -11,7 +11,10 @@ import {
   secondFactorPayload,
 } from "@/components/auth/second-factor-field";
 import type { SecondFactorValue } from "@/components/auth/second-factor-field";
-import { CuraDeskLogo } from "@/components/brand/curadesk-logo";
+import { AuthCard, AuthPage } from "@/components/auth/auth-page";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { InlineAlert } from "@/components/ui/inline-alert";
 import { homePathFor } from "@/lib/auth/home-path";
 import { roleSchema } from "@/lib/auth/roles";
 import { notifySessionRestored } from "@/lib/client/session-store";
@@ -33,9 +36,6 @@ const loginErrorSchema = z.object({
 
 const WRONG_CREDENTIALS = "E-mail ou senha incorretos. Tente novamente.";
 
-const FIELD_CLASS =
-  "block min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-3.5 py-2 text-[15px] text-neutral-950 placeholder:text-neutral-500 transition-colors hover:border-neutral-400 focus:border-primary-600 focus:outline-none focus:ring-3 focus:ring-accent/55 aria-invalid:border-danger-600 aria-invalid:focus:ring-danger-200";
-
 interface FieldErrors {
   readonly email?: string;
   readonly password?: string;
@@ -44,25 +44,6 @@ interface FieldErrors {
 export interface LoginFormProps {
   /** Platform name (`PLATFORM_NAME`): no clinic is known before signing in. */
   readonly platformName: string;
-}
-
-function AlertIcon({ className }: { readonly className: string }) {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className={className}>
-      <circle cx="10" cy="10" r="7.25" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M10 6.25V10.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      <circle cx="10" cy="13.4" r="0.95" fill="currentColor" />
-    </svg>
-  );
-}
-
-function FieldError({ id, message }: { readonly id: string; readonly message: string }) {
-  return (
-    <p id={id} className="mt-1.5 flex items-start gap-1.5 text-[13px] font-medium text-danger-700">
-      <AlertIcon className="mt-px h-4 w-4 shrink-0" />
-      {message}
-    </p>
-  );
 }
 
 function EyeIcon({ open }: { readonly open: boolean }) {
@@ -214,116 +195,88 @@ export function LoginForm({ platformName }: LoginFormProps) {
     }
   }
 
-  const emailInvalid = fieldErrors.email !== undefined || credentialsRejected;
-  const passwordInvalid = fieldErrors.password !== undefined || credentialsRejected;
-  const describedBy = (fieldErrorId: string | null): string | undefined => {
-    const ids = [fieldErrorId, credentialsRejected ? "login-error" : null].filter(
-      (id): id is string => id !== null,
-    );
-    return ids.length > 0 ? ids.join(" ") : undefined;
-  };
+  /** Wrong credentials mark both fields and point them at the alert that says so. */
+  const withRejection = (control: {
+    readonly "aria-describedby": string | undefined;
+    readonly "aria-invalid": true | undefined;
+  }) => ({
+    "aria-invalid": control["aria-invalid"] ?? (credentialsRejected ? true : undefined),
+    "aria-describedby":
+      [control["aria-describedby"], credentialsRejected ? "login-error" : undefined]
+        .filter((id) => id !== undefined)
+        .join(" ") || undefined,
+  });
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-neutral-50 px-4 py-10">
-      <div className="w-full max-w-[400px] rounded-2xl border border-neutral-200 bg-white px-6 pt-8 pb-7 shadow-[0_1px_2px_rgba(20,26,24,0.04),0_16px_40px_-20px_rgba(20,26,24,0.18)] sm:px-8">
-        <CuraDeskLogo className="h-9 w-auto" />
-
-        <h1 className="mt-9 font-display text-2xl font-semibold text-neutral-950">Entrar</h1>
-        <p className="mt-1.5 text-sm text-neutral-600">Acesse o prontuário da sua clínica.</p>
-
-        {formError !== null && (
-          <div
-            id="login-error"
-            role="alert"
-            className="mt-6 flex items-start gap-2.5 rounded-lg border border-danger-border bg-danger-bg px-3.5 py-3 text-sm font-medium text-danger-text"
-          >
-            <AlertIcon className="mt-px h-[18px] w-[18px] shrink-0" />
-            <span>{formError}</span>
-          </div>
-        )}
-
+    <AuthPage platformName={platformName}>
+      <AuthCard level={1} title="Entrar" description="Acesse o prontuário da sua clínica.">
         <form
           onSubmit={(event) => {
             void handleSubmit(event);
           }}
-          className="mt-6 space-y-5"
+          className="flex flex-col gap-5"
           noValidate
         >
-          <div>
-            <label
-              htmlFor="login-email"
-              className="mb-1.5 block text-sm font-medium text-neutral-900"
-            >
-              E-mail
-            </label>
-            <input
-              ref={emailInputRef}
-              id="login-email"
-              name="email"
-              type="email"
-              inputMode="email"
-              autoComplete="username"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              enterKeyHint="next"
-              required
-              aria-invalid={emailInvalid || undefined}
-              aria-describedby={describedBy(
-                fieldErrors.email !== undefined ? "login-email-error" : null,
-              )}
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="seu.email@clinica.com.br"
-              className={FIELD_CLASS}
-            />
-            {fieldErrors.email !== undefined && (
-              <FieldError id="login-email-error" message={fieldErrors.email} />
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="login-password"
-              className="mb-1.5 block text-sm font-medium text-neutral-900"
-            >
-              Senha
-            </label>
-            <div className="relative">
-              <input
-                ref={passwordInputRef}
-                id="login-password"
-                name="password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="current-password"
-                enterKeyHint="done"
-                required
-                aria-invalid={passwordInvalid || undefined}
-                aria-describedby={describedBy(
-                  fieldErrors.password !== undefined ? "login-password-error" : null,
-                )}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className={`${FIELD_CLASS} pr-12`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((previous) => !previous)}
-                aria-pressed={showPassword}
-                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                aria-controls="login-password"
-                className="absolute inset-y-1 right-1 inline-flex w-10 items-center justify-center rounded-md text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-              >
-                <EyeIcon open={!showPassword} />
-              </button>
+          {formError !== null && (
+            <div id="login-error">
+              <InlineAlert tone="error">{formError}</InlineAlert>
             </div>
-            {fieldErrors.password !== undefined && (
-              <FieldError id="login-password-error" message={fieldErrors.password} />
+          )}
+
+          <Field label="E-mail" error={fieldErrors.email}>
+            {(control) => (
+              <input
+                {...control}
+                {...withRejection(control)}
+                ref={emailInputRef}
+                name="email"
+                type="email"
+                inputMode="email"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="next"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="seu.email@clinica.com.br"
+              />
             )}
-          </div>
+          </Field>
+
+          <Field label="Senha" error={fieldErrors.password}>
+            {(control) => (
+              <div className="relative">
+                <input
+                  {...control}
+                  {...withRejection(control)}
+                  ref={passwordInputRef}
+                  className={`${control.className} pr-12`}
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  enterKeyHint="done"
+                  required
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((previous) => !previous)}
+                  aria-pressed={showPassword}
+                  aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                  aria-controls={control.id}
+                  className="absolute inset-y-0.5 right-0.5 inline-flex w-10 items-center justify-center rounded-md text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-600"
+                >
+                  <EyeIcon open={!showPassword} />
+                </button>
+              </div>
+            )}
+          </Field>
 
           {secondFactor !== null && (
-            <div className="space-y-3">
+            <div className="flex flex-col gap-3">
               <SecondFactorField
                 value={secondFactor}
                 onChange={setSecondFactor}
@@ -338,7 +291,7 @@ export function LoginForm({ platformName }: LoginFormProps) {
                     disabled={isSubmitting}
                     aria-describedby="login-remember-device-hint"
                     onChange={(event) => setRememberDevice(event.target.checked)}
-                    className="size-4 shrink-0 rounded border-neutral-400 accent-primary-600 focus-visible:ring-2 focus-visible:ring-primary-600"
+                    className="size-4 shrink-0 rounded border-neutral-400 accent-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
                   />
                   Lembrar este dispositivo por 30 dias
                 </label>
@@ -352,19 +305,14 @@ export function LoginForm({ platformName }: LoginFormProps) {
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-primary-600 px-4 py-2 text-[15px] font-semibold text-white shadow-[0_1px_2px_rgba(1,60,39,0.2)] transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isSubmitting ? "Entrando…" : secondFactor !== null ? "Verificar e entrar" : "Entrar"}
-          </button>
+          {/* A grid stretches the button to the card's width without restyling it. */}
+          <div className="grid">
+            <Button type="submit" variant="primary" loading={isSubmitting}>
+              {secondFactor !== null ? "Verificar e entrar" : "Entrar"}
+            </Button>
+          </div>
         </form>
-      </div>
-
-      <p className="mt-6 text-center text-xs text-neutral-600">
-        {platformName} · Gestão clínica e prontuário eletrônico
-      </p>
-    </main>
+      </AuthCard>
+    </AuthPage>
   );
 }

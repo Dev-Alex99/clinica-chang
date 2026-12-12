@@ -2,8 +2,11 @@
 
 import { useState } from "react";
 import { z } from "zod";
-import { CuraDeskLogo } from "@/components/brand/curadesk-logo";
+import { ChevronRightIcon } from "@/components/ui/icons";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import { AuthCard, AuthPage } from "./auth-page";
 import { InvitationCodeForm } from "./invitation-code-form";
+import { SignOutButton } from "./sign-out-button";
 
 export interface PickableClinic {
   readonly clinicId: string;
@@ -69,39 +72,22 @@ export function ClinicPicker({
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-neutral-50 px-4 py-10">
-      <div className="w-full max-w-[440px] rounded-2xl border border-neutral-200 bg-white shadow-[0_1px_2px_rgba(20,26,24,0.04),0_16px_40px_-20px_rgba(20,26,24,0.18)]">
-        <div className="px-6 pt-7">
-          <CuraDeskLogo className="h-8 w-auto" />
-        </div>
-
-        <div className="space-y-4 p-6">
-          <div>
-            <h1 className="font-display text-xl font-semibold text-neutral-950">
-              Selecione a clínica
-            </h1>
-            <p className="mt-1 text-sm text-neutral-600">
-              Tudo o que você registrar ficará na clínica escolhida. Você pode trocar depois pelo
-              cabeçalho.
-            </p>
-          </div>
-
-          {errorMessage !== null && (
-            <p
-              role="alert"
-              className="rounded-lg border border-danger-200 bg-danger-50 px-3.5 py-2.5 text-sm font-medium text-danger-800"
-            >
-              {errorMessage}
-            </p>
-          )}
+    <AuthPage platformName={platformName}>
+      <AuthCard
+        level={1}
+        title="Selecione a clínica"
+        description="Tudo o que você registrar ficará na clínica escolhida. Você pode trocar depois pelo menu da conta."
+      >
+        <div className="flex flex-col gap-4">
+          {errorMessage !== null && <InlineAlert tone="error">{errorMessage}</InlineAlert>}
 
           {clinics.length === 0 ? (
-            <p className="text-sm text-neutral-600">
+            <p className="text-sm text-neutral-700">
               Sua conta ainda não tem acesso ativo a nenhuma clínica. Se recebeu um código de
-              convite, informe-o abaixo; caso contrário, fale com a administração da clínica.
+              convite, use-o abaixo; caso contrário, fale com a administração da clínica.
             </p>
           ) : (
-            <ul className="space-y-2">
+            <ul className="flex flex-col gap-2">
               {clinics.map((clinic) => {
                 const isActive = clinic.clinicId === activeClinicId;
                 return (
@@ -113,15 +99,16 @@ export function ClinicPicker({
                       onClick={() => {
                         void select(clinic.clinicId);
                       }}
-                      className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-white px-4 py-2.5 text-left text-sm font-semibold text-neutral-900 transition-colors hover:border-primary-300 hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-white px-4 py-2.5 text-left text-sm font-semibold text-neutral-900 transition-colors hover:border-primary-300 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 disabled:cursor-not-allowed disabled:opacity-60 aria-[current=true]:border-primary-300"
                     >
-                      <span>{clinic.displayName}</span>
-                      <span className="text-xs font-medium text-primary-700">
+                      <span className="min-w-0">{clinic.displayName}</span>
+                      <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary-700">
                         {pendingClinicId === clinic.clinicId
-                          ? "Entrando..."
+                          ? "Entrando…"
                           : isActive
                             ? "Clínica atual"
                             : "Entrar"}
+                        <ChevronRightIcon />
                       </span>
                     </button>
                   </li>
@@ -130,28 +117,21 @@ export function ClinicPicker({
             </ul>
           )}
 
-          <InvitationCodeForm navigate={navigate} />
-
-          <button
-            type="button"
-            onClick={() => {
-              void fetch("/api/auth/logout", {
-                method: "POST",
-                credentials: "same-origin",
-              }).finally(() => {
-                navigate("/login");
-              });
+          <SignOutButton
+            onSignedOut={() => {
+              navigate("/login");
             }}
-            className="w-full text-center text-sm font-semibold text-neutral-900/80 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-          >
-            Sair da conta
-          </button>
+          />
         </div>
-      </div>
+      </AuthCard>
 
-      <p className="mt-6 text-center text-xs text-neutral-600">
-        {platformName} · Gestão clínica e prontuário eletrônico
-      </p>
-    </main>
+      <AuthCard
+        level={2}
+        title="Usar código de convite"
+        description="Recebeu um código de convite de uma clínica? Informe-o para entrar na equipe dela."
+      >
+        <InvitationCodeForm navigate={navigate} />
+      </AuthCard>
+    </AuthPage>
   );
 }

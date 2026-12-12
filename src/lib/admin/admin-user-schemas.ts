@@ -5,10 +5,6 @@ import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth/password-po
 import { roleSchema } from "@/lib/auth/roles";
 import type { Role } from "@/lib/auth/roles";
 
-export const DEFAULT_USER_EMAIL_DOMAIN = "clinicachang.cloud";
-
-const USERNAME_PATTERN = /^[a-z0-9._-]+$/i;
-const EMAIL_VALIDATOR = z.string().email();
 export const adminUserIdSchema = z.string().uuid("ID de usuário inválido.");
 
 export const DEFAULT_CBO_DOCTOR = "225125";
@@ -16,11 +12,14 @@ export const DEFAULT_CBO_PSYCHOLOGIST = "251510";
 
 export const createAdminUserSchema = z
   .object({
+    /** The member's full e-mail: the platform has no default domain (spec 05, D-E). */
     identifier: z
       .string()
       .trim()
-      .min(2, "Informe o usuário ou e-mail (mínimo 2 caracteres).")
-      .max(255, "Usuário ou e-mail muito longo."),
+      .toLowerCase()
+      .min(1, "Informe o e-mail.")
+      .max(255, "E-mail muito longo.")
+      .email("Informe um e-mail válido."),
     fullName: z
       .string()
       .trim()
@@ -46,24 +45,6 @@ export const createAdminUserSchema = z
     specialtyIds: z.array(z.string().uuid("ID de especialidade inválido.")).optional(),
   })
   .superRefine((data, ctx) => {
-    const normalizedIdentifier = data.identifier.trim().toLowerCase();
-    if (normalizedIdentifier.includes("@")) {
-      if (!EMAIL_VALIDATOR.safeParse(normalizedIdentifier).success) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["identifier"],
-          message: "Informe um e-mail válido.",
-        });
-      }
-    } else if (!USERNAME_PATTERN.test(normalizedIdentifier)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["identifier"],
-        message:
-          "O nome de usuário deve conter apenas letras, números, ponto, hífen ou sublinhado.",
-      });
-    }
-
     const requiresProfessional =
       data.roles.includes("DOCTOR") || data.roles.includes("PSYCHOLOGIST");
 

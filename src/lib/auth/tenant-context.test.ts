@@ -310,7 +310,7 @@ describe("identity across clinics: login, active clinic and the request seam", (
     expect(elsewhere.kind === "SUCCESS" && elsewhere.clinic?.clinicId).toBe(clinicB.clinicId);
   });
 
-  it("accepts a bare user name only for the default domain, never the local part of another one", async () => {
+  it("signs in only with the full e-mail: a bare user name matches no account, whatever its domain", async () => {
     const localPart = `usuario${randomBytes(5).toString("hex")}`;
     const otherDomain = await createAccount(`${localPart}@outra-clinica.test`);
     await clinicA.fixtures.member(otherDomain.id, { roles: ["SECRETARY"] });
@@ -319,9 +319,12 @@ describe("identity across clinics: login, active clinic and the request seam", (
     });
     expect((await login(otherDomain)).kind).toBe("SUCCESS");
 
-    const shortcut = `usuario${randomBytes(5).toString("hex")}`;
-    const defaultDomain = await createAccount(`${shortcut}@clinicachang.cloud`);
-    await clinicA.fixtures.member(defaultDomain.id, { roles: ["SECRETARY"] });
-    expect((await login(defaultDomain, { identifier: shortcut })).kind).toBe("SUCCESS");
+    const formerShortcut = `usuario${randomBytes(5).toString("hex")}`;
+    const formerDefaultDomain = await createAccount(`${formerShortcut}@clinicachang.cloud`);
+    await clinicA.fixtures.member(formerDefaultDomain.id, { roles: ["SECRETARY"] });
+    expect(await login(formerDefaultDomain, { identifier: formerShortcut })).toEqual({
+      kind: "INVALID_CREDENTIALS",
+    });
+    expect((await login(formerDefaultDomain)).kind).toBe("SUCCESS");
   });
 });

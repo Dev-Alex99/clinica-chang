@@ -138,7 +138,7 @@ describe("adding a member by email issues an invitation and links nothing (clini
         clinicA.scope,
         secretary,
         {
-          identifier: `x.${suffix()}`,
+          identifier: `x.${suffix()}@clinicachang.local`,
           fullName: "Bloqueado",
           password: PASSWORD,
           roles: ["SECRETARY"],

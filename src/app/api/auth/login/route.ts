@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
   const parsed = loginBodySchema.safeParse(rawBody);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Informe um usuário ou e-mail e uma senha válidos." },
+      { error: "Informe um e-mail e uma senha válidos." },
       { status: 400, headers: NO_STORE_HEADERS },
     );
   }

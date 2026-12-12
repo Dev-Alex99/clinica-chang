@@ -1,8 +1,11 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { InlineAlert } from "@/components/ui/inline-alert";
 
 export interface InvitationCodeFormProps {
   /** Full page navigation once the invitation is accepted. */
@@ -12,16 +15,12 @@ export interface InvitationCodeFormProps {
 const acceptedSchema = z.object({ data: z.object({ mfaSetupRequired: z.boolean() }) });
 const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
 
-const INPUT_CLASS =
-  "mt-1 block min-h-11 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600";
-
 /**
- * "Convites" (spec 02, ticket 14): the signed-in professional types the code a clinic's admin
- * handed over. When the account already works in another clinic the server asks for a new
+ * "Usar código de convite" (spec 02, ticket 14): the signed-in professional types the code a
+ * clinic's admin handed over; the clinic picker frames it as its own block (spec 05, ticket 14). When the account already works in another clinic the server asks for a new
  * password, and the form then shows the password fields.
  */
 export function InvitationCodeForm({ navigate }: InvitationCodeFormProps) {
-  const fieldId = useId();
   const [code, setCode] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -66,54 +65,38 @@ export function InvitationCodeForm({ navigate }: InvitationCodeFormProps) {
   }
 
   return (
-    <section
-      aria-labelledby={`${fieldId}-title`}
-      className="space-y-3 border-t border-neutral-200 pt-4"
+    <form
+      className="flex flex-col gap-4"
+      noValidate
+      onSubmit={(event) => {
+        void submit(event);
+      }}
     >
-      <div>
-        <h2 id={`${fieldId}-title`} className="text-base font-bold text-neutral-900">
-          Convites
-        </h2>
-        <p className="mt-1 text-sm text-neutral-900/85">
-          Recebeu um código de convite de uma clínica? Informe-o para entrar na equipe dela.
-        </p>
-      </div>
+      {errorMessage !== null && <InlineAlert tone="error">{errorMessage}</InlineAlert>}
 
-      {errorMessage !== null && (
-        <p
-          role="alert"
-          className="rounded-lg border border-danger-200 bg-danger-50 px-3.5 py-2.5 text-sm font-medium text-danger-800"
-        >
-          {errorMessage}
-        </p>
-      )}
-
-      <form
-        className="space-y-3"
-        onSubmit={(event) => {
-          void submit(event);
-        }}
-      >
-        <label className="block text-sm font-semibold text-neutral-900">
-          Código do convite
+      <Field label="Código do convite">
+        {(control) => (
           <input
-            className={`${INPUT_CLASS} font-mono uppercase tracking-widest`}
+            {...control}
+            className={`${control.className} font-mono tracking-widest`}
             name="code"
             autoComplete="off"
+            autoCapitalize="characters"
             spellCheck={false}
             required
             maxLength={32}
             value={code}
-            onChange={(event) => setCode(event.target.value)}
+            onChange={(event) => setCode(event.target.value.toUpperCase())}
           />
-        </label>
+        )}
+      </Field>
 
-        {needsNewPassword && (
-          <>
-            <label className="block text-sm font-semibold text-neutral-900">
-              Senha atual
+      {needsNewPassword && (
+        <>
+          <Field label="Senha atual">
+            {(control) => (
               <input
-                className={INPUT_CLASS}
+                {...control}
                 type="password"
                 name="currentPassword"
                 autoComplete="current-password"
@@ -121,11 +104,12 @@ export function InvitationCodeForm({ navigate }: InvitationCodeFormProps) {
                 value={currentPassword}
                 onChange={(event) => setCurrentPassword(event.target.value)}
               />
-            </label>
-            <label className="block text-sm font-semibold text-neutral-900">
-              Nova senha
+            )}
+          </Field>
+          <Field label="Nova senha">
+            {(control) => (
               <input
-                className={INPUT_CLASS}
+                {...control}
                 type="password"
                 name="newPassword"
                 autoComplete="new-password"
@@ -133,18 +117,16 @@ export function InvitationCodeForm({ navigate }: InvitationCodeFormProps) {
                 value={newPassword}
                 onChange={(event) => setNewPassword(event.target.value)}
               />
-            </label>
-          </>
-        )}
+            )}
+          </Field>
+        </>
+      )}
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="min-h-11 w-full rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {isSubmitting ? "Verificando..." : "Aceitar convite"}
-        </button>
-      </form>
-    </section>
+      <div className="grid">
+        <Button type="submit" variant="primary" loading={isSubmitting}>
+          Aceitar convite
+        </Button>
+      </div>
+    </form>
   );
 }

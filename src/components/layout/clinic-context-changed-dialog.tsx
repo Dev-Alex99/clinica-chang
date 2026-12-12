@@ -2,6 +2,8 @@
 
 import { useId, useSyncExternalStore } from "react";
 import { ModalDialog } from "@/components/shared/modal-dialog";
+import { Button } from "@/components/ui/button";
+import { RotateCcwIcon } from "@/components/ui/icons";
 import {
   getClinicContextChangedSnapshot,
   subscribeClinicContext,
@@ -32,24 +34,21 @@ export function ClinicContextChangedDialog({ onReload }: ClinicContextChangedDia
       labelledBy={titleId}
       busy
       onClose={() => {}}
-      className="max-w-sm rounded-2xl border-neutral-200 p-6"
+      className="max-w-md rounded-lg border-neutral-200 p-0"
     >
-      <h2 id={titleId} className="text-lg font-bold text-neutral-900">
-        A clínica ativa mudou
-      </h2>
-      <p className="mt-1 text-sm text-neutral-900/85">
-        Esta aba foi aberta em outra clínica. Nada foi salvo. Recarregue a página para continuar na
-        clínica ativa da sua sessão.
-      </p>
-      <div className="mt-4 flex justify-end">
-        <button
-          type="button"
-          data-autofocus
-          onClick={onReload}
-          className="min-h-10 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2"
-        >
+      <div className="px-5 py-4">
+        <h2 id={titleId} className="text-lg font-semibold text-neutral-900">
+          A clínica ativa mudou
+        </h2>
+        <p className="mt-1 text-sm text-neutral-700">
+          Esta aba foi aberta em outra clínica. Nada foi salvo. Recarregue a página para continuar
+          na clínica ativa da sua sessão.
+        </p>
+      </div>
+      <div className="flex justify-end border-t border-neutral-200 px-5 py-3">
+        <Button variant="primary" icon={<RotateCcwIcon />} data-autofocus onClick={onReload}>
           Recarregar página
-        </button>
+        </Button>
       </div>
     </ModalDialog>
   );

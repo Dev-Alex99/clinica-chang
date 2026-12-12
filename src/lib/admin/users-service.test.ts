@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ZodError } from "zod";
 import { auditLogs, sessions, userRoles, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
@@ -76,7 +77,7 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
 
   function secretaryOf(clinic: TestClinic, admin: AuthActor) {
     return addMemberByInvitation(databases, clinic, admin, {
-      identifier: `rec.${suffix()}`,
+      identifier: `rec.${suffix()}@clinicachang.local`,
       fullName: "Secretária de Teste",
       password: PASSWORD,
       roles: ["SECRETARY"],
@@ -118,7 +119,7 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
           clinicA.scope,
           actor,
           {
-            identifier: `x.${suffix()}`,
+            identifier: `x.${suffix()}@clinicachang.local`,
             fullName: "Bloqueado",
             password: PASSWORD,
             roles: ["SECRETARY"],
@@ -129,8 +130,24 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
     }
   });
 
+  it("refuses a bare user name: a new member is invited by full e-mail", async () => {
+    await expect(
+      inviteClinicMember(
+        clinicA.scope,
+        adminA,
+        {
+          identifier: `rec.${suffix()}`,
+          fullName: "Sem Domínio",
+          password: PASSWORD,
+          roles: ["SECRETARY"],
+        },
+        clientMeta,
+      ),
+    ).rejects.toBeInstanceOf(ZodError);
+  });
+
   it("adds a new account with a temporary password once it accepts, with an audit trail in the clinic", async () => {
-    const identifier = `rec.${suffix()}`;
+    const identifier = `rec.${suffix()}@clinicachang.local`;
     const user = await addMemberByInvitation(databases, clinicA, adminA, {
       identifier,
       fullName: "Recepção Nova",
@@ -139,7 +156,7 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
     });
 
     expect(user).toMatchObject({
-      email: `${identifier}@clinicachang.cloud`,
+      email: identifier,
       fullName: "Recepção Nova",
       roles: ["SECRETARY"],
       isActive: true,
@@ -170,7 +187,7 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
 
     const user = await addMemberByInvitation(databases, clinicA, adminA, {
       ...doctor,
-      identifier: `doc.${suffix()}`,
+      identifier: `doc.${suffix()}@clinicachang.local`,
       rqe: "4321",
       defaultRoomId: roomId,
       specialtyIds: [specialtyId],
@@ -187,13 +204,13 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
       inviteClinicMember(
         clinicA.scope,
         adminA,
-        { ...doctor, identifier: `doc.${suffix()}` },
+        { ...doctor, identifier: `doc.${suffix()}@clinicachang.local` },
         clientMeta,
       ),
     ).rejects.toSatisfy(hasCode("COUNCIL_ALREADY_EXISTS"));
     const inB = await addMemberByInvitation(databases, clinicB, adminB, {
       ...doctor,
-      identifier: `doc.${suffix()}`,
+      identifier: `doc.${suffix()}@clinicachang.local`,
     });
     expect(inB.professional?.councilNumber).toBe(councilNumber);
   });
@@ -212,7 +229,7 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
       inviteClinicMember(
         clinicA.scope,
         adminA,
-        { ...base, identifier: `r.${suffix()}`, defaultRoomId: roomOfB },
+        { ...base, identifier: `r.${suffix()}@clinicachang.local`, defaultRoomId: roomOfB },
         clientMeta,
       ),
     ).rejects.toSatisfy(hasCode("INVALID_REFERENCE"));
@@ -220,7 +237,7 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
       inviteClinicMember(
         clinicA.scope,
         adminA,
-        { ...base, identifier: `r.${suffix()}`, specialtyIds: [specialtyOfB] },
+        { ...base, identifier: `r.${suffix()}@clinicachang.local`, specialtyIds: [specialtyOfB] },
         clientMeta,
       ),
     ).rejects.toSatisfy(hasCode("INVALID_REFERENCE"));

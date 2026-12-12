@@ -70,7 +70,7 @@ openssl rand -hex 32
 | `TV_SHOW_FULL_NAMES` | No | `false` | Permite mostrar nombres completos en la TV de la sala (por defecto «Maria C.») |
 | `PSYCHOLOGY_ENCRYPTION_KEY_ID` / `PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS` | No | `env-v2` / `env-v1:<clave anterior>` | Solo para rotar la clave de psicología |
 | `APP_TIMEZONE` | No | `America/Bahia` | Zona horaria clínica para UI y PDFs (la DB usa UTC) |
-| `BOOTSTRAP_ADMIN_EMAIL` | Con `BOOTSTRAP_ADMIN_PASSWORD` | `admin@ejemplo.com.br` | Correo del administrador inicial de la clínica nº 1 creado por `docker/bootstrap.mjs` (sin `@`, se completa con `@clinicachang.cloud`) |
+| `BOOTSTRAP_ADMIN_EMAIL` | Con `BOOTSTRAP_ADMIN_PASSWORD` | `admin@ejemplo.com.br` | Correo del administrador inicial de la clínica nº 1 creado por `docker/bootstrap.mjs`. Debe ser el e-mail completo: no hay dominio por defecto y un nombre sin `@` detiene el arranque |
 | `BOOTSTRAP_ADMIN_NAME` | Con `BOOTSTRAP_ADMIN_PASSWORD` | `Nome Sobrenome` | Nombre completo del administrador inicial |
 | `BOOTSTRAP_ADMIN_CRM` | Con `BOOTSTRAP_ADMIN_PASSWORD` | `12345` | CRM (BA) del administrador inicial, que también es médico |
 | `BOOTSTRAP_ADMIN_SIGNATURE_TITLE` | No | `Dra. Nome Sobrenome` | Firma impresa en los PDF; por defecto, el nombre |
@@ -200,7 +200,7 @@ pg_restore --no-owner --dbname=clinica_chang_restore db.dump
    curl -fsS https://clinicachang.cloud/api/health
    ```
    Debe devolver HTTP `200` con `{"status":"ok","service":"clinica-chang","database":{"rlsEnforced":true},...}` (la respuesta es pública y no nombra el rol). Un `503` con `"rlsEnforced":false` indica que `DATABASE_URL` apunta a un rol que se salta la RLS.
-4. Inicia sesión en `https://clinicachang.cloud/login` con el usuario `adalfa` (o `adalfa@clinicachang.cloud`) y la contraseña definida en `BOOTSTRAP_ADMIN_PASSWORD`, y crea el resto de los usuarios (secretarias, médicos, psicólogos) desde el panel administrativo.
+4. Inicia sesión en `https://clinicachang.cloud/login` con el e-mail completo `adalfa@clinicachang.cloud` (el login ya no acepta un nombre de usuario sin dominio) y la contraseña definida en `BOOTSTRAP_ADMIN_PASSWORD`, y crea el resto de los usuarios (secretarias, médicos, psicólogos) desde el panel administrativo.
 5. **Configura el horario de atención de cada profesional real** (Agenda → "Horários") antes de agendar. No hay horario por defecto: un profesional sin horario no tiene disponibilidad, la grilla muestra "Agenda não configurada" y una cita normal fuera del horario se rechaza ("Fora do horário de atendimento do profissional"). Solo el encaixe puede agendarse fuera del horario; los bloqueos de calendario y las salas ocupadas por otro profesional se respetan siempre.
 
 ### Mantenimiento de los PDF de documentos emitidos
