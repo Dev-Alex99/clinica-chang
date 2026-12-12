@@ -39,7 +39,6 @@ function CredentialsDialogFrame(props: CredentialsDialogFrameProps) {
       labelledBy={titleId}
       onClose={props.onClose}
       busy={props.busy}
-      dismissOnBackdrop
       className="max-w-sm rounded-2xl border-neutral-200 p-5"
     >
       <h3

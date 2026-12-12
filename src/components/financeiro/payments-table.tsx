@@ -63,7 +63,11 @@ export function PaymentsTable({ caption, payments, onRefund }: PaymentsTableProp
             {payments.map((payment) => {
               const isCancelled = payment.status === "CANCELLED";
               return (
-                <tr key={payment.id} className="block py-3 @3xl:table-row @3xl:py-0">
+                <tr
+                  key={payment.id}
+                  data-focus-return={`payment-${payment.id}`}
+                  className="block py-3 @3xl:table-row @3xl:py-0"
+                >
                   <th
                     scope="row"
                     className="block pb-1 text-left font-semibold text-neutral-900 @3xl:table-cell @3xl:px-3 @3xl:py-2.5 @3xl:align-middle"

@@ -181,7 +181,6 @@ export function PatientSearchDialog({ audience, onClose }: PatientSearchDialogPr
     <ModalDialog
       labelledBy={TITLE_ID}
       onClose={close}
-      dismissOnBackdrop
       className="max-w-xl self-start rounded-2xl border-neutral-200 p-4 sm:mt-[12vh]"
     >
       <div data-shortcuts-dialog="patient-search">

@@ -1,13 +1,15 @@
 import { test as base, type BrowserContext } from "@playwright/test";
 import { BrowserProblems } from "./browser-problems";
+import { LOST_FOCUS_BINDING, watchLostFocus } from "./lost-focus";
 
 export { expect } from "@playwright/test";
 export type { APIResponse, Browser, Locator, Page } from "@playwright/test";
 
 /**
  * The `test` of every spec: it watches every context the test opens (the `page` fixture's and
- * those `signIn` creates) and fails the test on a native dialog, an uncaught page error or a
- * console error it did not declare with `browserProblems.expect(...)`.
+ * those `signIn` creates) and fails the test on a native dialog, an uncaught page error, a
+ * console error it did not declare with `browserProblems.expect(...)`, or a dialog that closed
+ * and left the focus on `<body>`.
  */
 export const test = base.extend<{ browserProblems: BrowserProblems }>({
   browserProblems: [
@@ -20,6 +22,13 @@ export const test = base.extend<{ browserProblems: BrowserProblems }>({
           return;
         }
         watched.add(context);
+        // Registered before the context's first page: the protocol keeps the order of calls.
+        void context
+          .exposeBinding(LOST_FOCUS_BINDING, (_source, dialogName: string) => {
+            problems.recordLostFocus(dialogName);
+          })
+          .catch(() => undefined);
+        void context.addInitScript(watchLostFocus).catch(() => undefined);
         context.on("dialog", (dialog) => {
           // A listener takes over the default dismissal: answer it so the page goes on.
           if (problems.recordDialog(dialog.type(), dialog.message())) {

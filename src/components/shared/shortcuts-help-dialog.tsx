@@ -15,7 +15,6 @@ export function ShortcutsHelpDialog({ onClose }: { readonly onClose: () => void 
     <ModalDialog
       labelledBy={TITLE_ID}
       onClose={onClose}
-      dismissOnBackdrop
       className="max-w-xl rounded-2xl border-neutral-200 p-5"
     >
       <div data-shortcuts-dialog="help">

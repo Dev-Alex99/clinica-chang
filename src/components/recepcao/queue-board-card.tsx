@@ -106,6 +106,7 @@ export function QueueEncounterCard({
     <>
       <article
         tabIndex={0}
+        data-focus-return={`encounter-${encounter.id}`}
         aria-label={`${encounter.queueNumber} ${patient}`}
         data-queue-card={encounter.id}
         onKeyDown={triage.rowKeyDown(encounter)}

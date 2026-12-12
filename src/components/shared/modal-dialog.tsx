@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedWorkGuard } from "@/lib/client/use-unsaved-work-guard";
 import type { ConfirmRequest } from "@/components/ui/use-confirm";
 import { NativeModal } from "./native-modal";
 
@@ -16,10 +17,9 @@ const DISCARD_REQUEST: ConfirmRequest = {
 
 export interface ModalDialogProps {
   readonly labelledBy: string;
-  /** Called on Escape, backdrop click (when enabled) and never while `busy`. */
+  /** Called on Escape and on a click on the backdrop, never while `busy`. */
   readonly onClose: () => void;
   readonly busy?: boolean;
-  readonly dismissOnBackdrop?: boolean;
   /** Width, radius, border color and padding of the panel. */
   readonly className: string;
   readonly children: ReactNode;
@@ -34,20 +34,22 @@ function isFormData(target: EventTarget, dialog: HTMLDialogElement): boolean {
 }
 
 /**
- * Native modal `<dialog>`, mounted only while open. Once the user types into a field of the
- * form (search boxes do not count), any dismissal (Escape, backdrop or an element marked
- * `data-dialog-dismiss`) asks with the app's confirmation before the data is lost.
+ * Native modal `<dialog>`, mounted only while open. Every dialog closes on Escape and on a click
+ * outside it. Once the user types into a field of the form (search boxes do not count), any
+ * dismissal (Escape, backdrop or an element marked `data-dialog-dismiss`) asks with the app's
+ * confirmation before the data is lost, and leaving the page gets the browser's warning.
  * Mark the preferred initial focus with `data-autofocus`.
  */
 export function ModalDialog({
   labelledBy,
   onClose,
   busy = false,
-  dismissOnBackdrop = false,
   className,
   children,
 }: ModalDialogProps) {
   const isTouchedRef = useRef(false);
+  const [isTouched, setIsTouched] = useState(false);
+  useUnsavedWorkGuard(isTouched);
   // A dismissal the user already confirmed, replayed on its own element.
   const confirmedDismissRef = useRef<Element | null>(null);
   const { confirm, confirmDialog } = useConfirm();
@@ -69,11 +71,11 @@ export function ModalDialog({
     <NativeModal
       labelledBy={labelledBy}
       onRequestClose={requestClose}
-      dismissOnBackdrop={dismissOnBackdrop}
       className={className}
       onInput={(event) => {
         if (isFormData(event.target, event.currentTarget)) {
           isTouchedRef.current = true;
+          setIsTouched(true);
         }
       }}
       onClickCapture={(event) => {
