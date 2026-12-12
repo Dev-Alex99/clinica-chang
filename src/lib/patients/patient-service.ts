@@ -1,5 +1,4 @@
-import { and, asc, count, desc, eq, ilike, or } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { ZodError, ZodIssueCode } from "zod";
 import { patientAllergies, patients } from "@/db/schema";
 import type { Patient, PatientAllergy } from "@/db/schema";
@@ -10,19 +9,13 @@ import { assertAuthorized, canAccessResource } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { resolveChartAccess } from "@/lib/clinical/chart-access";
-import { stripNonDigits } from "@/lib/validators/br";
 import {
   createPatientSchema,
   isMinorBirthDate,
   patientIdParamSchema,
-  searchPatientsQuerySchema,
   updatePatientSchema,
 } from "./patient-schemas";
-import type {
-  CreatePatientInput,
-  SearchPatientsQueryInput,
-  UpdatePatientInput,
-} from "./patient-schemas";
+import type { CreatePatientInput, UpdatePatientInput } from "./patient-schemas";
 
 export type DuplicatePatientField = "cpf" | "cns" | "unknown";
 
@@ -66,31 +59,6 @@ export class DuplicatePatientError extends Error {
   }
 }
 
-export interface PatientListItem {
-  readonly id: string;
-  readonly cpf: string | null;
-  readonly cns: string | null;
-  readonly fullName: string;
-  readonly socialName: string | null;
-  readonly birthDate: string;
-  readonly biologicalSex: Patient["biologicalSex"];
-  readonly motherName: string | null;
-  readonly phone: string;
-  readonly phoneIsWhatsapp: boolean;
-  readonly addressCity: string | null;
-  readonly addressUf: string | null;
-  readonly isActive: boolean;
-  readonly createdAt: Date;
-  readonly updatedAt: Date;
-}
-
-export interface SearchPatientsResult {
-  readonly items: readonly PatientListItem[];
-  readonly total: number;
-  readonly limit: number;
-  readonly offset: number;
-}
-
 export interface PatientAllergySummary {
   readonly id: string;
   readonly category: PatientAllergy["category"];
@@ -109,12 +77,8 @@ export interface PatientDetail extends Patient {
   readonly allergies: readonly PatientAllergySummary[] | null;
 }
 
-function resolveActorRole(actor: AuthActor): string {
+export function resolveActorRole(actor: AuthActor): string {
   return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
-}
-
-function escapeLikePattern(value: string): string {
-  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
 interface PgErrorDetails {
@@ -153,105 +117,6 @@ function mapUniqueViolationToDuplicateError(error: unknown): DuplicatePatientErr
     return new DuplicatePatientError("cns");
   }
   return new DuplicatePatientError("unknown");
-}
-
-/**
- * Searches the clinic's patients by normalized CPF, CNS, phone, or ILIKE on fullName / socialName.
- * Returns paginated demographic-only projections; other clinics' patients never match (RLS).
- */
-export async function searchPatients(
-  scope: TenantScope,
-  actor: AuthActor,
-  rawQuery: SearchPatientsQueryInput,
-  clientMeta?: RequestClientMetadata,
-): Promise<SearchPatientsResult> {
-  assertAuthorized(actor, "patients", "read");
-
-  const query = searchPatientsQuerySchema.parse(rawQuery);
-  const filters: SQL[] = [];
-
-  if (!query.includeInactive) {
-    filters.push(eq(patients.isActive, true));
-  }
-
-  if (query.cpf !== undefined) {
-    filters.push(eq(patients.cpf, query.cpf));
-  }
-
-  if (query.cns !== undefined) {
-    filters.push(eq(patients.cns, query.cns));
-  }
-
-  if (query.phone !== undefined) {
-    filters.push(ilike(patients.phone, `%${escapeLikePattern(query.phone)}%`));
-  }
-
-  if (query.q !== undefined) {
-    const escapedTerm = escapeLikePattern(query.q);
-    const digits = stripNonDigits(query.q);
-    const termMatchers: SQL[] = [
-      ilike(patients.fullName, `%${escapedTerm}%`),
-      ilike(patients.socialName, `%${escapedTerm}%`),
-    ];
-
-    if (digits.length === 11) {
-      termMatchers.push(eq(patients.cpf, digits));
-    } else if (digits.length === 15) {
-      termMatchers.push(eq(patients.cns, digits));
-    }
-
-    if (digits.length >= 4 && digits.length <= 13) {
-      termMatchers.push(ilike(patients.phone, `%${escapeLikePattern(digits)}%`));
-    }
-
-    const combinedTermFilter = or(...termMatchers);
-    if (combinedTermFilter !== undefined) {
-      filters.push(combinedTermFilter);
-    }
-  }
-
-  const whereClause = filters.length > 0 ? and(...filters) : undefined;
-
-  return scope.run(async (tx) => {
-    const items = await tx
-      .select({
-        id: patients.id,
-        cpf: patients.cpf,
-        cns: patients.cns,
-        fullName: patients.fullName,
-        socialName: patients.socialName,
-        birthDate: patients.birthDate,
-        biologicalSex: patients.biologicalSex,
-        motherName: patients.motherName,
-        phone: patients.phone,
-        phoneIsWhatsapp: patients.phoneIsWhatsapp,
-        addressCity: patients.addressCity,
-        addressUf: patients.addressUf,
-        isActive: patients.isActive,
-        createdAt: patients.createdAt,
-        updatedAt: patients.updatedAt,
-      })
-      .from(patients)
-      .where(whereClause)
-      .orderBy(asc(patients.fullName), desc(patients.createdAt))
-      .limit(query.limit)
-      .offset(query.offset);
-    const [totalRow] = await tx.select({ total: count() }).from(patients).where(whereClause);
-    const total = Number(totalRow?.total ?? 0);
-
-    // Listing patients is a read of personal data (LGPD). The search text is never logged.
-    await recordAuditEvent(tx, {
-      actorId: actor.userId,
-      actorRole: resolveActorRole(actor),
-      action: "PATIENTS_LISTED",
-      resourceType: "patient",
-      ipAddress: clientMeta?.ipAddress ?? null,
-      userAgent: clientMeta?.userAgent ?? null,
-      metadata: { resultCount: items.length, offset: query.offset, filtered: filters.length > 0 },
-    });
-
-    return { items, total, limit: query.limit, offset: query.offset };
-  });
 }
 
 /**

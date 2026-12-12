@@ -6,6 +6,7 @@ import { Field } from "@/components/ui/field";
 import { CheckIcon, UserPlusIcon } from "@/components/ui/icons";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { QuickPatientForm } from "./agenda-panel-quick-patient";
+import { patientSearchContact, patientSearchEmptyMessage } from "./patient-search-results";
 import { getPatientDisplayName, patientsListResponseSchema } from "./types";
 import type { PatientListItemDto } from "./types";
 
@@ -95,7 +96,7 @@ export function PatientPicker({ picked, onPick }: PatientPickerProps) {
       >
         {results.length === 0 ? (
           <p className="px-3 py-2 text-sm text-neutral-600">
-            {searching ? "Buscando…" : "Nenhum paciente encontrado."}
+            {searching ? "Buscando…" : patientSearchEmptyMessage(term)}
           </p>
         ) : (
           <ul className="divide-y divide-neutral-200">
@@ -115,7 +116,7 @@ export function PatientPicker({ picked, onPick }: PatientPickerProps) {
                     </span>
                     <span className="min-w-0 flex-1 truncate">{label}</span>
                     <span className="shrink-0 text-xs tabular-nums text-neutral-600">
-                      {patient.cpf ?? patient.phone}
+                      {patientSearchContact(patient)}
                     </span>
                   </button>
                 </li>

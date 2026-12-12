@@ -10,12 +10,8 @@ import {
   listServicePrices,
 } from "@/lib/finance/finance-service";
 import { exportPatientIntegralProntuarioPdf } from "@/lib/patients/prontuario-export";
-import {
-  createPatient,
-  getPatientById,
-  searchPatients,
-  updatePatient,
-} from "@/lib/patients/patient-service";
+import { createPatient, getPatientById, updatePatient } from "@/lib/patients/patient-service";
+import { searchPatients } from "@/lib/patients/patient-search";
 import { runAsPsychologist } from "@/lib/psychology/psychologist-scope";
 import { getPsychologyCarryOver } from "@/lib/psychology/psychology-carry-over";
 import {
