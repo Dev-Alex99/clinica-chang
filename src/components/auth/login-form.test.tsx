@@ -141,6 +141,49 @@ describe("LoginForm", () => {
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(home));
   });
 
+  it("returns to the page that asked for the login (F17)", async () => {
+    const user = userEvent.setup();
+    stubLogin(200, SIGNED_IN);
+    render(
+      <LoginForm platformName="CuraDesk" nextPath="/recepcao/agenda/semana?data=2026-12-14" />,
+    );
+
+    await user.type(emailField(), "pessoa@clinica.com.br");
+    await user.type(passwordField(), "segredo-forte");
+    await user.click(screen.getByRole("button", { name: "Entrar" }));
+
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith("/recepcao/agenda/semana?data=2026-12-14"),
+    );
+  });
+
+  it.each(["https://evil.example", "//evil.example", "/\\evil.example"])(
+    "ignores the outside address %s and goes home",
+    async (nextPath) => {
+      const user = userEvent.setup();
+      stubLogin(200, SIGNED_IN);
+      render(<LoginForm platformName="CuraDesk" nextPath={nextPath} />);
+
+      await user.type(emailField(), "pessoa@clinica.com.br");
+      await user.type(passwordField(), "segredo-forte");
+      await user.click(screen.getByRole("button", { name: "Entrar" }));
+
+      await waitFor(() => expect(router.push).toHaveBeenCalledWith("/atendimento"));
+    },
+  );
+
+  it("changes the password first, even with a page to return to", async () => {
+    const user = userEvent.setup();
+    stubLogin(200, { ...SIGNED_IN, mustChangePassword: true });
+    render(<LoginForm platformName="CuraDesk" nextPath="/recepcao/agenda/semana" />);
+
+    await user.type(emailField(), "pessoa@clinica.com.br");
+    await user.type(passwordField(), "segredo-forte");
+    await user.click(screen.getByRole("button", { name: "Entrar" }));
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/trocar-senha"));
+  });
+
   it("starts a new session period, so a 401 from before the logout opens no re-login dialog", async () => {
     const user = userEvent.setup();
     stubLogin(200, SIGNED_IN);
@@ -175,7 +218,7 @@ describe("LoginForm", () => {
 
   it("asks for the second factor when the account has one", async () => {
     const user = userEvent.setup();
-    stubLogin(401, { error: "Informe o código.", code: "MFA_REQUIRED" });
+    stubLogin(200, { step: "MFA" });
     render(<LoginForm platformName="CuraDesk" />);
 
     await user.type(emailField(), "pessoa@clinica.com.br");
@@ -187,7 +230,7 @@ describe("LoginForm", () => {
 
   it("offers to remember the browser for 30 days, unchecked, and sends the choice with the code", async () => {
     const user = userEvent.setup();
-    const { bodies } = stubLogin(401, { error: "Informe o código.", code: "MFA_REQUIRED" });
+    const { bodies } = stubLogin(200, { step: "MFA" });
     render(<LoginForm platformName="CuraDesk" />);
 
     await user.type(emailField(), "pessoa@clinica.com.br");

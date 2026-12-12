@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { REQUESTED_PAGE_HEADER } from "@/lib/auth/next-path";
 import { canonicalRedirectUrl, parseCanonicalHost } from "@/lib/http/canonical-host";
 import {
   checkMutationRequest,
@@ -23,7 +24,11 @@ export function middleware(request: NextRequest) {
   }
 
   if (!pathname.startsWith("/api/")) {
-    return NextResponse.next();
+    // The page that finds no session sends the login a `?next=` back here (F17). Set, never
+    // copied from the browser, which could send any value under the same name.
+    const headers = new Headers(request.headers);
+    headers.set(REQUESTED_PAGE_HEADER, `${pathname}${search}`);
+    return NextResponse.next({ request: { headers } });
   }
 
   const isPublic = pathname.startsWith("/api/public/") || pathname.startsWith("/api/auth/");

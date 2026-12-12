@@ -16,6 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { homePathFor } from "@/lib/auth/home-path";
+import { loginSecondFactorStepSchema } from "@/lib/auth/login-step";
+import { safeNextPath } from "@/lib/auth/next-path";
 import { roleSchema } from "@/lib/auth/roles";
 import { notifySessionRestored } from "@/lib/client/session-store";
 
@@ -44,6 +46,8 @@ interface FieldErrors {
 export interface LoginFormProps {
   /** Platform name (`PLATFORM_NAME`): no clinic is known before signing in. */
   readonly platformName: string;
+  /** `?next=`: the page that sent the user here, opened instead of the home when it is internal. */
+  readonly nextPath?: string | null;
 }
 
 function EyeIcon({ open }: { readonly open: boolean }) {
@@ -75,7 +79,7 @@ function EyeIcon({ open }: { readonly open: boolean }) {
   );
 }
 
-export function LoginForm({ platformName }: LoginFormProps) {
+export function LoginForm({ platformName, nextPath = null }: LoginFormProps) {
   const router = useRouter();
   const emailInputRef = useRef<HTMLInputElement | null>(null);
   const passwordInputRef = useRef<HTMLInputElement | null>(null);
@@ -147,10 +151,6 @@ export function LoginForm({ platformName }: LoginFormProps) {
       if (!response.ok) {
         const parsedError = loginErrorSchema.safeParse(rawBody);
         const code = parsedError.success ? parsedError.data.code : undefined;
-        if (code === "MFA_REQUIRED") {
-          setSecondFactor(EMPTY_SECOND_FACTOR);
-          return;
-        }
         if (code === "MFA_INVALID" && parsedError.success && secondFactor !== null) {
           setSecondFactor({ kind: secondFactor.kind, code: "" });
           setFormError(parsedError.data.error);
@@ -166,13 +166,20 @@ export function LoginForm({ platformName }: LoginFormProps) {
         return;
       }
 
+      // The password is right and the account has a second factor: a step, not an error.
+      if (loginSecondFactorStepSchema.safeParse(rawBody).success) {
+        setSecondFactor(EMPTY_SECOND_FACTOR);
+        return;
+      }
+
       const parsedSuccess = loginSuccessSchema.safeParse(rawBody);
       if (!parsedSuccess.success) {
         fail("Resposta inesperada do servidor ao entrar. Tente novamente.", false);
         return;
       }
 
-      const home = homePathFor(parsedSuccess.data.actor.roles);
+      // Validated again here: the prop comes from the address bar, via the page.
+      const home = safeNextPath(nextPath) ?? homePathFor(parsedSuccess.data.actor.roles);
       // A new session period: a 401 that the previous session's requests got after its logout
       // (the page is not reloaded in between) must not open the re-login dialog in this one.
       notifySessionRestored();

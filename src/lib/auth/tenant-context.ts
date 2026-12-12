@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
@@ -8,6 +8,7 @@ import { createTenantScope } from "@/db/tenant-scope";
 import type { TenantScope } from "@/db/tenant-scope";
 import type { ClinicMembership } from "@/lib/auth/clinic-membership";
 import type { AuthActor } from "@/lib/auth/roles";
+import { loginPathFor, REQUESTED_PAGE_HEADER } from "@/lib/auth/next-path";
 import { resolveSessionContext, SESSION_COOKIE_NAME } from "@/lib/auth/session";
 import { CLINIC_ID_HEADER } from "@/lib/client/clinic-context";
 import type { ShellClinic } from "@/lib/client/clinic-context";
@@ -162,7 +163,7 @@ async function currentSessionToken(): Promise<string> {
 
 /**
  * The only way a page obtains `{ actor, clinicId, scope }`. Redirects to the login without a
- * session, to the clinic picker without an active clinic, and to the MFA enrollment when the
+ * session (with `?next=` this page), to the clinic picker without an active clinic, and to the MFA enrollment when the
  * active clinic demands a second factor first.
  */
 export async function requireTenantPageContext(): Promise<TenantContext> {
@@ -176,7 +177,8 @@ export async function requireTenantPageContext(): Promise<TenantContext> {
       return resolution.context;
     case "UNAUTHENTICATED":
     case "CLINIC_CONTEXT_CHANGED":
-      redirect("/login");
+      // Back to this page after signing in again (F17): the middleware names it.
+      redirect(loginPathFor((await headers()).get(REQUESTED_PAGE_HEADER)));
     case "NO_CLINIC":
       redirect("/selecionar-clinica");
     case "MFA_ENROLLMENT_REQUIRED":

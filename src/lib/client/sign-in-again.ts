@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { loginSecondFactorStepSchema } from "@/lib/auth/login-step";
 import { getActiveClinicId } from "./clinic-context";
 
 const loginErrorSchema = z.object({ error: z.string(), code: z.string().optional() });
@@ -43,14 +44,18 @@ export async function signInAgain(
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok) {
       const parsedError = loginErrorSchema.safeParse(body);
-      if (parsedError.success && parsedError.data.code === "MFA_REQUIRED") {
-        return { ok: false, message: parsedError.data.error, secondFactorRequired: true };
-      }
       return {
         ok: false,
         message: parsedError.success
           ? parsedError.data.error
           : "Não foi possível autenticar no momento. Tente novamente.",
+      };
+    }
+    if (loginSecondFactorStepSchema.safeParse(body).success) {
+      return {
+        ok: false,
+        message: "Informe o código do aplicativo autenticador.",
+        secondFactorRequired: true,
       };
     }
     const parsed = loginSuccessSchema.safeParse(body);

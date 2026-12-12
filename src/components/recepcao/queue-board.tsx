@@ -31,6 +31,7 @@ import type { InternalReferralItemDto, ReferralResolution } from "./queue-board-
 import { WalkInDialog } from "./queue-board-walk-in";
 import type { WalkInPrefill } from "./queue-board-walk-in";
 import { useReceptionTriage } from "./reception-triage";
+import { useQueueProfessionalFilter } from "./use-queue-professional-filter";
 import { encountersListResponseSchema, parseApiError } from "./types";
 import type { ClinicCatalogDto, EncounterQueueItemDto } from "./types";
 
@@ -78,7 +79,9 @@ export function QueueBoard({
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  const [professionalFilter, setProfessionalFilter] = useState<string>("");
+  const [professionalFilter, setProfessionalFilter] = useQueueProfessionalFilter(
+    catalog.professionals,
+  );
   const [notice, setNotice] = useState<QueueNotice | null>(null);
   const [busyEncounterId, setBusyEncounterId] = useState<string | null>(null);
   const [reassignDraft, setReassignDraft] = useState<ReassignDraft | null>(null);
