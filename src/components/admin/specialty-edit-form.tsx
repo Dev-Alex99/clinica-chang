@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { extractApiErrorMessage } from "@/components/admin/admin-api-errors";
+import { Button } from "@/components/ui/button";
+import { InlineAlert } from "@/components/ui/inline-alert";
 import { apiFetch } from "@/lib/client/api-fetch";
 import {
   DEFAULT_MEDICAL_FORM_KEY,
@@ -11,9 +13,7 @@ import { specialtyMutationResponseSchema } from "./specialty-dto";
 import type { SpecialtyDto } from "./specialty-dto";
 import { SpecialtyFormFields } from "./specialty-form-fields";
 import type { SpecialtyRecordDomain } from "./specialty-form-fields";
-
-const CONTROL_CLASS =
-  "mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60";
+import { CONTROL_CLASS, HINT_CLASS, LABEL_CLASS, RequiredMark } from "./admin-form-styles";
 
 interface SpecialtyEditFormProps {
   readonly spec: SpecialtyDto;
@@ -33,7 +33,7 @@ function parseFollowUpDays(raw: string): number | null | "invalid" {
     : "invalid";
 }
 
-/** "Editar Especialidade": name, duration, record type, clinical form and default return. */
+/** "Editar especialidade": name, duration, record type, clinical form and default return. */
 export function SpecialtyEditForm({ spec, onCancel, onSaved }: SpecialtyEditFormProps) {
   const [name, setName] = useState(spec.namePt);
   const [duration, setDuration] = useState(String(spec.defaultDurationMin));
@@ -112,31 +112,19 @@ export function SpecialtyEditForm({ spec, onCancel, onSaved }: SpecialtyEditForm
 
   return (
     <form
-      aria-label="Editar Especialidade"
+      aria-label="Editar especialidade"
       onSubmit={(event) => {
         void handleSubmit(event);
       }}
-      className="space-y-2 rounded-xl border border-primary-600 bg-neutral-50 p-3"
+      className="flex flex-col gap-4 rounded-lg border border-primary-600 bg-neutral-50 p-4"
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-bold text-neutral-900">Editar Especialidade</span>
-      </div>
+      <h3 className="text-sm font-semibold text-neutral-900">Editar {spec.namePt}</h3>
 
-      {error !== null && (
-        <div
-          role="alert"
-          className="rounded-lg border border-danger-200 bg-danger-50 px-2.5 py-1.5 text-xs font-medium text-danger-900"
-        >
-          {error}
-        </div>
-      )}
+      {error === null ? null : <InlineAlert tone="error">{error}</InlineAlert>}
 
       <div>
-        <label
-          htmlFor={`editSpecialtyName-${spec.id}`}
-          className="block text-[11px] font-semibold text-neutral-900"
-        >
-          Nome <span className="text-danger-600">*</span>
+        <label htmlFor={`editSpecialtyName-${spec.id}`} className={LABEL_CLASS}>
+          Nome <RequiredMark />
         </label>
         <input
           id={`editSpecialtyName-${spec.id}`}
@@ -161,10 +149,7 @@ export function SpecialtyEditForm({ spec, onCancel, onSaved }: SpecialtyEditForm
       />
 
       <div>
-        <label
-          htmlFor={`editSpecialtyFollowUp-${spec.id}`}
-          className="block text-[11px] font-semibold text-neutral-900"
-        >
+        <label htmlFor={`editSpecialtyFollowUp-${spec.id}`} className={LABEL_CLASS}>
           Retorno padrão (dias)
         </label>
         <input
@@ -180,30 +165,18 @@ export function SpecialtyEditForm({ spec, onCancel, onSaved }: SpecialtyEditForm
           onChange={(e) => setFollowUpDays(e.target.value)}
           className={CONTROL_CLASS}
         />
-        <p
-          id={`editSpecialtyFollowUpHint-${spec.id}`}
-          className="mt-1 text-[11px] text-neutral-500"
-        >
+        <p id={`editSpecialtyFollowUpHint-${spec.id}`} className={HINT_CLASS}>
           Proposto ao finalizar o atendimento quando o médico não informa outro prazo.
         </p>
       </div>
 
-      <div className="flex items-center justify-end gap-2 pt-0.5">
-        <button
-          type="button"
-          disabled={isSaving}
-          onClick={onCancel}
-          className="inline-flex min-h-7 items-center rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-neutral-900 hover:bg-neutral-50 disabled:opacity-60"
-        >
+      <div className="flex items-center justify-end gap-2">
+        <Button size="sm" disabled={isSaving} onClick={onCancel}>
           Cancelar
-        </button>
-        <button
-          type="submit"
-          disabled={isSaving}
-          className="inline-flex min-h-7 items-center rounded-lg bg-primary-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
-        >
-          {isSaving ? "Salvando..." : "Salvar"}
-        </button>
+        </Button>
+        <Button type="submit" size="sm" variant="primary" loading={isSaving}>
+          Salvar
+        </Button>
       </div>
     </form>
   );

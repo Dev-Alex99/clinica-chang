@@ -134,7 +134,7 @@ export function ResetPasswordDialog({ user, onClose, onDone }: CredentialsDialog
         <strong className="text-neutral-900">{user.fullName}</strong> ({user.email}). A verificação
         em duas etapas do usuário continua valendo.
       </p>
-      <label className="block text-[11px] font-semibold text-neutral-900">
+      <label className="block text-sm font-medium text-neutral-800">
         Nova senha <span className="text-danger-600">*</span>
         <input
           data-autofocus
@@ -208,7 +208,7 @@ export function ResetMfaDialog({ user, onClose, onDone }: CredentialsDialogProps
         o aplicativo autenticador atual e terá as sessões encerradas. Se o perfil exigir, a
         configuração será pedida no próximo login.
       </p>
-      <label className="block text-[11px] font-semibold text-neutral-900">
+      <label className="block text-sm font-medium text-neutral-800">
         Seu código de verificação <span className="text-danger-600">*</span>
         <input
           data-autofocus

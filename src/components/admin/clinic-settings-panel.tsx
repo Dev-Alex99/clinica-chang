@@ -3,9 +3,15 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
-import { extractApiErrorMessage } from "@/components/admin/admin-api-errors";
-import { apiFetch } from "@/lib/client/api-fetch";
-import { ClinicSettingsScopeNotice, ClinicSettingsSummary } from "./clinic-settings-notices";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import { LoadingState } from "@/components/ui/loading-state";
+import { Panel } from "@/components/ui/panel";
+import { adminRequest } from "./admin-request";
+import { CLINIC_SETTINGS_SCOPE_NOTICE_PT } from "./clinic-settings-notices";
+
+const LOAD_ERROR = "Não foi possível carregar os dados da clínica.";
 
 const clinicSettingsSchema = z.object({
   clinicId: z.string(),
@@ -179,9 +185,6 @@ const FIELDS: readonly FieldSpec[] = [
   },
 ];
 
-const INPUT_CLASS =
-  "mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60";
-
 function toFormValues(settings: ClinicSettingsDto): FormValues {
   const values = { ...EMPTY_FORM };
   for (const field of FIELDS) {
@@ -207,22 +210,17 @@ function formatDateTimeBahia(isoString: string): string {
   }).format(new Date(isoString));
 }
 
-interface ClinicSettingsPanelProps {
-  /** Changes when the dashboard asks every panel to reload. */
-  readonly refreshKey: number;
-  /** Called after a save, so the audit console can show the new event. */
-  readonly onSaved: () => void;
-}
-
-/** "Dados da Clínica (PDFs)": legal and contact data of the active clinic, printed on its documents. */
-export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanelProps) {
+/**
+ * Administração › Clínica: the active clinic's legal and contact data, printed on its
+ * documents, and how its reception works (who records the triage).
+ */
+export function ClinicSettingsPanel() {
   const idPrefix = useId();
   const [settings, setSettings] = useState<ClinicSettingsDto | null>(null);
   const [values, setValues] = useState<FormValues>(EMPTY_FORM);
   const [receptionPreTriageEnabled, setReceptionPreTriageEnabled] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [isExpanded, setIsExpanded] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [feedback, setFeedback] = useState<{
     readonly kind: "success" | "error";
@@ -235,34 +233,20 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
     setReceptionPreTriageEnabled(next.receptionPreTriageEnabled);
   }, []);
 
-  const load = useCallback(async () => {
-    setIsLoading(true);
-    setLoadError(null);
-    try {
-      const response = await apiFetch("/api/v1/admin/settings", {
-        method: "GET",
-        credentials: "same-origin",
-        cache: "no-store",
-      });
-      const json: unknown = await response.json();
-      if (!response.ok) {
-        throw new Error(
-          extractApiErrorMessage(json, "Não foi possível carregar os dados da clínica."),
-        );
-      }
-      applySettings(clinicSettingsResponseSchema.parse(json).settings);
-    } catch (error: unknown) {
-      setLoadError(
-        error instanceof Error ? error.message : "Erro ao carregar os dados da clínica.",
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [applySettings]);
-
   useEffect(() => {
-    void load();
-  }, [load, refreshKey]);
+    let active = true;
+    void adminRequest("/api/v1/admin/settings", clinicSettingsResponseSchema, LOAD_ERROR).then(
+      (result) => {
+        if (!active) return;
+        if (result.ok) applySettings(result.data.settings);
+        else setLoadError(result.message);
+        setIsLoading(false);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [applySettings]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -271,185 +255,111 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
     }
     setIsSaving(true);
     setFeedback(null);
-    try {
-      const response = await apiFetch("/api/v1/admin/settings", {
-        method: "PATCH",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...toRequestBody(values), receptionPreTriageEnabled }),
-      });
-      const json: unknown = await response.json();
-      if (!response.ok) {
-        setFeedback({
-          kind: "error",
-          message: extractApiErrorMessage(json, "Não foi possível salvar os dados da clínica."),
-        });
-        return;
-      }
-      applySettings(clinicSettingsResponseSchema.parse(json).settings);
-      setFeedback({
-        kind: "success",
-        message: "Dados atualizados — os novos PDFs já usarão estas informações.",
-      });
-      onSaved();
-    } catch {
-      setFeedback({ kind: "error", message: "Erro de comunicação ao salvar os dados da clínica." });
-    } finally {
-      setIsSaving(false);
+    const result = await adminRequest(
+      "/api/v1/admin/settings",
+      clinicSettingsResponseSchema,
+      "Não foi possível salvar os dados da clínica.",
+      { method: "PATCH", body: { ...toRequestBody(values), receptionPreTriageEnabled } },
+    );
+    setIsSaving(false);
+    if (!result.ok) {
+      setFeedback({ kind: "error", message: result.message });
+      return;
     }
+    applySettings(result.data.settings);
+    setFeedback({
+      kind: "success",
+      message: "Dados atualizados — os novos PDFs já usarão estas informações.",
+    });
+  }
+
+  if (isLoading) {
+    return (
+      <Panel title="Dados impressos nos documentos">
+        <LoadingState label="Carregando os dados da clínica" rows={6} />
+      </Panel>
+    );
+  }
+
+  if (loadError !== null) {
+    return <InlineAlert tone="error">{loadError}</InlineAlert>;
   }
 
   return (
-    <section
-      aria-labelledby={`${idPrefix}-title`}
-      className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs"
+    <form
+      aria-label="Dados da clínica"
+      onSubmit={(event) => {
+        void handleSubmit(event);
+      }}
+      className="flex flex-col gap-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={`${idPrefix}-title`} className="text-sm font-bold text-neutral-900">
-          Dados da Clínica (PDFs)
-        </h2>
-        <button
-          type="button"
-          aria-expanded={isExpanded}
-          onClick={() => setIsExpanded((previous) => !previous)}
-          className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-neutral-900 transition-colors hover:bg-neutral-50"
-        >
-          {isExpanded ? "Recolher" : "Expandir"}
-        </button>
-      </div>
-
-      <ClinicSettingsScopeNotice />
-      {!isExpanded && settings !== null && (
-        <ClinicSettingsSummary
-          clinicName={settings.displayName}
-          city={settings.city ?? ""}
-          cnpj={settings.cnpj}
-        />
-      )}
-
-      {isExpanded && (
-        <div className="mt-3 border-t border-neutral-100 pt-3">
-          {loadError !== null && (
-            <div
-              role="alert"
-              className="mb-3 rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-900"
-            >
-              {loadError}
-            </div>
-          )}
-
-          <div role="status" aria-live="polite">
-            {feedback !== null && (
-              <div
-                className={`mb-3 rounded-lg border px-3 py-2 text-xs font-medium ${
-                  feedback.kind === "success"
-                    ? "border-success-200 bg-success-50 text-success-900"
-                    : "border-danger-200 bg-danger-50 text-danger-900"
-                }`}
-              >
-                {feedback.message}
+      <Panel title="Dados impressos nos documentos">
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-neutral-600">
+            {CLINIC_SETTINGS_SCOPE_NOTICE_PT} Nome, razão social, logradouro, cidade e prefixo são
+            obrigatórios.
+          </p>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {FIELDS.map((field) => (
+              <div key={field.name} className={field.wide === true ? "sm:col-span-2" : undefined}>
+                <Field label={field.label} hint={field.hint}>
+                  {(control) => (
+                    <input
+                      {...control}
+                      name={field.name}
+                      type={field.type ?? "text"}
+                      required={field.required === true}
+                      maxLength={field.maxLength}
+                      autoComplete={field.autoComplete}
+                      inputMode={field.inputMode}
+                      placeholder={field.placeholder}
+                      value={values[field.name]}
+                      onChange={(event) => {
+                        const next = event.target.value;
+                        setValues((previous) => ({ ...previous, [field.name]: next }));
+                      }}
+                    />
+                  )}
+                </Field>
               </div>
-            )}
+            ))}
           </div>
-
-          {isLoading ? (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <div className="h-9 animate-pulse rounded-lg bg-neutral-100" />
-              <div className="h-9 animate-pulse rounded-lg bg-neutral-100" />
-              <div className="h-9 animate-pulse rounded-lg bg-neutral-100 sm:col-span-2" />
-            </div>
-          ) : (
-            <form
-              aria-label="Dados da clínica"
-              onSubmit={(event) => {
-                void handleSubmit(event);
-              }}
-              className="space-y-3"
-            >
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {FIELDS.map((field) => {
-                  const inputId = `${idPrefix}-${field.name}`;
-                  return (
-                    <div
-                      key={field.name}
-                      className={field.wide === true ? "sm:col-span-2" : undefined}
-                    >
-                      <label
-                        htmlFor={inputId}
-                        className="block text-[11px] font-semibold text-neutral-900"
-                      >
-                        {field.label}
-                        {field.required === true && (
-                          <span aria-hidden="true" className="text-danger-600">
-                            {" *"}
-                          </span>
-                        )}
-                      </label>
-                      <input
-                        id={inputId}
-                        name={field.name}
-                        type={field.type ?? "text"}
-                        required={field.required === true}
-                        maxLength={field.maxLength}
-                        autoComplete={field.autoComplete}
-                        inputMode={field.inputMode}
-                        placeholder={field.placeholder}
-                        aria-describedby={field.hint !== undefined ? `${inputId}-hint` : undefined}
-                        value={values[field.name]}
-                        onChange={(event) => {
-                          const next = event.target.value;
-                          setValues((previous) => ({ ...previous, [field.name]: next }));
-                        }}
-                        className={INPUT_CLASS}
-                      />
-                      {field.hint !== undefined && (
-                        <p id={`${inputId}-hint`} className="mt-1 text-[11px] text-neutral-500">
-                          {field.hint}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="rounded-lg border border-neutral-200 px-3 py-2">
-                <label className="flex items-start gap-2 text-xs font-semibold text-neutral-900">
-                  <input
-                    type="checkbox"
-                    checked={receptionPreTriageEnabled}
-                    onChange={(event) => setReceptionPreTriageEnabled(event.target.checked)}
-                    aria-describedby={`${idPrefix}-pre-triage-hint`}
-                    className="mt-0.5 h-4 w-4 accent-primary-600"
-                  />
-                  A recepção registra a triagem (motivo e sinais vitais)
-                </label>
-                <p
-                  id={`${idPrefix}-pre-triage-hint`}
-                  className="mt-1 pl-6 text-[11px] text-neutral-500"
-                >
-                  O médico sempre pode registrar a triagem. Não se aplica a atendimentos de
-                  Psicologia.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-2.5">
-                <p className="text-[11px] text-neutral-500">
-                  {settings !== null
-                    ? `Última atualização: ${formatDateTimeBahia(settings.updatedAt)}`
-                    : "Estas informações aparecem no cabeçalho dos documentos PDF emitidos."}
-                </p>
-                <button
-                  type="submit"
-                  disabled={isSaving}
-                  className="inline-flex min-h-8 items-center rounded-lg bg-primary-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 disabled:opacity-60"
-                >
-                  {isSaving ? "Salvando..." : "Salvar dados da clínica"}
-                </button>
-              </div>
-            </form>
-          )}
         </div>
-      )}
-    </section>
+      </Panel>
+
+      <Panel title="Atendimento">
+        <label className="flex items-start gap-3 text-sm font-medium text-neutral-900">
+          <input
+            type="checkbox"
+            checked={receptionPreTriageEnabled}
+            onChange={(event) => setReceptionPreTriageEnabled(event.target.checked)}
+            aria-describedby={`${idPrefix}-pre-triage-hint`}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-primary-600"
+          />
+          A recepção registra a triagem (motivo e sinais vitais)
+        </label>
+        <p id={`${idPrefix}-pre-triage-hint`} className="mt-1 pl-7 text-sm text-neutral-600">
+          O médico sempre pode registrar a triagem. Não se aplica a atendimentos de Psicologia.
+        </p>
+      </Panel>
+
+      <div className="flex flex-col gap-3">
+        {feedback === null ? null : (
+          <InlineAlert tone={feedback.kind === "success" ? "success" : "error"}>
+            {feedback.message}
+          </InlineAlert>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-neutral-600">
+            {settings === null
+              ? null
+              : `Última atualização: ${formatDateTimeBahia(settings.updatedAt)}`}
+          </p>
+          <Button type="submit" variant="primary" loading={isSaving}>
+            Salvar dados da clínica
+          </Button>
+        </div>
+      </div>
+    </form>
   );
 }

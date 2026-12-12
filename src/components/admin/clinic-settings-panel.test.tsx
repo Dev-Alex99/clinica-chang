@@ -60,9 +60,8 @@ function stubSettingsApi(): { readonly patches: unknown[] } {
 describe("ClinicSettingsPanel", () => {
   it("edits the clinic's structured address and reports the save", async () => {
     const api = stubSettingsApi();
-    const onSaved = vi.fn();
     const user = userEvent.setup();
-    render(<ClinicSettingsPanel refreshKey={0} onSaved={onSaved} />);
+    render(<ClinicSettingsPanel />);
 
     const number = await screen.findByRole("textbox", { name: "Número" });
     expect(screen.getByRole("textbox", { name: "CEP" })).toBe(screen.getByDisplayValue("45890000"));
@@ -81,13 +80,12 @@ describe("ClinicSettingsPanel", () => {
         cnes: "",
       }),
     ]);
-    expect(onSaved).toHaveBeenCalledTimes(1);
   });
 
   it("lets the admin turn off reception pre-triage", async () => {
     const api = stubSettingsApi();
     const user = userEvent.setup();
-    render(<ClinicSettingsPanel refreshKey={0} onSaved={() => undefined} />);
+    render(<ClinicSettingsPanel />);
 
     const toggle = await screen.findByRole("checkbox", {
       name: "A recepção registra a triagem (motivo e sinais vitais)",
@@ -103,7 +101,7 @@ describe("ClinicSettingsPanel", () => {
   it("shows the server's refusal of a verification prefix another clinic uses", async () => {
     stubSettingsApi();
     const user = userEvent.setup();
-    render(<ClinicSettingsPanel refreshKey={0} onSaved={() => undefined} />);
+    render(<ClinicSettingsPanel />);
 
     const prefix = await screen.findByRole("textbox", { name: "Prefixo de verificação" });
     await user.clear(prefix);
