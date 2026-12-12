@@ -6,6 +6,7 @@ import {
   ENCOUNTER_STATUSES,
   PAYMENT_STATUSES,
 } from "@/db/schema/enums";
+import { DocumentIcon } from "./icons";
 import { StatusBadge, statusLabel } from "./status-badge";
 
 /** Every status the database can hold, per kind: a new enum value without a label fails here. */
@@ -46,5 +47,51 @@ describe("StatusBadge", () => {
     );
 
     expect(container.innerHTML).not.toContain("danger");
+  });
+
+  it('says "Estornado" for a refunded payment: a refund is not a cancellation', () => {
+    render(<StatusBadge kind="payment" status="CANCELLED" />);
+
+    expect(screen.getByText("Estornado")).toBeTruthy();
+    expect(screen.queryByText("Cancelado")).toBeNull();
+  });
+});
+
+describe("StatusBadge neutral", () => {
+  it("shows a fact that is not a workflow status in the cancelled status's neutral pill", () => {
+    render(
+      <>
+        <StatusBadge kind="neutral" label="Formulário: Pediatria" icon={<DocumentIcon />} />
+        <StatusBadge kind="encounter" status="CANCELLED" />
+      </>,
+    );
+
+    const pill = screen.getByText("Formulário: Pediatria");
+    const cancelled = screen.getByText("Cancelado");
+    expect(pill.className).toBe(cancelled.className);
+    expect(pill.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(pill.hasAttribute("data-status")).toBe(false);
+  });
+});
+
+describe("StatusBadge count", () => {
+  it("is read as a number in parentheses after the name it counts", () => {
+    render(
+      <button type="button">
+        Exames <StatusBadge kind="count" count={3} />
+      </button>,
+    );
+
+    expect(screen.getByRole("button", { name: "Exames (3)" })).toBeTruthy();
+  });
+
+  it("keeps a zero visible: an empty list is information too", () => {
+    render(
+      <button type="button">
+        Histórico <StatusBadge kind="count" count={0} />
+      </button>,
+    );
+
+    expect(screen.getByRole("button", { name: "Histórico (0)" }).textContent).toContain("0");
   });
 });

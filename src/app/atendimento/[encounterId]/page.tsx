@@ -17,7 +17,7 @@ import { getPlatformName } from "@/lib/env";
 
 export function generateMetadata(): Metadata {
   return {
-    title: `Atendimento Clínico — ${getPlatformName()}`,
+    title: `Atendimento clínico — ${getPlatformName()}`,
     description: "Prontuário eletrônico médico, evolução SOAP, documentos clínicos e anexos.",
   };
 }

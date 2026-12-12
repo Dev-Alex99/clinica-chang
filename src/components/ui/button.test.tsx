@@ -81,4 +81,38 @@ describe("ButtonLink", () => {
     expect(link.getAttribute("href")).toBe("/recepcao/agenda");
     expect(link.className).toContain("bg-primary-600");
   });
+
+  it("saves a file the API serves instead of navigating to it", () => {
+    render(
+      <ButtonLink href="/api/v1/payments/export.csv" target="download" icon={<PlusIcon />}>
+        Exportar CSV
+      </ButtonLink>,
+    );
+
+    const link = screen.getByRole("link", { name: "Exportar CSV" });
+    expect(link.getAttribute("href")).toBe("/api/v1/payments/export.csv");
+    expect(link.hasAttribute("download")).toBe(true);
+    expect(link.hasAttribute("target")).toBe(false);
+    expect(link.className).toContain("border-neutral-300");
+  });
+
+  it("opens a document in a new tab without handing it the opener", () => {
+    render(
+      <ButtonLink
+        href="/api/v1/payments/p-1/receipt"
+        target="external"
+        variant="ghost"
+        size="sm"
+        aria-label="Abrir recibo REC-1 (PDF)"
+      >
+        Recibo
+      </ButtonLink>,
+    );
+
+    const link = screen.getByRole("link", { name: "Abrir recibo REC-1 (PDF)" });
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(link.hasAttribute("download")).toBe(false);
+    expect(link.className).toContain("h-8");
+  });
 });

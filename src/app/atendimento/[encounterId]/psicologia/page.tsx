@@ -11,7 +11,7 @@ import { getPlatformName } from "@/lib/env";
 
 export function generateMetadata(): Metadata {
   return {
-    title: `Prontuário Psicológico — ${getPlatformName()}`,
+    title: `Atendimento psicológico — ${getPlatformName()}`,
     description:
       "Área restrita de atendimento psicológico com acesso exclusivo CRP e sigilo profissional garantido.",
   };

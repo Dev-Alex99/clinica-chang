@@ -8,7 +8,7 @@ import {
   updateTemplateRequest,
 } from "../templates/template-api";
 import { jsonObjectSchema } from "./api-schemas";
-import type { ClinicalTemplateListItemDto } from "./api-schemas";
+import type { ClinicalTemplateListItemDto } from "../templates/template-schemas";
 import { prescriptionItemFromRecord } from "./prescription-draft";
 import type { PrescriptionItemDraft } from "./prescription-draft";
 

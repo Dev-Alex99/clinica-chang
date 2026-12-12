@@ -1,23 +1,28 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDownIcon } from "@/components/ui/icons";
+import { SubNav } from "@/components/ui/sub-nav";
 import { ADMIN_SECTION, ADMIN_SECTION_ORDER, type AdminSectionKey } from "./admin-sections";
+
+const ITEMS = ADMIN_SECTION_ORDER.map((key) => ({
+  href: ADMIN_SECTION[key].href,
+  label: ADMIN_SECTION[key].title,
+}));
 
 export interface AdminSectionNavProps {
   readonly current: AdminSectionKey;
 }
 
 /**
- * The sections of Administração: a list of links down the side from 1024 px, and a native
- * select above the content below that (every section is one choice away on a phone). Both are
- * navigation between URLs, so the current link carries `aria-current="page"`.
+ * The sections of Administração: a vertical SubNav down the side from 1024 px, and a native
+ * select above the content below that (every section is one choice away on a phone). Only one
+ * of them is displayed at a time; the links carry `aria-current="page"` for the current route.
  */
 export function AdminSectionNav({ current }: AdminSectionNavProps) {
   const router = useRouter();
   return (
-    <nav aria-label="Seções da administração">
+    <div>
       <div className="relative lg:hidden">
         <label htmlFor="admin-section-select" className="sr-only">
           Seção
@@ -40,19 +45,9 @@ export function AdminSectionNav({ current }: AdminSectionNavProps) {
           <ChevronDownIcon />
         </span>
       </div>
-      <ul className="hidden flex-col gap-0.5 lg:flex">
-        {ADMIN_SECTION_ORDER.map((key) => (
-          <li key={key}>
-            <Link
-              href={ADMIN_SECTION[key].href}
-              aria-current={key === current ? "page" : undefined}
-              className="flex min-h-9 items-center rounded-md px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-600 aria-[current=page]:bg-primary-50 aria-[current=page]:text-primary-800"
-            >
-              {ADMIN_SECTION[key].title}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
+      <div className="hidden lg:block">
+        <SubNav label="Seções da administração" items={ITEMS} orientation="vertical" />
+      </div>
+    </div>
   );
 }

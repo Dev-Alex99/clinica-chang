@@ -4,7 +4,7 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import type { ActionMenuItem } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { CopyIcon, PencilIcon } from "@/components/ui/icons";
-import type { ClinicalTemplateListItemDto } from "../clinical/api-schemas";
+import type { ClinicalTemplateListItemDto } from "./template-schemas";
 import { INCOMPATIBLE_TEMPLATE_LABEL } from "./template-api";
 
 export interface TemplateRowProps {

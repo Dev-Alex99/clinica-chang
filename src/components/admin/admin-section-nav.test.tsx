@@ -5,7 +5,10 @@ import { AdminSectionNav } from "./admin-section-nav";
 
 const push = vi.hoisted(() => vi.fn<(href: string) => void>());
 
+const navigation = vi.hoisted(() => ({ pathname: "/admin/equipe" }));
+
 vi.mock("next/navigation", () => ({
+  usePathname: () => navigation.pathname,
   useRouter: () => ({ push, refresh: vi.fn(), replace: vi.fn() }),
 }));
 
@@ -30,6 +33,7 @@ describe("AdminSectionNav", () => {
   });
 
   it("goes to the section chosen in the narrow-screen selector", async () => {
+    navigation.pathname = "/admin";
     const user = userEvent.setup();
     render(<AdminSectionNav current="overview" />);
 

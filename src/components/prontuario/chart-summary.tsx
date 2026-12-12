@@ -1,5 +1,6 @@
 "use client";
 
+import { AllergiesBanner } from "@/components/atendimento/clinical/allergies-banner";
 import { CriticalResultsAlert } from "@/components/atendimento/clinical/critical-results-alert";
 import {
   formatClinicDate,
@@ -14,7 +15,6 @@ import { ButtonLink } from "@/components/ui/button";
 import { CriticalBadge } from "@/components/ui/clinical-badges";
 import { ChevronLeftIcon, LockIcon } from "@/components/ui/icons";
 import { Panel } from "@/components/ui/panel";
-import { ReadOnlyAllergies } from "./read-only-allergies";
 
 const BIOLOGICAL_SEX_LABELS = {
   FEMALE: "Feminino",
@@ -69,7 +69,7 @@ export function ChartHeader({ summary, showMedicalAlerts }: ChartHeaderProps) {
       </div>
       {showMedicalAlerts && (
         <>
-          <ReadOnlyAllergies patientId={patient.id} />
+          <AllergiesBanner patientId={patient.id} embedded readOnly />
           <CriticalResultsAlert pending={summary.medical?.pendingResults ?? null} />
         </>
       )}

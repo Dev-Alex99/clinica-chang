@@ -76,7 +76,7 @@ export function PatientList({ patients, loadingEditId, onEdit }: PatientListProp
             return (
               <tr
                 key={patient.id}
-                className="grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 hover:bg-neutral-50 @3xl:table-row @3xl:p-0"
+                className="content-auto-row grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 hover:bg-neutral-50 @3xl:table-row @3xl:p-0"
               >
                 <th
                   scope="row"

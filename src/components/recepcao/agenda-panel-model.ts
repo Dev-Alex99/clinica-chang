@@ -24,6 +24,18 @@ export function agendaViewFromPath(pathname: string | null): AgendaViewMode {
   return "day";
 }
 
+/**
+ * The agenda's state in the URL (`?data=&profissional=`): the date unless it is today, and the
+ * professional filter when there is one. Every view link carries it, so switching view keeps it.
+ */
+export function agendaQuery(
+  date: string,
+  todayIso: string,
+  professionalId: string,
+): Readonly<Record<string, string>> {
+  return { data: date === todayIso ? "" : date, profissional: professionalId };
+}
+
 /** The day view of `date`, optionally filtered to one professional. */
 export function dayViewHref(date: string, professionalId?: string): string {
   const params = new URLSearchParams({ data: date });

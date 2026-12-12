@@ -21,7 +21,7 @@ function reasonError(value: string): string | undefined {
   return value.trim().length < 3 ? "Informe o motivo (mínimo 3 caracteres)." : undefined;
 }
 
-/** The confirmation of "Estornar pagamento": asks why, then cancels the payment. */
+/** The confirmation of "Estornar pagamento": asks why, then refunds the payment. */
 export function RefundPaymentDialog({ payment, onClose, onRefunded }: RefundPaymentDialogProps) {
   const [reason, setReason] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -59,7 +59,7 @@ export function RefundPaymentDialog({ payment, onClose, onRefunded }: RefundPaym
   return (
     <DialogFrame
       title="Estornar pagamento"
-      description="O pagamento fica cancelado no caixa do dia; o recibo continua disponível."
+      description="O pagamento fica estornado no caixa do dia; o recibo continua disponível."
       onClose={onClose}
       busy={isSubmitting}
       size="sm"

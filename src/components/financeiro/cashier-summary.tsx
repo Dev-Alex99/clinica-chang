@@ -31,7 +31,7 @@ function kpisOf(summary: DailySummary): readonly Kpi[] {
       value: String(summary.countPaid),
       detail:
         summary.countCancelled > 0
-          ? `${summary.countCancelled} ${summary.countCancelled === 1 ? "cancelado" : "cancelados"}`
+          ? `${summary.countCancelled} ${summary.countCancelled === 1 ? "estornado" : "estornados"}`
           : undefined,
     },
   ];

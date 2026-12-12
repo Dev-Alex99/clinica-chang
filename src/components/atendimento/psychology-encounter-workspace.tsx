@@ -597,7 +597,7 @@ export function PsychologyEncounterWorkspace({
         defaultDate={addDaysToIsoDate(getTodayBahiaDateString(), 7)}
         defaultProfessionalId={initialEncounter.professionalId}
         defaultSpecialtyId={initialEncounter.specialtyId}
-        title="Agendar Retorno (Sessão)"
+        title="Agendar retorno (sessão)"
         onScheduled={(result) => {
           setFeedback({
             kind: "success",

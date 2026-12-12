@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { expectNoSeriousAxeViolations } from "@/test/axe";
 import { AllergiesBanner } from "./allergies-banner";
 
 const PATIENT_ID = "3f1c6a52-6f0e-4d7b-9a51-0d6c1f8e2b47";
@@ -141,10 +142,44 @@ describe("AllergiesBanner", () => {
 
     render(<AllergiesBanner patientId={PATIENT_ID} />);
 
-    const banner = screen.getByRole("region", { name: "Alertas de Alergias do Paciente" });
+    const banner = screen.getByRole("region", { name: "Alergias do paciente" });
     await within(banner).findByText("Dipirona · Risco de Vida");
     within(banner).getByText("Penicilina · Leve");
     expect(within(banner).queryByText(/Látex/)).toBeNull();
+  });
+
+  it("in reading mode shows the same chips and the patient's reports, with no action", async () => {
+    fakeAllergiesApi(
+      [allergy("a1", "Dipirona", "SEVERE"), allergy("a2", "Látex", "MILD", "RESOLVED")],
+      [{ id: "r1", reportedText: "Camarão" }],
+    );
+
+    render(<AllergiesBanner patientId={PATIENT_ID} embedded readOnly />);
+
+    const banner = screen.getByRole("region", { name: "Alergias do paciente" });
+    await within(banner).findByText("Dipirona · Grave");
+    within(banner).getByText("Camarão · relatada pelo paciente, não verificada");
+    expect(within(banner).queryByRole("button")).toBeNull();
+    expect(within(banner).queryByText(/Látex|Inativas/)).toBeNull();
+    await expectNoSeriousAxeViolations(banner);
+  });
+
+  it("in reading mode says the allergies are not verified when they fail to load", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async () => jsonResponse({ error: { message: "Falhou" } }, 500)),
+    );
+
+    render(<AllergiesBanner patientId={PATIENT_ID} embedded readOnly />);
+
+    const banner = screen.getByRole("region", { name: "Alergias do paciente" });
+    await within(banner).findByText(/Não verificadas/);
+    expect(
+      within(banner)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Tentar novamente"]);
+    expect(within(banner).queryByText("Sem alergias ativas")).toBeNull();
   });
 
   it("lets the doctor record a catalog allergy using only the keyboard", async () => {
@@ -186,7 +221,7 @@ describe("AllergiesBanner", () => {
     ]);
     render(<AllergiesBanner patientId={PATIENT_ID} />);
 
-    const banner = screen.getByRole("region", { name: "Alertas de Alergias do Paciente" });
+    const banner = screen.getByRole("region", { name: "Alergias do paciente" });
     await within(banner).findByText("Amoxicilina · Moderada · Suspeita");
     within(banner).getByText("Dipirona · Grave");
 

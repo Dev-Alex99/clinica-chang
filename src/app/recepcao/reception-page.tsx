@@ -2,6 +2,9 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { RecepcaoWorkspace } from "@/components/recepcao/recepcao-workspace";
 import type { RecepcaoView } from "@/components/recepcao/recepcao-workspace";
+import { PatientPanel } from "@/components/recepcao/patient-panel";
+import { ReceptionAgenda } from "@/components/recepcao/reception-agenda";
+import { ReceptionQueue } from "@/components/recepcao/reception-queue";
 import type { ClinicCatalogDto } from "@/components/recepcao/types";
 import { getClinicCatalog } from "@/lib/appointments/clinic-catalog";
 import { hasAnyRole } from "@/lib/auth/roles";
@@ -36,13 +39,15 @@ export async function ReceptionPage({ view, openPatientId = null }: ReceptionPag
 
   return (
     <AppShell actor={actor} accountName={tenant.accountName} clinic={tenant.shellClinic}>
-      <RecepcaoWorkspace
-        key={openPatientId ?? "none"}
-        view={view}
-        initialCatalog={initialCatalog}
-        openPatientId={openPatientId}
-        canRecordTriage={canRecordTriage}
-      />
+      <RecepcaoWorkspace view={view}>
+        {view === "queue" && (
+          <ReceptionQueue initialCatalog={initialCatalog} canRecordTriage={canRecordTriage} />
+        )}
+        {view === "agenda" && <ReceptionAgenda initialCatalog={initialCatalog} />}
+        {view === "patients" && (
+          <PatientPanel key={openPatientId ?? "none"} openPatientId={openPatientId} />
+        )}
+      </RecepcaoWorkspace>
     </AppShell>
   );
 }

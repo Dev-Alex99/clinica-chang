@@ -13,7 +13,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { TEMPLATE_CATEGORY_LABELS, templateCategoriesOf } from "@/lib/templates/template-content";
 import type { TemplateDomain } from "@/lib/templates/template-content";
-import type { ClinicalTemplateListItemDto } from "../clinical/api-schemas";
+import type { ClinicalTemplateListItemDto } from "./template-schemas";
 import {
   createTemplateRequest,
   deleteTemplateRequest,

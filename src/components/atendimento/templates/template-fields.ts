@@ -3,7 +3,7 @@ import {
   PSYCHOLOGY_SESSION_FIELD_LABELS,
   PSYCHOLOGY_SESSION_TEXT_FIELDS,
 } from "@/lib/templates/template-content";
-import { jsonObjectSchema } from "../clinical/api-schemas";
+import { jsonObjectSchema } from "@/lib/client/api-response";
 
 /**
  * The editable fields of each template category, as "Meus modelos" shows them. Edits are merged

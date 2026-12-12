@@ -79,8 +79,16 @@ export function Button({
 
 export interface ButtonLinkProps extends ButtonLookProps {
   readonly href: string;
+  /**
+   * - `page` (default): a route of the app, followed with a client-side navigation.
+   * - `download`: a file the API serves (a CSV), saved instead of opened.
+   * - `external`: a document or another site in a new tab (a receipt PDF), without the opener.
+   */
+  readonly target?: "page" | "download" | "external";
   /** `"page"` when the link points at the current route. */
   readonly "aria-current"?: "page";
+  /** The accessible name when the visible label is not enough on its own ("Recibo" in a row). */
+  readonly "aria-label"?: string;
 }
 
 /** A navigation that looks like a Button: it changes the URL, so it is a link. */
@@ -89,13 +97,32 @@ export function ButtonLink({
   size = "md",
   icon,
   href,
+  target = "page",
   children,
   "aria-current": ariaCurrent,
+  "aria-label": ariaLabel,
 }: ButtonLinkProps) {
+  const className = buttonClass(variant, size);
+  if (target === "page") {
+    return (
+      <Link href={href} aria-current={ariaCurrent} aria-label={ariaLabel} className={className}>
+        {icon}
+        {children}
+      </Link>
+    );
+  }
+  // A file or another site is not a route: a Next.js <Link> would try a client-side navigation.
   return (
-    <Link href={href} aria-current={ariaCurrent} className={buttonClass(variant, size)}>
+    <a
+      href={href}
+      aria-label={ariaLabel}
+      className={className}
+      {...(target === "download"
+        ? { download: true }
+        : { target: "_blank", rel: "noopener noreferrer" })}
+    >
       {icon}
       {children}
-    </Link>
+    </a>
   );
 }

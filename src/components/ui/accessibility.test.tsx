@@ -28,6 +28,9 @@ function ReceptionPage() {
         actions={
           <>
             <ButtonLink href="/painel">TVs da sala de espera</ButtonLink>
+            <ButtonLink href="/api/v1/finance/payments?format=csv" target="download">
+              Exportar CSV
+            </ButtonLink>
             <Button variant="primary" icon={<PlusIcon />}>
               Novo check-in
             </Button>
@@ -47,7 +50,8 @@ function ReceptionPage() {
         <ul>
           <li>
             Maria Souza <StatusBadge kind="encounter" status="WAITING" />{" "}
-            <PriorityBadge priority="PRIORITY_LEGAL" /> <CriticalBadge />
+            <PriorityBadge priority="PRIORITY_LEGAL" /> <CriticalBadge />{" "}
+            <StatusBadge kind="neutral" label="Retorno" /> <StatusBadge kind="count" count={2} />
             <ActionMenu
               label="Mais ações para Maria Souza"
               items={[

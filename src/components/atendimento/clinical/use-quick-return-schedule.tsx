@@ -17,7 +17,7 @@ interface UseQuickReturnScheduleOptions {
 }
 
 /**
- * "Agendar Retorno" from the workspace: `open(days, specialtyId)` opens the agenda that many days
+ * "Agendar retorno" from the workspace: `open(days, specialtyId)` opens the agenda that many days
  * ahead (`null` days opens it on today) for the encounter's professional; `modal` is rendered once.
  */
 export function useQuickReturnSchedule({ encounter, onScheduled }: UseQuickReturnScheduleOptions): {
@@ -45,7 +45,7 @@ export function useQuickReturnSchedule({ encounter, onScheduled }: UseQuickRetur
       defaultDate={defaultDate}
       defaultProfessionalId={encounter.professionalId}
       defaultSpecialtyId={defaultSpecialtyId}
-      title="Agendar Retorno"
+      title="Agendar retorno"
       onScheduled={(result) => {
         onScheduled(
           `Retorno agendado para ${formatShortDatePtBr(result.date)} às ${result.startLabel} com ${result.professionalName}.`,

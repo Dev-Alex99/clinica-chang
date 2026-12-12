@@ -9,10 +9,11 @@ import {
   useRef,
   useState,
 } from "react";
-import type { KeyboardEvent, Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import type { BiologicalSex } from "@/db/schema/enums";
 import { Button } from "@/components/ui/button";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
+import { Tabs } from "@/components/ui/tabs";
 import { DocumentsPanel } from "./documents-panel";
 import type { DocumentsPanelHandle } from "./documents-panel";
 import { useDraftField } from "./draft-store";
@@ -31,23 +32,17 @@ const TABS: readonly { readonly tab: ContextSidebarTab; readonly label: string }
   { tab: "evolution", label: "Evolução" },
 ];
 
+/**
+ * Mounted on entry with the sidebar: the prescription's safety context and the doctor's favorites
+ * must be ready when a medication is picked right after opening "Documentos", or `Alt+R`.
+ */
+const PRELOADED_TABS: readonly ContextSidebarTab[] = ["documents"];
+
 /** Where the focus lands when a shortcut starts a document; the type selector otherwise. */
 const DOCUMENT_FOCUS_SELECTOR: Partial<Record<MedicalDocumentType, string>> = {
   PRESCRIPTION: '[aria-label="Buscar medicamento no catálogo"]',
   EXAM_REQUEST: '[aria-label="Buscar exame no catálogo"]',
 };
-
-/** The keys that move the selection along the tablist (the `Tabs` pattern of `ui/tabs`). */
-const KEY_TARGET: Readonly<Record<string, (current: number) => number>> = {
-  ArrowRight: (current) => current + 1,
-  ArrowLeft: (current) => current - 1,
-  Home: () => 0,
-  End: () => TABS.length - 1,
-};
-
-/** The `Tabs` look of `ui/tabs` (underline, sentence case), 12 px below `xl` so four tabs fit. */
-const TAB_CLASS =
-  "relative inline-flex h-11 shrink-0 items-center gap-1 px-2 text-xs xl:text-sm 2xl:px-3 font-medium whitespace-nowrap text-neutral-600 hover:text-neutral-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-600 aria-selected:text-primary-700 aria-selected:after:absolute aria-selected:after:inset-x-1.5 aria-selected:after:bottom-0 aria-selected:after:border-b-2 aria-selected:after:border-primary-600";
 
 export interface ContextSidebarHandle {
   /** Shows the documents tab with a new document of `type` and focuses its first field. */
@@ -98,17 +93,6 @@ export function ShowSidebarButton({
   );
 }
 
-/** A tab's count, read by a screen reader as "Exames (2)". */
-function TabCount({ count }: { readonly count: number }) {
-  return (
-    <span className="inline-flex min-w-5 items-center justify-center rounded-full border border-neutral-200 bg-neutral-100 px-1 text-xs font-medium tabular-nums text-neutral-700">
-      <span className="sr-only">(</span>
-      {count}
-      <span className="sr-only">)</span>
-    </span>
-  );
-}
-
 /**
  * History, exams, documents and the evolution of observations beside the prontuário. "Exames"
  * and "Evolução" mount (and fetch) the first time they are opened, then stay mounted (spec 05/10).
@@ -137,9 +121,6 @@ export const ContextSidebar = memo(function ContextSidebar({
   const specialtyPayload = useDraftField(store, "specialtyPayload");
 
   const [activeTab, setActiveTab] = useState<ContextSidebarTab>("history");
-  const [opened, setOpened] = useState<ReadonlySet<ContextSidebarTab>>(
-    () => new Set<ContextSidebarTab>(["history", "documents"]),
-  );
   const [counts, setCounts] = useState<Readonly<Record<ContextSidebarTab, number | null>>>({
     history: null,
     exams: null,
@@ -147,11 +128,10 @@ export const ContextSidebar = memo(function ContextSidebar({
     evolution: null,
   });
   const [examRefreshKey, setExamRefreshKey] = useState(0);
-  const tabRefs = useRef(new Map<ContextSidebarTab, HTMLButtonElement>());
 
-  const selectTab = useCallback((tab: ContextSidebarTab): void => {
-    setActiveTab(tab);
-    setOpened((previous) => (previous.has(tab) ? previous : new Set([...previous, tab])));
+  const selectTab = useCallback((tab: string): void => {
+    const known = TABS.find((entry) => entry.tab === tab);
+    if (known !== undefined) setActiveTab(known.tab);
   }, []);
 
   const handleHistoryCountChange = useCallback((count: number): void => {
@@ -214,31 +194,37 @@ export const ContextSidebar = memo(function ContextSidebar({
     [canInsertToSoap, onInsertToSoap],
   );
 
-  function handleTabKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-    const move = KEY_TARGET[event.key];
-    if (move === undefined) {
-      return;
-    }
-    event.preventDefault();
-    const current = TABS.findIndex(({ tab }) => tab === activeTab);
-    const next = TABS[(move(current) + TABS.length) % TABS.length];
-    if (next !== undefined) {
-      selectTab(next.tab);
-      tabRefs.current.get(next.tab)?.focus();
-    }
-  }
-
-  const tabDomId = (tab: ContextSidebarTab): string => `${id}-tab-${tab}`;
-  const panelDomId = (tab: ContextSidebarTab): string => `${id}-panel-${tab}`;
-
-  function panelProps(tab: ContextSidebarTab) {
-    return {
-      id: panelDomId(tab),
-      role: "tabpanel",
-      "aria-labelledby": tabDomId(tab),
-      hidden: activeTab !== tab,
-    } as const;
-  }
+  const panels: Readonly<Record<ContextSidebarTab, ReactNode>> = {
+    history: (
+      <HistoryPanel
+        patientId={patientId}
+        currentEncounterId={encounterId}
+        onCountChange={handleHistoryCountChange}
+      />
+    ),
+    exams: (
+      <ExamsPanel
+        patientId={patientId}
+        encounterId={encounterId}
+        clinicalRecordId={clinicalRecordId}
+        refreshKey={examRefreshKey}
+        canInsertToSoap={canInsertToSoap}
+        onInsertToSoap={handleInsertToSoap}
+        onCountChange={handleExamsCountChange}
+      />
+    ),
+    documents: (
+      <DocumentsPanel
+        ref={documentsRef}
+        encounterId={encounterId}
+        patientId={patientId}
+        primaryCid10Code={primaryCid10Code}
+        specialtyPayload={specialtyPayload}
+        onCountChange={handleDocumentsCountChange}
+      />
+    ),
+    evolution: <EvolutionPanel patientId={patientId} growthPatient={growthPatient} />,
+  };
 
   return (
     <aside
@@ -249,101 +235,36 @@ export const ContextSidebar = memo(function ContextSidebar({
         collapsed ? "lg:hidden" : ""
       }`}
     >
-      <div className="sticky top-0 z-10 flex items-center gap-1 border-b border-neutral-200 bg-white pr-2">
-        <div
-          role="tablist"
-          aria-label="Painel lateral do atendimento"
-          onKeyDown={handleTabKeyDown}
-          className="flex min-w-0 flex-1 overflow-x-auto"
-        >
-          {TABS.map(({ tab, label }) => {
-            const count = counts[tab];
-            const isSelected = activeTab === tab;
-            return (
-              <button
-                key={tab}
-                ref={(element) => {
-                  if (element === null) tabRefs.current.delete(tab);
-                  else tabRefs.current.set(tab, element);
-                }}
-                id={tabDomId(tab)}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                aria-controls={opened.has(tab) ? panelDomId(tab) : undefined}
-                tabIndex={isSelected ? 0 : -1}
-                onClick={() => {
-                  selectTab(tab);
-                }}
-                className={TAB_CLASS}
-              >
-                {label}
-                {count !== null && (
-                  <>
-                    {" "}
-                    <TabCount count={count} />
-                  </>
-                )}
-              </button>
-            );
-          })}
-        </div>
-        <div className="hidden shrink-0 lg:block">
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-controls={id}
-            aria-expanded={!collapsed}
-            icon={<ChevronRightIcon />}
-            title="Recolher painel"
-            onClick={onCollapse}
-          >
-            {/* Icon-only, so the four tabs keep the row at 1024 px; the name stays spoken. */}
-            <span className="sr-only">Recolher painel</span>
-          </Button>
-        </div>
-      </div>
-
-      <div {...panelProps("history")}>
-        <HistoryPanel
-          patientId={patientId}
-          currentEncounterId={encounterId}
-          onCountChange={handleHistoryCountChange}
-        />
-      </div>
-
-      {opened.has("exams") && (
-        <div {...panelProps("exams")}>
-          <ExamsPanel
-            patientId={patientId}
-            encounterId={encounterId}
-            clinicalRecordId={clinicalRecordId}
-            refreshKey={examRefreshKey}
-            canInsertToSoap={canInsertToSoap}
-            onInsertToSoap={handleInsertToSoap}
-            onCountChange={handleExamsCountChange}
-          />
-        </div>
-      )}
-
-      {opened.has("documents") && (
-        <div {...panelProps("documents")}>
-          <DocumentsPanel
-            ref={documentsRef}
-            encounterId={encounterId}
-            patientId={patientId}
-            primaryCid10Code={primaryCid10Code}
-            specialtyPayload={specialtyPayload}
-            onCountChange={handleDocumentsCountChange}
-          />
-        </div>
-      )}
-
-      {opened.has("evolution") && (
-        <div {...panelProps("evolution")}>
-          <EvolutionPanel patientId={patientId} growthPatient={growthPatient} />
-        </div>
-      )}
+      <Tabs
+        label="Painel lateral do atendimento"
+        variant="sidebar"
+        selectedId={activeTab}
+        onSelect={selectTab}
+        mount="visited"
+        preload={PRELOADED_TABS}
+        tabs={TABS.map(({ tab, label }) => ({
+          id: tab,
+          label,
+          count: counts[tab],
+          content: panels[tab],
+        }))}
+        trailing={
+          <div className="hidden lg:block">
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-controls={id}
+              aria-expanded={!collapsed}
+              icon={<ChevronRightIcon />}
+              title="Recolher painel"
+              onClick={onCollapse}
+            >
+              {/* Icon-only, so the four tabs keep the row at 1024 px; the name stays spoken. */}
+              <span className="sr-only">Recolher painel</span>
+            </Button>
+          </div>
+        }
+      />
     </aside>
   );
 });

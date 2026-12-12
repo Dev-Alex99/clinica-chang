@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CloseIcon, DownloadIcon, PlusIcon } from "@/components/ui/icons";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -23,7 +23,6 @@ import {
   receiptHref,
 } from "./cashier-types";
 import type { DailySummary, PaymentRecord, ServicePrice } from "./cashier-types";
-import { FileLink } from "./file-link";
 import { formatBrl } from "./money-format";
 import { PaymentsTable } from "./payments-table";
 import { PriceList } from "./price-list";
@@ -203,9 +202,9 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                 </Button>
               )}
             </div>
-            <FileLink href={csvHref} look="secondary" mode="download" icon={<DownloadIcon />}>
+            <ButtonLink href={csvHref} target="download" icon={<DownloadIcon />}>
               Exportar CSV
-            </FileLink>
+            </ButtonLink>
             <Button
               variant="primary"
               icon={<PlusIcon />}
@@ -224,9 +223,14 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="min-w-0 flex-1">{notice.message}</span>
             {notice.receiptPaymentId === undefined ? null : (
-              <FileLink href={receiptHref(notice.receiptPaymentId)} look="ghost" mode="open">
+              <ButtonLink
+                href={receiptHref(notice.receiptPaymentId)}
+                target="external"
+                variant="ghost"
+                size="sm"
+              >
                 Abrir recibo (PDF)
-              </FileLink>
+              </ButtonLink>
             )}
             <Button
               variant="ghost"

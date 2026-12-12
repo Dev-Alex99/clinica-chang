@@ -1,8 +1,10 @@
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { ESLint } from "eslint";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(__dirname, "..");
 const eslint = new ESLint({ cwd: repoRoot });
@@ -304,8 +306,15 @@ describe("audit_logs writes", () => {
 });
 
 describe("measurement for `pnpm lint:ratchets`", () => {
-  /** Lints `code` as if it lived at `relativePath`, the way `scripts/lint-ratchets.mjs` measures. */
-  function measuredRuleIds(relativePath: string, code: string): string[] {
+  /**
+   * Lints `code` as if it lived at `relativePath` through the ESLint CLI, the way
+   * `scripts/lint-ratchets.mjs` measures (`measure`), or the way `pnpm lint` checks.
+   */
+  function cliRuleIds(
+    relativePath: string,
+    code: string,
+    env: Readonly<Record<string, string>> = { CLINICA_RATCHETS_MEASURE: "1" },
+  ): string[] {
     const run = spawnSync(
       "pnpm",
       ["exec", "eslint", "--format", "json", "--stdin", "--stdin-filename", relativePath],
@@ -313,7 +322,7 @@ describe("measurement for `pnpm lint:ratchets`", () => {
         cwd: repoRoot,
         input: code,
         encoding: "utf8",
-        env: { ...process.env, CLINICA_RATCHETS_MEASURE: "1" },
+        env: { ...process.env, ...env },
       },
     );
     const results: unknown = JSON.parse(run.stdout);
@@ -332,13 +341,50 @@ describe("measurement for `pnpm lint:ratchets`", () => {
   ].join("\n");
 
   // `apiJsonCasts` in ratchets.json is empty since the cashier dropped the last casts (spec
-  // 05/06): the measurement is checked on application code with no allowance of its own.
+  // 05/06): the measurement is checked on application code with no allowance of its own, and
+  // on a fixture ratchets file that records one (below).
   it("counts every cast in application code", () => {
-    expect(measuredRuleIds("src/components/example/load.ts", castCode)).toContain(API_CAST_RULE);
+    expect(cliRuleIds("src/components/example/load.ts", castCode)).toContain(API_CAST_RULE);
+  });
+
+  describe("with recorded allowances (a fixture ratchets file, not the real one)", () => {
+    // An existing file, as `ratchets.json` may only list files that exist; its source is
+    // replaced by `castCode` through stdin.
+    const allowedPath = "src/components/ui/panel.tsx";
+    let fixtureDir = "";
+    let fixtureFile = "";
+
+    beforeAll(() => {
+      fixtureDir = mkdtempSync(path.join(tmpdir(), "ratchets-fixture-"));
+      fixtureFile = path.join(fixtureDir, "ratchets.json");
+      writeFileSync(
+        fixtureFile,
+        JSON.stringify({ maxLines: {}, apiJsonCasts: { [allowedPath]: 1 } }, null, 2),
+      );
+    });
+
+    afterAll(() => {
+      rmSync(fixtureDir, { recursive: true, force: true });
+    });
+
+    it("lets the lint accept the cast the fixture allows", () => {
+      expect(
+        cliRuleIds(allowedPath, castCode, { CLINICA_RATCHETS_FILE: fixtureFile }),
+      ).not.toContain(API_CAST_RULE);
+    });
+
+    it("still counts that cast while measuring: the recorded allowances are ignored", () => {
+      expect(
+        cliRuleIds(allowedPath, castCode, {
+          CLINICA_RATCHETS_FILE: fixtureFile,
+          CLINICA_RATCHETS_MEASURE: "1",
+        }),
+      ).toContain(API_CAST_RULE);
+    });
   });
 
   it("counts nothing where the lint does not apply the rule (e2e, scripts)", () => {
-    expect(measuredRuleIds("e2e/helpers/load.ts", castCode)).not.toContain(API_CAST_RULE);
+    expect(cliRuleIds("e2e/helpers/load.ts", castCode)).not.toContain(API_CAST_RULE);
   });
 });
 

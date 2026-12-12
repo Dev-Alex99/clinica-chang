@@ -17,7 +17,7 @@ export interface FieldProps {
   readonly label: string;
   /** Format or reference range, shown above the control so a keyboard never hides it. */
   readonly hint?: string | undefined;
-  /** The current validation message; shown only after the user leaves the field or submits. */
+  /** The current validation message; shown once the field was changed and left, or submitted. */
   readonly error?: string | undefined;
   readonly children: (control: FieldControlProps) => ReactNode;
 }
@@ -30,8 +30,9 @@ const CONTROL_CLASS =
   "aria-[invalid=true]:border-danger-600 aria-[invalid=true]:bg-danger-bg";
 
 /**
- * A labelled form control whose error appears only after interaction (blur or submit), as the
- * "validate after interaction" pattern asks: no red while the user is still typing.
+ * A labelled form control whose error appears only after interaction (leaving the field after
+ * changing it, or submitting), as the "validate after interaction" pattern asks: no red while
+ * the user is still typing, nor on a field they only passed through.
  */
 export function Field({ label, hint, error, children }: FieldProps) {
   const id = useId();
@@ -39,6 +40,9 @@ export function Field({ label, hint, error, children }: FieldProps) {
   const errorId = `${id}-error`;
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [interacted, setInteracted] = useState(false);
+  // A blur counts only after the user changed the value: a focus that comes and goes on its own
+  // (autofocus, StrictMode running effects twice, tabbing through) is not an interaction.
+  const changedRef = useRef(false);
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
@@ -63,8 +67,11 @@ export function Field({ label, hint, error, children }: FieldProps) {
     <div
       ref={wrapperRef}
       className="flex flex-col gap-1"
+      onChange={() => {
+        changedRef.current = true;
+      }}
       onBlur={() => {
-        setInteracted(true);
+        if (changedRef.current) setInteracted(true);
       }}
     >
       <label htmlFor={id} className="text-sm font-medium text-neutral-800">

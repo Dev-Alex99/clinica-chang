@@ -1,11 +1,11 @@
 import type { ClinicalTemplateCategory } from "@/db/schema/enums";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { UNEXPECTED_RESPONSE_MESSAGE } from "@/lib/client/api-response";
 import {
   clinicalTemplateListResponseSchema,
   clinicalTemplateResponseSchema,
-  UNEXPECTED_RESPONSE_MESSAGE,
-} from "../clinical/api-schemas";
-import type { ClinicalTemplateDto, ClinicalTemplateListItemDto } from "../clinical/api-schemas";
+} from "./template-schemas";
+import type { ClinicalTemplateDto, ClinicalTemplateListItemDto } from "./template-schemas";
 import { extractApiErrorMessage } from "../clinical/types";
 
 /** Client of `/api/v1/templates`: every answer is parsed before it reaches component state. */

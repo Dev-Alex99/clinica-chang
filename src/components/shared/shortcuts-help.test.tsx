@@ -79,7 +79,7 @@ describe("ShortcutsHelp", () => {
     render(
       <>
         <Help />
-        <dialog open aria-label="Agendar Retorno">
+        <dialog open aria-label="Agendar retorno">
           <button type="button">Fechar</button>
         </dialog>
       </>,

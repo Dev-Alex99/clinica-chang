@@ -67,3 +67,25 @@ describe("Agenda day grid: free slots (spec 05, ticket 04)", () => {
     ).toEqual(["09:30–10:00", "10:00–10:30", "10:30–11:00"]);
   });
 });
+
+describe("Agenda views (spec 05, ticket 04 follow-up)", () => {
+  it("keeps the chosen date when switching to Semana or Lista, and drops it again for today", async () => {
+    const today = getTodayBahiaIso();
+    stubAgendaFetch((date) => dayGrid(date, []), today);
+    const user = userEvent.setup();
+    renderAgenda();
+    const views = screen.getByRole("navigation", { name: "Visualização da agenda" });
+    expect(within(views).getByRole("link", { name: "Semana" }).getAttribute("href")).toBe(
+      "/recepcao/agenda/semana",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Próximo dia" }));
+
+    const next = within(views).getByRole("link", { name: "Semana" }).getAttribute("href") ?? "";
+    expect(next).toMatch(/^\/recepcao\/agenda\/semana\?data=\d{4}-\d{2}-\d{2}$/);
+    expect(next).not.toContain(today);
+    expect(within(views).getByRole("link", { name: "Lista" }).getAttribute("href")).toBe(
+      next.replace("/semana", "/lista"),
+    );
+  });
+});

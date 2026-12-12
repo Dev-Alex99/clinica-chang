@@ -87,11 +87,20 @@ export const clinicaPlugin = {
 };
 
 /**
+ * Names another ratchets file for the lint to read in place of `ratchets.json`: only the tests
+ * set it, to check the lint against allowances of their own instead of the real debt.
+ */
+export const RATCHETS_FILE_ENV = "CLINICA_RATCHETS_FILE";
+
+/**
  * @param {string} repoRoot
+ * @param {string} [ratchetsFile]
  * @returns {Ratchets}
  */
-export function readRatchets(repoRoot) {
-  const ratchets = parseRatchets(readFileSync(RATCHETS_FILE, "utf8"));
+export function readRatchets(repoRoot, ratchetsFile = RATCHETS_FILE) {
+  const text = readFileSync(ratchetsFile, "utf8");
+  const ratchets =
+    ratchetsFile === RATCHETS_FILE ? parseRatchets(text) : parseRatchets(text, ratchetsFile);
   const missing = [
     ...Object.keys(ratchets.maxLines),
     ...Object.keys(ratchets.apiJsonCasts),
@@ -122,7 +131,7 @@ export const RATCHETS_MEASURE_ENV = "CLINICA_RATCHETS_MEASURE";
 export function ratchetsForLint(repoRoot) {
   return process.env[RATCHETS_MEASURE_ENV] === "1"
     ? { maxLines: {}, apiJsonCasts: {}, rawDbImports: {}, tinyText: {} }
-    : readRatchets(repoRoot);
+    : readRatchets(repoRoot, process.env[RATCHETS_FILE_ENV] ?? RATCHETS_FILE);
 }
 
 /**

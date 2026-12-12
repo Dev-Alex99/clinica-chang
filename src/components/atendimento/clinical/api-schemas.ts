@@ -7,8 +7,6 @@ import {
   ATTACHMENT_CATEGORIES,
   CLINICAL_DOCUMENT_TYPES,
   CLINICAL_RECORD_STATUSES,
-  CLINICAL_TEMPLATE_CATEGORIES,
-  CLINICAL_TEMPLATE_SCOPES,
   CONSENT_SIGNER_ROLES,
   ENCOUNTER_STATUSES,
 } from "@/db/schema/enums";
@@ -32,10 +30,12 @@ import { storedPrescriptionDurationSchema } from "@/lib/documents/prescription-p
  * malformed payload is never half-hydrated. Extend these schemas instead of casting JSON.
  */
 
-export const UNEXPECTED_RESPONSE_MESSAGE = "Resposta inesperada do servidor. Recarregue a página.";
-
-/** Free-form JSON object, e.g. a favorite template's `content` or one of its entries. */
-export const jsonObjectSchema = z.record(z.unknown());
+export { jsonObjectSchema, UNEXPECTED_RESPONSE_MESSAGE } from "@/lib/client/api-response";
+// The templates' answers live with "Meus modelos"; the workspace's forms apply them too.
+export type {
+  ClinicalTemplateDto,
+  ClinicalTemplateListItemDto,
+} from "../templates/template-schemas";
 
 // ---------------------------------------------------------------------------
 // Prontuário (clinical records)
@@ -253,32 +253,6 @@ export const attachmentListResponseSchema = z.object({
 });
 
 // ---------------------------------------------------------------------------
-// Favorite templates
-// ---------------------------------------------------------------------------
-
-/** A template as listed: `content` is `null` when the stored row no longer fits its category. */
-export const clinicalTemplateDtoSchema = z.object({
-  id: z.string(),
-  professionalId: z.string(),
-  category: z.enum(CLINICAL_TEMPLATE_CATEGORIES),
-  scope: z.enum(CLINICAL_TEMPLATE_SCOPES),
-  title: z.string(),
-  trigger: z.string().nullable(),
-  compatible: z.boolean(),
-  content: jsonObjectSchema.nullable(),
-  isOwn: z.boolean(),
-  canEdit: z.boolean(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-});
-
-export const clinicalTemplateResponseSchema = z.object({ data: clinicalTemplateDtoSchema });
-
-export const clinicalTemplateListResponseSchema = z.object({
-  data: z.array(clinicalTemplateDtoSchema),
-});
-
-// ---------------------------------------------------------------------------
 // TCLE (consent terms)
 // ---------------------------------------------------------------------------
 
@@ -371,11 +345,6 @@ export type ClinicalRecordDto = z.infer<typeof clinicalRecordDtoSchema>;
 export type PrescriptionItemDto = z.infer<typeof prescriptionItemDtoSchema>;
 export type ClinicalDocumentPayloadDto = z.infer<typeof clinicalDocumentPayloadDtoSchema>;
 export type ClinicalDocumentDto = z.infer<typeof clinicalDocumentDtoSchema>;
-export type ClinicalTemplateListItemDto = z.infer<typeof clinicalTemplateDtoSchema>;
-/** A template whose content fits its category, the only kind a form may apply. */
-export type ClinicalTemplateDto = ClinicalTemplateListItemDto & {
-  readonly content: Record<string, unknown>;
-};
 export type ConsentTermDto = z.infer<typeof consentTermDtoSchema>;
 export type CatalogSpecialtyOption = z.infer<
   typeof catalogSpecialtiesResponseSchema

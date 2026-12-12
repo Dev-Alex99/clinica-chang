@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 import type { AllergySeverity, AllergyStatus } from "@/db/schema/enums";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { ActionMenu } from "@/components/ui/action-menu";
+import { Button } from "@/components/ui/button";
 import { AlertTriangleIcon, XCircleIcon } from "@/components/ui/icons";
 import { notifyPatientSafetyChanged } from "@/lib/client/patient-safety";
 import { extractApiErrorMessage } from "./types";
@@ -27,6 +28,11 @@ import { ALLERGY_VERIFICATION_LABELS } from "@/lib/clinical/allergy-labels";
 interface AllergiesBannerProps {
   readonly patientId: string;
   readonly embedded?: boolean;
+  /**
+   * Reading mode (the read-only prontuário, spec 05 D4): the same chips, with the patient's own
+   * reports as dashed chips, and no action that changes an allergy.
+   */
+  readonly readOnly?: boolean;
 }
 
 const SEVERITY_CHIP_CLASSES: Readonly<Record<AllergySeverity, string>> = {
@@ -36,7 +42,11 @@ const SEVERITY_CHIP_CLASSES: Readonly<Record<AllergySeverity, string>> = {
   LIFE_THREATENING: "border-danger-950 bg-danger-900 text-white font-bold",
 };
 
-export function AllergiesBanner({ patientId, embedded = false }: AllergiesBannerProps) {
+export function AllergiesBanner({
+  patientId,
+  embedded = false,
+  readOnly = false,
+}: AllergiesBannerProps) {
   const [allergies, setAllergies] = useState<readonly PatientAllergyDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -170,7 +180,7 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
       }`;
 
   return (
-    <section aria-label="Alertas de Alergias do Paciente" className={wrapperClass}>
+    <section aria-label="Alergias do paciente" className={wrapperClass}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           <span
@@ -186,22 +196,21 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
 
           {hasLoadFailed && !isLoading && (
             <span className="inline-flex flex-wrap items-center gap-2 text-xs font-bold text-danger-800">
-              NÃO VERIFICADAS: falha ao carregar alergias
-              <button
-                type="button"
+              Não verificadas: falha ao carregar as alergias
+              <Button
+                size="sm"
                 onClick={() => {
                   void loadAllergies();
                 }}
-                className="min-h-7 rounded-md border border-current bg-white px-2.5 text-xs font-semibold"
               >
                 Tentar novamente
-              </button>
+              </Button>
             </span>
           )}
           {isLoading ? (
-            <span className="text-xs text-neutral-500">Carregando...</span>
+            <span className="text-xs text-neutral-600">Carregando…</span>
           ) : !hasActive && hasLoadFailed ? null : !hasActive ? (
-            <span className="text-xs text-neutral-500">Sem alergias ativas</span>
+            <span className="text-xs text-neutral-600">Sem alergias ativas</span>
           ) : (
             activeAllergies.map((allergy) => (
               <span key={allergy.id} className="inline-flex items-center">
@@ -217,55 +226,68 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
                     : ""}
                 </span>
                 {/* Deactivating is destructive: it lives in the allergy's menu and still asks to confirm (spec 05, D4). */}
-                <ActionMenu
-                  label={`Ações da alergia a ${allergy.substance}`}
-                  items={[
-                    {
-                      label: "Desativar alergia",
-                      icon: <XCircleIcon size="sm" />,
-                      danger: true,
-                      disabled: togglingId === allergy.id,
-                      onSelect: () => {
-                        setPendingRemoval(allergy);
+                {readOnly ? null : (
+                  <ActionMenu
+                    label={`Ações da alergia a ${allergy.substance}`}
+                    items={[
+                      {
+                        label: "Desativar alergia",
+                        icon: <XCircleIcon size="sm" />,
+                        danger: true,
+                        disabled: togglingId === allergy.id,
+                        onSelect: () => {
+                          setPendingRemoval(allergy);
+                        },
                       },
-                    },
-                  ]}
-                />
+                    ]}
+                  />
+                )}
               </span>
             ))
           )}
+          {readOnly &&
+            reports.map((report) => (
+              <span
+                key={report.id}
+                className="inline-flex items-center rounded-full border border-dashed border-danger-400 bg-white px-2 py-0.5 text-xs font-semibold text-danger-900"
+              >
+                {`${report.reportedText} · relatada pelo paciente, não verificada`}
+              </span>
+            ))}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          {inactiveAllergies.length > 0 && (
+        {readOnly ? null : (
+          <div className="flex shrink-0 items-center gap-1.5">
+            {inactiveAllergies.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowInactive((prev) => !prev);
+                }}
+                className="rounded-md border border-neutral-200 bg-white px-2 py-0.5 text-xs font-semibold text-neutral-600 transition-colors hover:bg-neutral-50"
+              >
+                {showInactive ? "Ocultar inativas" : `Inativas (${inactiveAllergies.length})`}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
-                setShowInactive((prev) => !prev);
+                setShowForm((prev) => !prev);
+                setConfirmingReport(null);
               }}
-              className="rounded-md border border-neutral-200 bg-white px-2 py-0.5 text-xs font-semibold text-neutral-600 transition-colors hover:bg-neutral-50"
+              className={`rounded-md px-2 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-danger-600 ${
+                hasActive
+                  ? "bg-danger-700 text-white hover:bg-danger-800"
+                  : "border border-danger-200 bg-white text-danger-700 hover:bg-danger-50"
+              }`}
             >
-              {showInactive ? "Ocultar inativas" : `Inativas (${inactiveAllergies.length})`}
+              {showForm ? "Fechar" : "+ Alergia"}
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              setShowForm((prev) => !prev);
-              setConfirmingReport(null);
-            }}
-            className={`rounded-md px-2 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-danger-600 ${
-              hasActive
-                ? "bg-danger-700 text-white hover:bg-danger-800"
-                : "border border-danger-200 bg-white text-danger-700 hover:bg-danger-50"
-            }`}
-          >
-            {showForm ? "Fechar" : "+ Alergia"}
-          </button>
-        </div>
+          </div>
+        )}
       </div>
 
-      {errorMessage !== null && (
+      {errorMessage !== null && !(readOnly && hasLoadFailed) && (
         <div
           role="alert"
           className="mt-1.5 rounded-lg border border-danger-300 bg-danger-100 px-2.5 py-1 text-xs font-medium text-danger-900"
@@ -274,7 +296,7 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
         </div>
       )}
 
-      {reports.length > 0 && (
+      {!readOnly && reports.length > 0 && (
         <ReportedAllergiesGroup
           reports={reports}
           disabled={isSubmitting}

@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { ChevronLeftIcon, ChevronRightIcon, ClockIcon, PlusIcon } from "@/components/ui/icons";
 import { SubNav } from "@/components/ui/sub-nav";
-import { AGENDA_VIEWS, formatAgendaDate } from "./agenda-panel-model";
+import { AGENDA_VIEWS, agendaQuery, formatAgendaDate } from "./agenda-panel-model";
 import type { AgendaViewMode } from "./agenda-panel-model";
 import { formatIsoDateToBr } from "./types";
 import type { ClinicCatalogDto } from "./types";
@@ -52,7 +52,11 @@ export function AgendaToolbar(props: AgendaToolbarProps) {
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
         <div className="min-w-0 flex-1 basis-64">
-          <SubNav label="Visualização da agenda" items={AGENDA_VIEWS} />
+          <SubNav
+            label="Visualização da agenda"
+            items={AGENDA_VIEWS}
+            query={agendaQuery(date, todayIso, props.professionalId)}
+          />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button icon={<ClockIcon />} onClick={props.onConfigureSchedule}>

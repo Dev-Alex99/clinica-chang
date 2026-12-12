@@ -308,9 +308,17 @@
   }
 }
 
-.content-auto-row {
-  content-visibility: auto;
-  contain-intrinsic-size: auto none auto 56px;
+/*
+ * Rows of a long table that skip rendering while off-screen (guide `defer-rendering-heavy-content`).
+ * Only in the table layout: a responsive table stacks into cards below 48rem of its container
+ * (`@container` on the wrapper), where a row is three times the 56 px placeholder and the deferred
+ * rows left blank bands and a jumping scrollbar at 390 px. Stacked cards render normally.
+ */
+@container (width >= 48rem) {
+  .content-auto-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 56px;
+  }
 }
 
 @keyframes tv-ambient-breathe {

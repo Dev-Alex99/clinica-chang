@@ -1,7 +1,7 @@
 import { ActionMenu } from "@/components/ui/action-menu";
+import { ButtonLink } from "@/components/ui/button";
 import { DocumentIcon, RotateCcwIcon } from "@/components/ui/icons";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { FileLink } from "./file-link";
 import { PAYMENT_METHOD_LABELS, formatTimeBahia, receiptHref } from "./cashier-types";
 import type { PaymentRecord } from "./cashier-types";
 import { formatBrl } from "./money-format";
@@ -113,15 +113,16 @@ export function PaymentsTable({ caption, payments, onRefund }: PaymentsTableProp
                     <StatusBadge kind="payment" status={payment.status} />
                   </td>
                   <td className="flex items-center justify-end gap-1 pt-2 @3xl:table-cell @3xl:px-3 @3xl:py-2.5 @3xl:text-right @3xl:whitespace-nowrap">
-                    <FileLink
+                    <ButtonLink
                       href={receiptHref(payment.id)}
-                      look="ghost"
-                      mode="open"
+                      target="external"
+                      variant="ghost"
+                      size="sm"
                       icon={<DocumentIcon />}
                       aria-label={`Abrir recibo ${payment.receiptNumber} (PDF)`}
                     >
                       Recibo
-                    </FileLink>
+                    </ButtonLink>
                     {isCancelled ? null : (
                       <ActionMenu
                         label={`Mais ações para o recibo ${payment.receiptNumber}`}

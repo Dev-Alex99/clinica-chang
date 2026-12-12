@@ -2,6 +2,7 @@
 
 import { Field } from "@/components/ui/field";
 import { DocumentIcon } from "@/components/ui/icons";
+import { StatusBadge } from "@/components/ui/status-badge";
 import type { ClinicaGeralPayload, SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
 import type { FormPatientContext } from "@/lib/clinical/forms/form-definition";
 import { formDefinitionFor } from "@/lib/clinical/forms/form-registry";
@@ -67,11 +68,12 @@ export function SpecialtyForms({
         </div>
 
         {/* The form comes from the specialty's configuration in /admin; it is not chosen here,
-            so it reads as a neutral status (the StatusBadge neutral tone), never as a button. */}
-        <span className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-neutral-700">
-          <DocumentIcon size="sm" />
-          {`Formulário: ${MEDICAL_FORM_KEY_LABELS[payload.specialty]}`}
-        </span>
+            so it reads as a neutral fact, never as a button. */}
+        <StatusBadge
+          kind="neutral"
+          icon={<DocumentIcon size="sm" />}
+          label={`Formulário: ${MEDICAL_FORM_KEY_LABELS[payload.specialty]}`}
+        />
       </div>
 
       {isFormEnginePayload(payload) && definition !== null && (

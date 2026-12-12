@@ -19,16 +19,31 @@ import {
   LogInIcon,
   MegaphoneIcon,
   PencilIcon,
+  RotateCcwIcon,
   StethoscopeIcon,
   UserXIcon,
   XCircleIcon,
 } from "./icons";
 
-export type StatusBadgeProps =
+/** A workflow status: the one vocabulary every screen shares. */
+export type WorkflowStatus =
   | { readonly kind: "encounter"; readonly status: EncounterStatus }
   | { readonly kind: "appointment"; readonly status: AppointmentStatus }
   | { readonly kind: "record"; readonly status: ClinicalRecordStatus }
   | { readonly kind: "payment"; readonly status: PaymentStatus };
+
+export type StatusBadgeProps =
+  | WorkflowStatus
+  /**
+   * A fact that is not a workflow status ("Formulário: Pediatria", a visit type), in the
+   * neutral pill. The icon comes from `./icons` at `size="sm"`.
+   */
+  | { readonly kind: "neutral"; readonly label: string; readonly icon?: ReactNode }
+  /**
+   * How many items a tab or a heading names. Read as "(3)" after that name, so a tab is
+   * announced "Exames (3)". Zero is shown: an empty list is information too.
+   */
+  | { readonly kind: "count"; readonly count: number };
 
 type Tone = "neutral" | "info" | "progress" | "attention" | "done";
 
@@ -64,7 +79,9 @@ const RECORD: Readonly<Record<ClinicalRecordStatus, StatusMeta>> = {
 const PAYMENT: Readonly<Record<PaymentStatus, StatusMeta>> = {
   PENDING: { label: "Pendente", tone: "attention", icon: <ClockIcon size="sm" /> },
   PAID: { label: "Pago", tone: "done", icon: <CheckCircleIcon size="sm" /> },
-  CANCELLED: { label: "Cancelado", tone: "neutral", icon: <XCircleIcon size="sm" /> },
+  // A payment leaves the cash record only by a refund ("Estornar pagamento"): it is never
+  // "Cancelado", which would read as if the money had not changed hands.
+  CANCELLED: { label: "Estornado", tone: "neutral", icon: <RotateCcwIcon size="sm" /> },
 };
 
 const TONE_CLASS: Readonly<Record<Tone, string>> = {
@@ -75,7 +92,10 @@ const TONE_CLASS: Readonly<Record<Tone, string>> = {
   done: "border-success-border bg-success-bg text-success-text",
 };
 
-function metaFor(props: StatusBadgeProps): StatusMeta {
+const PILL =
+  "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap";
+
+function metaFor(props: WorkflowStatus): StatusMeta {
   switch (props.kind) {
     case "encounter":
       return ENCOUNTER[props.status];
@@ -89,18 +109,34 @@ function metaFor(props: StatusBadgeProps): StatusMeta {
 }
 
 /** The pt-BR label of a status, for text that is not a badge (filters, announcements). */
-export function statusLabel(props: StatusBadgeProps): string {
+export function statusLabel(props: WorkflowStatus): string {
   return metaFor(props).label;
 }
 
 /** A status as a pill: icon + label + tone, never colour alone. */
 export function StatusBadge(props: StatusBadgeProps) {
+  if (props.kind === "count") {
+    return (
+      <span
+        className={`inline-flex min-w-5 items-center justify-center rounded-full border px-1 text-xs font-medium tabular-nums ${TONE_CLASS.neutral}`}
+      >
+        <span className="sr-only">(</span>
+        {props.count}
+        <span className="sr-only">)</span>
+      </span>
+    );
+  }
+  if (props.kind === "neutral") {
+    return (
+      <span className={`${PILL} ${TONE_CLASS.neutral}`}>
+        {props.icon}
+        {props.label}
+      </span>
+    );
+  }
   const meta = metaFor(props);
   return (
-    <span
-      data-status={props.status}
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap ${TONE_CLASS[meta.tone]}`}
-    >
+    <span data-status={props.status} className={`${PILL} ${TONE_CLASS[meta.tone]}`}>
       {meta.icon}
       {meta.label}
     </span>

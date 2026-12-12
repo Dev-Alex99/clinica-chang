@@ -16,6 +16,7 @@ import {
   addDaysIso,
   agendaViewFromPath,
   daySlotsResponseSchema,
+  agendaQuery,
   initialAgendaDate,
   weekOccupancyResponseSchema,
 } from "./agenda-panel-model";
@@ -130,10 +131,10 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
   // Keep the date and the filter in the URL without a navigation.
   useEffect(() => {
     if (pathname === null) return;
-    const params = new URLSearchParams();
-    if (date !== todayIso) params.set("data", date);
-    if (professionalId.length > 0) params.set("profissional", professionalId);
-    const query = params.toString();
+    const params = Object.entries(agendaQuery(date, todayIso, professionalId)).filter(
+      ([, value]) => value.length > 0,
+    );
+    const query = new URLSearchParams(params).toString();
     const next = query.length > 0 ? `${pathname}?${query}` : pathname;
     if (`${window.location.pathname}${window.location.search}` !== next) {
       window.history.replaceState(window.history.state, "", next);

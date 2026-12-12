@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { soapSnippetContentSchema } from "@/lib/templates/template-content";
 import type { SoapSnippetSection } from "@/lib/templates/template-content";
 import { fetchTemplates } from "../templates/template-api";
-import type { ClinicalTemplateListItemDto } from "./api-schemas";
+import type { ClinicalTemplateListItemDto } from "../templates/template-schemas";
 
 export type SoapTextField = "subjective" | "objective" | "assessment" | "plan";
 

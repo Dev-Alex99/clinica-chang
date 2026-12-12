@@ -134,7 +134,8 @@ describe("FinanceiroClient (Caixa)", () => {
     expect(rows).toHaveLength(3);
     expect(rows[1]?.textContent).toContain("Maria Clara Souza Santos");
     expect(rows[1]?.textContent).toContain("Pago");
-    expect(rows[2]?.textContent).toContain("Cancelado");
+    expect(rows[2]?.textContent).toContain("Estornado");
+    expect(rows[2]?.textContent).not.toContain("Cancelado");
     expect(rows[2]?.textContent).toContain("Motivo: Lançamento em duplicidade");
 
     const summary = screen.getByRole("region", { name: "Resumo do caixa" });
@@ -142,7 +143,7 @@ describe("FinanceiroClient (Caixa)", () => {
     expect(within(summary).getByText("Total recebido").nextElementSibling?.textContent).toBe(
       "R$ 250,00",
     );
-    expect(within(summary).getByText("1 cancelado")).toBeTruthy();
+    expect(within(summary).getByText("1 estornado")).toBeTruthy();
   });
 
   it("keeps 'Estornar' out of the row: it sits in the row's menu, only for paid payments", async () => {

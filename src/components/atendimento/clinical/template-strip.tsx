@@ -12,7 +12,10 @@ import {
   fetchTemplates,
   updateTemplateRequest,
 } from "../templates/template-api";
-import type { ClinicalTemplateDto, ClinicalTemplateListItemDto } from "./api-schemas";
+import type {
+  ClinicalTemplateDto,
+  ClinicalTemplateListItemDto,
+} from "../templates/template-schemas";
 
 /** The documents a doctor issues (the psychology declaration has its own panel). */
 export type MedicalDocumentType = Exclude<ClinicalDocumentType, "PSYCHOLOGY_DECLARATION">;
