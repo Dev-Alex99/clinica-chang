@@ -1,9 +1,12 @@
 "use client";
 
 import { useId, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { EncounterPriority } from "@/db/schema/enums";
 import { ModalDialog } from "@/components/shared/modal-dialog";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Form } from "@/components/ui/form";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { parseApiError } from "./types";
 import type { ClinicCatalogDto } from "./types";
@@ -148,15 +151,7 @@ function CheckInRoomDialog({
   readonly onConfirm: (roomId: string) => void;
 }) {
   const titleId = useId();
-  const selectId = useId();
   const [roomId, setRoomId] = useState("");
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    if (roomId.length > 0) {
-      onConfirm(roomId);
-    }
-  }
 
   return (
     <ModalDialog
@@ -164,7 +159,7 @@ function CheckInRoomDialog({
       onClose={onCancel}
       className="max-w-md rounded-2xl border-neutral-200 p-6"
     >
-      <form onSubmit={handleSubmit}>
+      <Form aria-labelledby={titleId} onSubmit={() => onConfirm(roomId)}>
         <h2 id={titleId} className="text-lg font-bold text-neutral-900">
           Selecione o consultório
         </h2>
@@ -172,45 +167,34 @@ function CheckInRoomDialog({
           O agendamento de {patientDisplayName} não tem consultório e o profissional não tem um
           consultório padrão. Escolha onde será o atendimento.
         </p>
-        <label
-          htmlFor={selectId}
-          className="mt-4 mb-1 block text-sm font-semibold text-neutral-800"
-        >
-          Consultório
-        </label>
-        <select
-          id={selectId}
-          required
-          data-autofocus
-          value={roomId}
-          onChange={(event) => setRoomId(event.target.value)}
-          className="block h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20 user-invalid:border-danger-600"
-        >
-          <option value="" disabled>
-            Selecione o consultório
-          </option>
-          {rooms.map((room) => (
-            <option key={room.id} value={room.id}>
-              {room.namePt}
-            </option>
-          ))}
-        </select>
-        <div className="mt-5 flex justify-end gap-2.5">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="min-h-10 rounded-xl border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-900 hover:bg-neutral-50"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            className="min-h-10 rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700"
-          >
-            Fazer check-in
-          </button>
+        <div className="mt-4">
+          <Field label="Consultório" name="roomId" required>
+            {(control) => (
+              <select
+                {...control}
+                data-autofocus
+                value={roomId}
+                onChange={(event) => setRoomId(event.target.value)}
+              >
+                <option value="" disabled>
+                  Selecione o consultório
+                </option>
+                {rooms.map((room) => (
+                  <option key={room.id} value={room.id}>
+                    {room.namePt}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
         </div>
-      </form>
+        <div className="mt-5 flex justify-end gap-2.5">
+          <Button onClick={onCancel}>Cancelar</Button>
+          <Button type="submit" variant="primary">
+            Fazer check-in
+          </Button>
+        </div>
+      </Form>
     </ModalDialog>
   );
 }

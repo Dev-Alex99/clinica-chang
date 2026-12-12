@@ -1,19 +1,28 @@
 "use client";
 
 import { useId, useState } from "react";
-import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { DialogFrame } from "@/components/ui/dialog-frame";
 import { Field } from "@/components/ui/field";
+import { Form } from "@/components/ui/form";
+import type { FormErrors } from "@/components/ui/form";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { fieldErrorsFromApiError } from "@/lib/client/validation-details";
+import type { FieldErrors } from "@/lib/client/validation-details";
 import type { AgendaAppointment } from "./agenda-panel-model";
 import { BAHIA_UTC_OFFSET, formatTimeBahia, getDatePartBahia, parseApiError } from "./types";
 import type { ClinicCatalogDto } from "./types";
 
 export type PatchOutcome =
   | { readonly ok: true }
-  | { readonly ok: false; readonly message: string; readonly status: number | null };
+  | {
+      readonly ok: false;
+      readonly message: string;
+      readonly status: number | null;
+      /** A 422's per-field messages, keyed by the body's paths (the controls' names). */
+      readonly fieldErrors: FieldErrors;
+    };
 
 /** `PATCH /api/v1/appointments/:id` with the appointment's version (optimistic lock). */
 export async function patchAppointment(
@@ -34,12 +43,14 @@ export async function patchAppointment(
       ok: false,
       message: parseApiError(rawBody, fallbackMessage).message,
       status: response.status,
+      fieldErrors: fieldErrorsFromApiError(rawBody),
     };
   } catch {
     return {
       ok: false,
       message: "Não foi possível falar com o servidor. Verifique a conexão e tente de novo.",
       status: null,
+      fieldErrors: {},
     };
   }
 }
@@ -57,6 +68,7 @@ interface AppointmentDialogProps {
 function useAppointmentPatch({ appointment, onDone, onConflict }: AppointmentDialogProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
 
   async function submit(
     body: Readonly<Record<string, unknown>>,
@@ -66,6 +78,7 @@ function useAppointmentPatch({ appointment, onDone, onConflict }: AppointmentDia
     if (busy) return;
     setBusy(true);
     setError(null);
+    setFieldErrors({});
     const outcome = await patchAppointment(
       appointment.id,
       { ...body, version: appointment.version },
@@ -77,10 +90,11 @@ function useAppointmentPatch({ appointment, onDone, onConflict }: AppointmentDia
       return;
     }
     setError(outcome.message);
+    setFieldErrors(outcome.fieldErrors);
     if (outcome.status === 409) onConflict();
   }
 
-  return { busy, error, submit };
+  return { busy, error, fieldErrors, submit };
 }
 
 export function RescheduleDialog(
@@ -88,16 +102,15 @@ export function RescheduleDialog(
 ) {
   const { appointment, catalog, onClose } = props;
   const formId = useId();
-  const { busy, error, submit } = useAppointmentPatch(props);
+  const { busy, error, fieldErrors, submit } = useAppointmentPatch(props);
   const [date, setDate] = useState(() => getDatePartBahia(appointment.scheduledStart));
   const [startTime, setStartTime] = useState(() => formatTimeBahia(appointment.scheduledStart));
   const [endTime, setEndTime] = useState(() => formatTimeBahia(appointment.scheduledEnd));
   const [professionalId, setProfessionalId] = useState(appointment.professionalId);
   const [roomId, setRoomId] = useState(appointment.roomId ?? "");
 
-  function onSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    void submit(
+  function onSubmit(): Promise<void> {
+    return submit(
       {
         professionalId,
         roomId: roomId.length > 0 ? roomId : null,
@@ -127,45 +140,47 @@ export function RescheduleDialog(
         </>
       }
     >
-      <form id={formId} onSubmit={onSubmit} className="flex flex-col gap-4">
-        {error === null ? null : <InlineAlert tone="error">{error}</InlineAlert>}
-        <Field label="Nova data">
+      <Form
+        id={formId}
+        errors={fieldErrors}
+        error={error}
+        onSubmit={onSubmit}
+        className="flex flex-col gap-4"
+      >
+        <Field label="Nova data" name="scheduledDate" required>
           {(control) => (
             <input
               {...control}
               data-autofocus
               type="date"
-              required
               value={date}
               onChange={(event) => setDate(event.target.value)}
             />
           )}
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Início">
+          <Field label="Início" name="scheduledStart" required>
             {(control) => (
               <input
                 {...control}
                 type="time"
-                required
                 value={startTime}
                 onChange={(event) => setStartTime(event.target.value)}
               />
             )}
           </Field>
-          <Field label="Término">
+          <Field label="Término" name="scheduledEnd" required>
             {(control) => (
               <input
                 {...control}
                 type="time"
-                required
                 value={endTime}
                 onChange={(event) => setEndTime(event.target.value)}
               />
             )}
           </Field>
         </div>
-        <Field label="Profissional">
+        <Field label="Profissional" name="professionalId">
           {(control) => (
             <select
               {...control}
@@ -185,7 +200,7 @@ export function RescheduleDialog(
             </select>
           )}
         </Field>
-        <Field label="Consultório / sala">
+        <Field label="Consultório / sala" name="roomId">
           {(control) => (
             <select {...control} value={roomId} onChange={(event) => setRoomId(event.target.value)}>
               <option value="">Padrão do profissional</option>
@@ -197,7 +212,7 @@ export function RescheduleDialog(
             </select>
           )}
         </Field>
-      </form>
+      </Form>
     </DialogFrame>
   );
 }
@@ -205,13 +220,12 @@ export function RescheduleDialog(
 export function CancelDialog(props: AppointmentDialogProps) {
   const { appointment, onClose } = props;
   const formId = useId();
-  const { busy, error, submit } = useAppointmentPatch(props);
+  const { busy, error, fieldErrors, submit } = useAppointmentPatch(props);
   const [reason, setReason] = useState("");
 
-  function onSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
+  function onSubmit(): Promise<void> {
     const trimmed = reason.trim();
-    void submit(
+    return submit(
       { status: "CANCELLED", cancellationReason: trimmed.length > 0 ? trimmed : null },
       "Não foi possível cancelar o agendamento.",
       `Agendamento de ${appointment.patientDisplayName} cancelado.`,
@@ -236,19 +250,25 @@ export function CancelDialog(props: AppointmentDialogProps) {
         </>
       }
     >
-      <form id={formId} onSubmit={onSubmit} className="flex flex-col gap-4">
-        {error === null ? null : <InlineAlert tone="error">{error}</InlineAlert>}
-        <Field label="Motivo do cancelamento (opcional)">
+      <Form
+        id={formId}
+        errors={fieldErrors}
+        error={error}
+        onSubmit={onSubmit}
+        className="flex flex-col gap-4"
+      >
+        <Field label="Motivo do cancelamento (opcional)" name="cancellationReason">
           {(control) => (
             <textarea
               {...control}
               rows={3}
+              maxLength={500}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
             />
           )}
         </Field>
-      </form>
+      </Form>
     </DialogFrame>
   );
 }

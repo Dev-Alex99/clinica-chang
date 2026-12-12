@@ -79,7 +79,6 @@ export function Form({
   errors = NO_ERRORS,
   error = null,
   onSubmit,
-  onInput,
   onChange,
   ref: externalRef,
   children,
@@ -227,10 +226,8 @@ export function Form({
         onSubmit={(event) => {
           void handleSubmit(event);
         }}
-        onInput={(event) => {
-          recheck(event.target);
-          onInput?.(event);
-        }}
+        // React's `onChange` (not `onInput`): it fires as each control commits its new value, so
+        // a recheck never re-renders a controlled <select> back to its old value mid-event.
         onChange={(event) => {
           recheck(event.target);
           onChange?.(event);
