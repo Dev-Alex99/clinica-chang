@@ -20,6 +20,8 @@ export interface TenantContext {
   readonly clinicId: ClinicId;
   readonly scope: TenantScope;
   readonly shellClinic: ShellClinic;
+  /** The account holder's name, for the app header's account menu. */
+  readonly accountName: string;
 }
 
 export type TenantContextResolution =
@@ -84,6 +86,7 @@ export async function resolveTenantContext(
       clinicId,
       scope: createTenantScope(clinicId, db),
       shellClinic: shellClinicOf(session.clinic, session.clinics),
+      accountName: session.identity.fullName,
     },
   };
 }

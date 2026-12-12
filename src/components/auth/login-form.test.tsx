@@ -125,6 +125,22 @@ describe("LoginForm", () => {
     expect(sent.password).toBe("segredo-forte");
   });
 
+  it.each([
+    [["ADMIN", "DOCTOR"], "/atendimento"],
+    [["SECRETARY"], "/recepcao"],
+    [["ADMIN"], "/admin"],
+  ] as const)("lands %j on %s (spec 05, D3)", async (roles, home) => {
+    const user = userEvent.setup();
+    stubLogin(200, { ...SIGNED_IN, actor: { ...SIGNED_IN.actor, roles } });
+    render(<LoginForm platformName="CuraDesk" />);
+
+    await user.type(emailField(), "pessoa@clinica.com.br");
+    await user.type(passwordField(), "segredo-forte");
+    await user.click(screen.getByRole("button", { name: "Entrar" }));
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(home));
+  });
+
   it("starts a new session period, so a 401 from before the logout opens no re-login dialog", async () => {
     const user = userEvent.setup();
     stubLogin(200, SIGNED_IN);

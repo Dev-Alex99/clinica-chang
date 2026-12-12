@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { z } from "zod";
 import { LEGACY_CLINIC_ID } from "../src/db/clinic-id";
 import { CLINIC_CHANG_QUEUE_PATIENT, DEMO_CLINIC_QUEUE_PATIENT } from "../src/db/seed-demo-queues";
-import { signIn } from "./support/staff-session";
+import { openAccountMenu, signIn } from "./support/staff-session";
 
 // Dev-only accounts created by `src/db/seed.ts` and `src/db/seed-clinics.ts` in the disposable
 // E2E database: clinic A is Clínica Chang (nº 1), clinic B the demo clinic.
@@ -52,10 +52,18 @@ function waitingQueue(page: Page) {
 test("a user of clinic B finds nothing of clinic A, and only a shared link opens one of its documents", async ({
   browser,
 }) => {
-  const clinicBUser = await signIn(browser, CLINIC_B_USER, { enrollsMfa: true });
+  // ADMIN and DOCTOR: lands on Início (spec 05, decision D-C).
+  const clinicBUser = await signIn(browser, CLINIC_B_USER, {
+    enrollsMfa: true,
+    landsOn: /\/atendimento$/,
+  });
   await expect(clinicBUser.getByTitle("Clínica ativa")).toHaveText(CLINIC_B_NAME);
 
   await test.step("patient search by name and by CPF finds only clinic B's patients", async () => {
+    await clinicBUser
+      .getByRole("navigation", { name: "Principal" })
+      .getByRole("link", { name: "Recepção" })
+      .click();
     await clinicBUser.getByRole("tab", { name: "Pacientes" }).click();
     const patientList = clinicBUser.getByRole("region", { name: "Busca e cadastro de pacientes" });
 
@@ -127,7 +135,11 @@ test("a doctor in two clinics works in the chosen one, and a tab left in the oth
   const secondTab = await firstTab.context().newPage();
   await test.step("another tab switches the session to clinic B", async () => {
     await secondTab.goto("/atendimento");
-    await secondTab.getByRole("link", { name: "Trocar clínica" }).click();
+    await (
+      await openAccountMenu(secondTab)
+    )
+      .getByRole("link", { name: "Trocar clínica ou usar convite" })
+      .click();
     await chooseClinic(secondTab, CLINIC_B_NAME);
     await expect(
       waitingQueue(secondTab).getByText(DEMO_CLINIC_QUEUE_PATIENT.fullName),
@@ -153,7 +165,11 @@ test("a doctor in two clinics works in the chosen one, and a tab left in the oth
   });
 
   await test.step("back in clinic A, the patient was never called", async () => {
-    await firstTab.getByRole("link", { name: "Trocar clínica" }).click();
+    await (
+      await openAccountMenu(firstTab)
+    )
+      .getByRole("link", { name: "Trocar clínica ou usar convite" })
+      .click();
     await chooseClinic(firstTab, CLINIC_A_NAME);
     await expect(
       waitingQueue(firstTab)

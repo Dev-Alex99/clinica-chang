@@ -23,7 +23,12 @@ test("reception checks a patient in and the doctor records a SOAP note and issue
     await reception.context().close();
   });
 
-  const doctor = await signIn(browser, DOCTOR, { enrollsMfa: true, auditsAccessibility: true });
+  // ADMIN and DOCTOR: lands on Início (spec 05, decision D-C).
+  const doctor = await signIn(browser, DOCTOR, {
+    enrollsMfa: true,
+    auditsAccessibility: true,
+    landsOn: /\/atendimento$/,
+  });
 
   await test.step("the doctor calls the patient and starts the encounter", async () => {
     await doctor.getByRole("link", { name: "Início" }).click();

@@ -12,6 +12,7 @@ import {
 } from "@/components/auth/second-factor-field";
 import type { SecondFactorValue } from "@/components/auth/second-factor-field";
 import { CuraDeskLogo } from "@/components/brand/curadesk-logo";
+import { homePathFor } from "@/lib/auth/home-path";
 import { roleSchema } from "@/lib/auth/roles";
 import { notifySessionRestored } from "@/lib/client/session-store";
 
@@ -190,10 +191,7 @@ export function LoginForm({ platformName }: LoginFormProps) {
         return;
       }
 
-      const roles = parsedSuccess.data.actor.roles;
-      const isReceptionOrAdmin = roles.includes("SECRETARY") || roles.includes("ADMIN");
-
-      const home = isReceptionOrAdmin ? "/recepcao" : "/atendimento";
+      const home = homePathFor(parsedSuccess.data.actor.roles);
       // A new session period: a 401 that the previous session's requests got after its logout
       // (the page is not reloaded in between) must not open the re-login dialog in this one.
       notifySessionRestored();

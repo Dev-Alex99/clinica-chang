@@ -22,7 +22,7 @@ export default async function AtendimentoPage() {
   }
 
   return (
-    <AppShell actor={actor} clinic={tenant.shellClinic} activePath="/atendimento">
+    <AppShell actor={actor} accountName={tenant.accountName} clinic={tenant.shellClinic}>
       <ProfessionalHome actor={actor} />
     </AppShell>
   );

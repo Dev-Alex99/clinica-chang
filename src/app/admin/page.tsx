@@ -22,7 +22,7 @@ export default async function AdminPage() {
   }
 
   return (
-    <AppShell actor={actor} clinic={tenant.shellClinic} activePath="/admin">
+    <AppShell actor={actor} accountName={tenant.accountName} clinic={tenant.shellClinic}>
       <AdminDashboardClient />
     </AppShell>
   );

@@ -405,6 +405,26 @@ export function SettingsIcon(props: IconProps) {
   );
 }
 
+export function KeyboardIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect width="20" height="16" x="2" y="4" rx="2" />
+      <path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M18 12h.01M10 12h4M7 16h10" />
+    </Svg>
+  );
+}
+
+export function ArrowLeftRightIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M8 3 4 7l4 4" />
+      <path d="M4 7h16" />
+      <path d="m16 21 4-4-4-4" />
+      <path d="M20 17H4" />
+    </Svg>
+  );
+}
+
 export function TvIcon(props: IconProps) {
   return (
     <Svg {...props}>

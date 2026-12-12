@@ -1,13 +1,20 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PatientSearchPalette } from "./patient-search-palette";
+import type { PatientSearchAudience } from "./patient-search-palette";
 
 const push = vi.fn<(href: string) => void>();
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, refresh: vi.fn(), replace: vi.fn() }),
 }));
+
+function Palette({ audience }: { readonly audience: PatientSearchAudience }) {
+  const [isOpen, setIsOpen] = useState(false);
+  return <PatientSearchPalette audience={audience} isOpen={isOpen} onOpenChange={setIsOpen} />;
+}
 
 const MARIA = "01a262fb-0000-7000-8000-000000000001";
 const MARTA = "01a262fb-0000-7000-8000-000000000002";
@@ -48,7 +55,7 @@ function stubApi(chartAccess: Readonly<Record<string, unknown>>): void {
 
 async function openAndSearch(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
   await user.keyboard("{Control>}k{/Control}");
-  const input = screen.getByRole("combobox", {
+  const input = await screen.findByRole("combobox", {
     name: "Buscar paciente por nome, CPF, CNS ou telefone",
   });
   await user.type(input, "Mar");
@@ -69,7 +76,7 @@ describe("PatientSearchPalette", () => {
   it("opens with Ctrl+K, shows name, age and a masked CPF, and moves through results with the arrows", async () => {
     stubApi({});
     const user = userEvent.setup();
-    render(<PatientSearchPalette audience="CLINICIAN" />);
+    render(<Palette audience="CLINICIAN" />);
 
     const input = await openAndSearch(user);
 
@@ -89,10 +96,10 @@ describe("PatientSearchPalette", () => {
   it("does not search before 3 characters", async () => {
     stubApi({});
     const user = userEvent.setup();
-    render(<PatientSearchPalette audience="CLINICIAN" />);
+    render(<Palette audience="CLINICIAN" />);
 
     await user.keyboard("{Control>}k{/Control}");
-    await user.type(screen.getByRole("combobox", { name: /Buscar paciente/ }), "Ma");
+    await user.type(await screen.findByRole("combobox", { name: /Buscar paciente/ }), "Ma");
 
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(searches).toEqual([]);
@@ -101,7 +108,7 @@ describe("PatientSearchPalette", () => {
   it("takes a clinician with an encounter assigned today to the workspace", async () => {
     stubApi({ [MARTA]: { basis: "ASSIGNED_ENCOUNTER", encounterId: "enc-1" } });
     const user = userEvent.setup();
-    render(<PatientSearchPalette audience="CLINICIAN" />);
+    render(<Palette audience="CLINICIAN" />);
 
     await openAndSearch(user);
     await user.keyboard("{ArrowDown}{Enter}");
@@ -112,7 +119,7 @@ describe("PatientSearchPalette", () => {
   it("takes a clinician without an encounter today to the read-only chart", async () => {
     stubApi({});
     const user = userEvent.setup();
-    render(<PatientSearchPalette audience="CLINICIAN" />);
+    render(<Palette audience="CLINICIAN" />);
 
     await openAndSearch(user);
     await user.keyboard("{Enter}");
@@ -123,7 +130,7 @@ describe("PatientSearchPalette", () => {
   it("takes reception to the patient's record at the front desk", async () => {
     stubApi({});
     const user = userEvent.setup();
-    render(<PatientSearchPalette audience="RECEPTION" />);
+    render(<Palette audience="RECEPTION" />);
 
     await openAndSearch(user);
     await user.keyboard("{Enter}");
@@ -136,7 +143,7 @@ describe("PatientSearchPalette", () => {
     const user = userEvent.setup();
     render(
       <>
-        <PatientSearchPalette audience="CLINICIAN" />
+        <Palette audience="CLINICIAN" />
         <textarea aria-label="P — Plano Terapêutico" />
         <button type="button">Chamar</button>
       </>,
@@ -150,7 +157,7 @@ describe("PatientSearchPalette", () => {
 
     screen.getByRole("button", { name: "Chamar" }).focus();
     await user.keyboard("/");
-    expect(screen.getByRole("dialog", { name: "Buscar paciente" })).toBeDefined();
+    expect(await screen.findByRole("dialog", { name: "Buscar paciente" })).toBeDefined();
   });
 
   it("keeps the focus in the search and gives it back on Escape", async () => {
@@ -158,7 +165,7 @@ describe("PatientSearchPalette", () => {
     const user = userEvent.setup();
     render(
       <>
-        <PatientSearchPalette audience="CLINICIAN" />
+        <Palette audience="CLINICIAN" />
         <button type="button">Chamar</button>
       </>,
     );
@@ -166,7 +173,9 @@ describe("PatientSearchPalette", () => {
     trigger.focus();
 
     await user.keyboard("{Control>}k{/Control}");
-    expect(document.activeElement).toBe(screen.getByRole("combobox", { name: /Buscar paciente/ }));
+    expect(document.activeElement).toBe(
+      await screen.findByRole("combobox", { name: /Buscar paciente/ }),
+    );
     await user.keyboard("{Escape}");
 
     expect(screen.queryByRole("dialog", { name: "Buscar paciente" })).toBeNull();

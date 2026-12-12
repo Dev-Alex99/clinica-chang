@@ -1,4 +1,4 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { decodeBase32, totpCodeAt } from "../../src/lib/auth/mfa/totp";
 import { expectNoSeriousAccessibilityViolations } from "./accessibility";
 
@@ -10,7 +10,10 @@ export interface StaffCredentials {
 export interface SignInOptions {
   /** ADMIN accounts must set up TOTP on first login. */
   readonly enrollsMfa?: boolean;
-  /** Where the login lands; most staff go to the reception, multi-clinic accounts to the picker. */
+  /**
+   * Where the login lands (spec 05, D3): reception staff on Recepção (the default), clinicians
+   * on Início even when also ADMIN, multi-clinic accounts on the picker.
+   */
   readonly landsOn?: RegExp;
   /** Runs axe on the login page, the MFA enrollment (when it shows) and the app header. */
   readonly auditsAccessibility?: boolean;
@@ -52,6 +55,17 @@ export async function signInWithRecoveryCodes(
     await expectNoSeriousAccessibilityViolations(page, "the app header", "header");
   }
   return { page, recoveryCodes };
+}
+
+/** Opens the app bar's account menu, which holds Sair, Trocar clínica and the account dialogs. */
+export async function openAccountMenu(page: Page): Promise<Locator> {
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: /^Conta de / })
+    .click();
+  const menu = page.getByRole("region", { name: "Conta" });
+  await expect(menu).toBeVisible();
+  return menu;
 }
 
 /** Plays the authenticator app with the key the enrollment page shows; returns the recovery codes. */

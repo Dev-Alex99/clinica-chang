@@ -31,25 +31,40 @@ async function refreshInboxTotal(): Promise<void> {
 }
 
 /**
- * Pending-items badge for the "Início" link (spec 03, D6). Refreshes on load, when the tab becomes
- * visible again and every 60 s; the inbox publishes its own total to the same store.
+ * Pending-items badge for the "Início" link (spec 03, D6). While the tab is visible it refreshes
+ * on load, on becoming visible again and every 60 s; a hidden tab asks nothing (spec 05, D3).
+ * The count is not an audited read (decision D-D): opening the inbox is. The inbox publishes its
+ * own total to the same store.
  */
 export function InboxCountBadge() {
   const total = useInboxTotal();
 
   useEffect(() => {
-    void refreshInboxTotal();
-    const intervalId = window.setInterval(() => {
-      void refreshInboxTotal();
-    }, INBOX_COUNT_REFRESH_MS);
-    const onVisibilityChange = (): void => {
-      if (document.visibilityState === "visible") {
-        void refreshInboxTotal();
+    let intervalId: number | null = null;
+    const stop = (): void => {
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+        intervalId = null;
       }
     };
+    const start = (): void => {
+      stop();
+      void refreshInboxTotal();
+      intervalId = window.setInterval(() => {
+        void refreshInboxTotal();
+      }, INBOX_COUNT_REFRESH_MS);
+    };
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState === "visible") {
+        start();
+      } else {
+        stop();
+      }
+    };
+    onVisibilityChange();
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
-      window.clearInterval(intervalId);
+      stop();
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []);
@@ -58,7 +73,7 @@ export function InboxCountBadge() {
     return null;
   }
   return (
-    <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-warning-500 px-1.5 text-[11px] font-bold tabular-nums text-white">
+    <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-warning-500 px-1.5 text-xs font-semibold tabular-nums text-white">
       <span aria-hidden="true">{total}</span>
       <span className="sr-only">{total === 1 ? ", 1 pendência" : `, ${total} pendências`}</span>
     </span>

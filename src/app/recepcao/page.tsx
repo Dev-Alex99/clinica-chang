@@ -40,7 +40,7 @@ export default async function RecepcaoPage({ searchParams }: RecepcaoPageProps) 
   };
 
   return (
-    <AppShell actor={actor} clinic={tenant.shellClinic} activePath="/recepcao">
+    <AppShell actor={actor} accountName={tenant.accountName} clinic={tenant.shellClinic}>
       <RecepcaoWorkspace
         key={openPatientId ?? "none"}
         initialCatalog={initialCatalog}

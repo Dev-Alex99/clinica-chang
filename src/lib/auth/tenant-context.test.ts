@@ -123,6 +123,7 @@ describe("identity across clinics: login, active clinic and the request seam", (
     const tenant = await requireTenantContext(apiRequest(outcome.session.token), databases.app);
     expect(tenant.ok && tenant.clinicId).toBe(clinicA.clinicId);
     expect(tenant.ok && tenant.shellClinic.canSwitchClinic).toBe(false);
+    expect(tenant.ok && tenant.accountName).toBe("Profissional Multiclínica");
   });
 
   it("files logins as platform events (no clinic) and the clinic entered at login under that clinic", async () => {

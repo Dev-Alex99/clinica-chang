@@ -24,7 +24,7 @@ export default async function MeusModelosPage() {
   }
 
   return (
-    <AppShell actor={actor} clinic={tenant.shellClinic} activePath="/atendimento">
+    <AppShell actor={actor} accountName={tenant.accountName} clinic={tenant.shellClinic}>
       <MyTemplatesClient domain={access.domain} />
     </AppShell>
   );
