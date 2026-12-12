@@ -1,4 +1,9 @@
-@import "tailwindcss";
+/*
+ * Tailwind scans src/ only ("../" from here) for class names. Scanning the whole checkout made
+ * the dev server rebuild this stylesheet on every write under docs/, wiki/ or .claude/ (the
+ * linked worktrees), so Fast Refresh kept interrupting client navigations.
+ */
+@import "tailwindcss" source("../");
 
 /*
  * CuraDesk platform theme, "B · Acolhida" (wiki/decisions/brand-identity-and-theme.md):
