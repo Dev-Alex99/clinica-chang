@@ -267,7 +267,49 @@ describe("PatientPanel form", () => {
     expect(describedBy.map((id) => document.getElementById(id)?.textContent)).toContain(
       "Nome completo não pode ter números.",
     );
-    expect(within(form).getByText("Dados inválidos.")).toBeTruthy();
+    // The details name the field; the 422's generic message would only repeat them.
+    expect(within(form).queryByText("Dados inválidos.")).toBeNull();
+  });
+
+  it("refuses a future birth date on the client, without a request", async () => {
+    const requests = stubPatientsApi();
+    const { user, form } = await openNewPatientForm();
+
+    await user.type(within(form).getByLabelText("Nome completo", { exact: false }), "Ana Souza");
+    const birthDate = within(form).getByLabelText("Data de nascimento", { exact: false });
+    await user.type(birthDate, "01/01/2030");
+    await user.type(
+      within(form).getByLabelText("Telefone / WhatsApp", { exact: false }),
+      "71992345602",
+    );
+    await user.click(within(form).getByLabelText("Nome da mãe desconhecido"));
+    await user.click(screen.getByRole("button", { name: "Cadastrar paciente", hidden: true }));
+
+    await waitFor(() => expect(document.activeElement).toBe(birthDate));
+    expect(birthDate.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      within(form).getAllByText(/^Informe uma data até \d{2}\/\d{2}\/\d{4}\.$/).length,
+    ).toBeGreaterThan(0);
+    expect(requests.some((request) => request.method === "POST")).toBe(false);
+  });
+
+  it("shows no age badges for a birth date before the earliest year accepted", async () => {
+    stubPatientsApi();
+    const { user, form } = await openNewPatientForm();
+
+    const birthDate = within(form).getByLabelText("Data de nascimento", { exact: false });
+    await user.type(birthDate, "01/01/1850");
+    await user.click(screen.getByRole("button", { name: "Cadastrar paciente", hidden: true }));
+
+    expect(
+      (await within(form).findAllByText("Informe uma data a partir de 01/01/1900.")).length,
+    ).toBeGreaterThan(0);
+    expect(within(form).queryByText(/\d+ anos/)).toBeNull();
+    expect(within(form).queryByText(/Prioridade/)).toBeNull();
+
+    await user.clear(birthDate);
+    await user.type(birthDate, "12/03/1944");
+    expect(within(form).getByText(/Prioridade 80\+/)).toBeTruthy();
   });
 
   it("sends nothing and marks the missing required fields when saved empty", async () => {

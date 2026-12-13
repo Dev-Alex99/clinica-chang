@@ -128,6 +128,51 @@ describe("Form", () => {
     scrolled.mockRestore();
   });
 
+  it("shows each message of a 422 with details once, without the generic one", async () => {
+    function ClinicForm({ message }: { readonly message: string }) {
+      const [errors, setErrors] = useState<FormErrors>({});
+      const [error, setError] = useState<string | null>(null);
+      return (
+        <Form
+          aria-label="Clínica"
+          errors={errors}
+          error={error}
+          onSubmit={async () => {
+            await Promise.resolve();
+            const body = {
+              error: {
+                code: "VALIDATION_ERROR",
+                message,
+                details: [{ path: "cnpj", message: "CNPJ inválido." }],
+              },
+            };
+            setErrors(fieldErrorsFromApiError(body));
+            setError(body.error.message);
+          }}
+        >
+          <Field label="CNPJ" name="cnpj">
+            {(control) => <input {...control} type="text" />}
+          </Field>
+          <button type="submit">Salvar</button>
+        </Form>
+      );
+    }
+
+    for (const message of ["CNPJ inválido.", "Dados inválidos."]) {
+      const { unmount } = render(<ClinicForm message={message} />);
+      await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+
+      const summary = await screen.findByRole("alert");
+      await waitFor(() => {
+        expect(within(summary).getByRole("link", { name: "CNPJ" })).toBeTruthy();
+      });
+      expect(within(summary).getAllByText(/CNPJ inválido\./)).toHaveLength(1);
+      expect(within(summary).queryByText("Dados inválidos.")).toBeNull();
+      expect(within(summary).getByText("Corrija 1 campo para continuar.")).toBeTruthy();
+      unmount();
+    }
+  });
+
   it("shows a form-level error and moves focus to it when no field is named", async () => {
     function RoomForm() {
       const [error, setError] = useState<string | null>(null);

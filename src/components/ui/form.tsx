@@ -36,7 +36,10 @@ export interface FormProps extends Omit<
 > {
   /** Errors the caller found (its own checks, or `fieldErrorsFromApiError` on a 422). */
   readonly errors?: FormErrors;
-  /** A message about the whole form (the server's answer), shown in the error summary. */
+  /**
+   * A message about the whole form (the server's answer), shown in the error summary unless
+   * `errors` names fields: then those messages say it, and this one would repeat them.
+   */
   readonly error?: string | null;
   /**
    * Called only once every control passes its own constraints (`required`, `type="email"`,
@@ -226,7 +229,11 @@ export function Form({
   }
 
   const fieldCount = summary.filter((entry) => entry.target !== null).length;
-  const showSummary = attempted && (summary.length > 0 || (error !== null && error.length > 0));
+  // A 422 with `details` names each problem; its generic `message` ("Dados inválidos.", or the
+  // first detail again) would only repeat them (QA 08/04).
+  const formError =
+    error === null || error.length === 0 || Object.keys(errors).length > 0 ? null : error;
+  const showSummary = attempted && (summary.length > 0 || formError !== null);
 
   return (
     <FormContext.Provider value={context}>
@@ -256,7 +263,7 @@ export function Form({
                 : `Corrija ${fieldCount} ${fieldCount === 1 ? "campo" : "campos"} para continuar.`
             }
           >
-            {error === null || error.length === 0 ? null : <p>{error}</p>}
+            {formError === null ? null : <p>{formError}</p>}
             {summary.length === 0 ? null : (
               <ul className="mt-1 flex flex-col gap-0.5">
                 {summary.map((entry) => (

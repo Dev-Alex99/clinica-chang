@@ -42,7 +42,9 @@ export type BrazilianUf = (typeof BRAZILIAN_UFS)[number];
 
 const ISO_DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
 const NATIONALITY_CODE_REGEX = /^[A-Z]{3}$/;
-const MIN_BIRTH_YEAR = 1900;
+/** The earliest birth year accepted; the form's date field starts at its 1 January. */
+export const MIN_BIRTH_YEAR = 1900;
+export const MIN_BIRTH_DATE = `${MIN_BIRTH_YEAR}-01-01`;
 const ADULT_AGE_YEARS = 18;
 const CLINIC_TIMEZONE = "America/Bahia";
 
@@ -242,7 +244,7 @@ const birthDateField = z
       const parsed = parseIsoCalendarDate(value);
       return parsed !== null && parsed.year >= MIN_BIRTH_YEAR;
     },
-    { message: "Data de nascimento inválida." },
+    { message: `Data de nascimento deve ser a partir de ${MIN_BIRTH_YEAR}.` },
   )
   .refine((value) => !isFutureIsoDate(value), {
     message: "Data de nascimento não pode ser futura.",

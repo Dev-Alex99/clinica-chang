@@ -1,8 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
-import { DateField, TimeField } from "./date-field";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DATE_REJECTION_MS, DateField, TimeField } from "./date-field";
 import { Field } from "./field";
 import { Form } from "./form";
 
@@ -44,6 +44,38 @@ describe("DateField", () => {
 
     expect(input.value).toBe("10/05/1980");
     expect(valueShown()).toBe("1980-05-10");
+  });
+
+  it("reads a pasted d/m/aaaa date with one-digit day and month", async () => {
+    render(<BirthDateForm />);
+
+    const input = screen.getByLabelText<HTMLInputElement>(/Data de nascimento/);
+    await userEvent.click(input);
+    await userEvent.paste("5/10/1980");
+
+    expect(input.value).toBe("05/10/1980");
+    expect(valueShown()).toBe("1980-10-05");
+  });
+
+  it("pads a one-digit day as the user types its separator, and keeps typing after it", async () => {
+    render(<BirthDateForm />);
+
+    const input = screen.getByLabelText<HTMLInputElement>(/Data de nascimento/);
+    await userEvent.type(input, "5/3/1980");
+
+    expect(input.value).toBe("05/03/1980");
+    expect(valueShown()).toBe("1980-03-05");
+  });
+
+  it("does not undo a backspace inside the date", async () => {
+    render(<BirthDateForm initial="1980-05-10" />);
+
+    const input = screen.getByLabelText<HTMLInputElement>(/Data de nascimento/);
+    await userEvent.click(input);
+    await userEvent.keyboard("{End}");
+    await userEvent.keyboard("{Backspace}");
+
+    expect(input.value).toBe("10/05/198");
   });
 
   it("shows an ISO value from the caller in pt-BR and is a text box, not the browser's picker", () => {
@@ -144,21 +176,73 @@ describe("DateField", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Data").value).toBe("01/04/2025");
   });
 
-  it("outside a form, puts the last valid date back when left with an invalid one", async () => {
-    const onValueChange = vi.fn();
-    render(
-      <>
-        <label htmlFor="d">Data</label>
-        <DateField id="d" value="2025-03-31" onValueChange={onValueChange} />
-      </>,
-    );
+  describe("outside a form", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
-    const input = screen.getByLabelText<HTMLInputElement>("Data");
-    await userEvent.clear(input);
-    await userEvent.type(input, "3102");
-    await userEvent.tab();
+    function renderFilter(onValueChange: (value: string) => void = vi.fn()) {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(
+        <>
+          <label htmlFor="d">Data</label>
+          <DateField id="d" value="2025-03-31" onValueChange={onValueChange} />
+          <button type="button">Depois</button>
+        </>,
+      );
+      return { user, input: screen.getByLabelText<HTMLInputElement>("Data") };
+    }
 
-    expect(input.value).toBe("31/03/2025");
+    it("says why an invalid date is refused when left, then puts the last valid one back", async () => {
+      const onValueChange = vi.fn();
+      const { user, input } = renderFilter(onValueChange);
+      await user.clear(input);
+      await user.type(input, "31022026");
+      await user.tab();
+
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+      const message = screen.getByRole("alert");
+      expect(message.textContent).toBe("Data inexistente: confira o dia e o mês.");
+      expect((input.getAttribute("aria-describedby") ?? "").split(" ")).toContain(message.id);
+      expect(input.value).toBe("31/02/2026");
+
+      act(() => {
+        vi.advanceTimersByTime(DATE_REJECTION_MS);
+      });
+
+      expect(input.value).toBe("31/03/2025");
+      expect(input.getAttribute("aria-invalid")).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(onValueChange).not.toHaveBeenCalledWith("2026-02-31");
+    });
+
+    it("says why on Enter too", async () => {
+      const { user, input } = renderFilter();
+      await user.clear(input);
+      await user.type(input, "3102{Enter}");
+
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+      expect(screen.getByRole("alert").textContent).toBe(
+        "Data incompleta: use o formato dd/mm/aaaa.",
+      );
+    });
+
+    it("drops the warning once the user types again", async () => {
+      const { user, input } = renderFilter();
+      await user.clear(input);
+      await user.type(input, "3102{Enter}");
+      await user.type(input, "2025");
+
+      expect(input.getAttribute("aria-invalid")).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(DATE_REJECTION_MS);
+      });
+      expect(input.value).toBe("31/02/2025");
+    });
   });
 });
 
