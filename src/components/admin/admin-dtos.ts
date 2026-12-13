@@ -71,11 +71,15 @@ export const adminUserMutationResponseSchema = z.object({ user: adminUserDtoSche
 
 export const auditLogItemDtoSchema = z.object({
   id: z.string().uuid(),
+  actorId: z.string().nullable(),
   actorRole: z.string().nullable(),
   actorName: z.string().nullable(),
   actorEmail: z.string().nullable(),
   action: z.string(),
   resourceType: z.string(),
+  /** Ids only, to tell repeats apart (09/04); the console never shows clinical content. */
+  resourceId: z.string().nullable(),
+  patientId: z.string().nullable(),
   ipAddress: z.string().nullable(),
   createdAt: z.string(),
 });

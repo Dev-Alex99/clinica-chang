@@ -214,7 +214,7 @@ Escritorio 1280 px+ (recepción), tablet horizontal 1024 px (profesionales) y m�
 
 - **Navegación lateral clara** (rutas `/admin/<sección>` desde la spec 05, ver §2.1): *Visão geral*, *Equipe e convites*, *Clínica*, *Consultórios e especialidades* y *Registro de atividades*. Los horarios y bloqueios se configuran desde la Agenda de recepción.
 - **Gestión de Usuarios (`SCR-12`):** Permite asignar múltiples roles (ej. marcar `ADMIN` + `MEDICO` con registro CRM), activar/inactivar usuarios y ver estado de sesiones activas.
-- **Auditoría (`SCR-16`):** Tabla filtrable por fecha, usuario, paciente (por nombre/CPF) y tipo de evento (`VIEW_PRONTUARIO`, `SIGN_LAUDO`, `ACCESS_DENIED`). **Nunca** muestra contenido clínico, solo metadatos de acceso y botón de exportación CSV para cumplimiento LGPD.
+- **Auditoría (`SCR-16`, *Registro de atividades*):** Tabla filtrable por persona, tipo de actividad (*Leitura*, *Escrita*, *Acesso*, *Administração*), área y período; los filtros quedan en la URL. Cada acción se muestra con su rótulo pt-BR, nunca con su código. Desde 09/04 los eventos repetidos consecutivos de la misma persona, acción y recurso se agrupan en una fila ("Lista de pacientes consultada · 4 eventos", con el intervalo de horas) que se despliega en una fila por evento; el pie cuenta siempre todos los eventos y la agrupación es solo de la vista (`audit_logs` no cambia). **Nunca** muestra contenido clínico, solo metadatos de acceso. *Exportar CSV* descarga cada evento que cumple los filtros, sin agrupar, con el rótulo y el código de la acción, para cumplimiento LGPD.
 
 ---
 

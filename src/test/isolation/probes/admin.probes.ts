@@ -2,6 +2,7 @@ import { generateUuidV7 } from "@/db/uuid";
 import { getAdminOverview } from "@/lib/admin/admin-overview-service";
 import { authorizeUserChange } from "@/lib/admin/admin-user-access";
 import { listAuditLogs } from "@/lib/admin/audit-console-service";
+import { exportAuditLogsCsv } from "@/lib/admin/audit-log-export";
 import { authorizeClinicConfigChange } from "@/lib/admin/clinic-catalog-errors";
 import { getClinicSettings, updateClinicSettings } from "@/lib/admin/clinic-settings-service";
 import {
@@ -66,6 +67,19 @@ export const ADMIN_PROBES: readonly ServiceProbe[] = [
     expect: "noLeak",
     run: (w) =>
       listAuditLogs(w.scope, w.actors.admin, { patientId: w.target.patientId, limit: 200 }),
+  },
+  {
+    operation: exportAuditLogsCsv,
+    scenario: "exports the audit trail as CSV",
+    expect: "noLeak",
+    run: (w) => exportAuditLogsCsv(w.scope, w.actors.admin, {}, META),
+  },
+  {
+    operation: exportAuditLogsCsv,
+    scenario: "exports the audit trail filtered by the other clinic's patient",
+    expect: "noLeak",
+    run: (w) =>
+      exportAuditLogsCsv(w.scope, w.actors.admin, { patientId: w.target.patientId }, META),
   },
   {
     operation: getClinicSettings,

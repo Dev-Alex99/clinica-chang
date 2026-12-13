@@ -18,6 +18,9 @@ const INBOX =
  */
 export const EXEMPT_API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   "GET /api/v1/admin/audit-logs": exempt("audit console: ADMIN, or a clinician's own events only"),
+  "GET /api/v1/admin/audit-logs/export": exempt(
+    "audit trail CSV: ADMIN only, metadata without content",
+  ),
   "GET /api/v1/admin/invitations": exempt(ADMIN_ONLY),
   "DELETE /api/v1/admin/invitations/[id]": exempt(ADMIN_ONLY),
   "GET /api/v1/admin/overview": exempt(ADMIN_ONLY),

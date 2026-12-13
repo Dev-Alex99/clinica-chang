@@ -73,6 +73,7 @@ export const AUDIT_RESOURCE_TYPES = {
   users: "Equipe e usuários",
   clinic_invitation: "Convite de membro",
   tv_display_device: "TV do painel",
+  audit_logs: "Registro de atividades",
 } as const satisfies Readonly<Record<string, string>>;
 
 export type AuditResourceType = keyof typeof AUDIT_RESOURCE_TYPES;

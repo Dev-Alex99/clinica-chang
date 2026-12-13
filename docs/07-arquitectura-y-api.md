@@ -220,8 +220,8 @@ Solo médicos con CRM y `PatientChart` (ADR 0003); la secretaria recibe `403` y 
 |---|---|---|---|
 | `GET` / `POST` / `PATCH` | `/admin/users`, `/admin/users/:id` | `ADMIN` | Gestión de cuentas, activación/desactivación y asignación de `user_roles`. |
 | `GET` / `POST` / `PATCH` | `/admin/professionals`, `/admin/rooms` | `ADMIN` | Gestión de CRM/CRP/CBO, especialidades y consultórios. |
-| `GET` | `/admin/audit-logs` | `ADMIN` | Consulta filtrable por `patientId`, `actorId`, `action` y rango de fechas. |
-| `GET` | `/admin/audit-logs/export` | `ADMIN` | Exportación CSV/JSON firmada para auditorías LGPD o solicitudes del titular. |
+| `GET` | `/admin/audit-logs` | `ADMIN` | Consulta paginada y filtrable por `patientId`, `actorId`, `action`, `category` (`read`, `write`, `access`, `admin`), `resourceType` y período (`fromDate`/`toDate`, días de Bahia). La consola agrupa en la vista los eventos repetidos consecutivos; la tabla no cambia (09/04). |
+| `GET` | `/admin/audit-logs/export` | `ADMIN` | CSV (`;`, UTF-8 con BOM) con cada evento que cumple los mismos filtros, sin agrupar y sin `metadata`; registra `REPORT_EXPORTED` (recurso `audit_logs`) en la misma transacción. Por encima de 50.000 eventos responde 422 y pide un período menor (nunca corta el archivo). |
 
 ---
 
