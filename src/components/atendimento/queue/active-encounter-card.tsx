@@ -55,10 +55,13 @@ export function ActiveEncounterCard({
     <article aria-label={name} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge kind="encounter" status={encounter.status} />
-        <span className="rounded-md bg-neutral-100 px-1.5 py-0.5 font-mono text-xs font-semibold text-neutral-800">
+        <span className="font-mono text-xs font-semibold tabular-nums text-primary-700">
           {encounter.queueNumber}
         </span>
-        <PriorityBadge priority={encounter.priorityLevel} />
+        {/* At most two pills (09/03): a normal priority is the default and says nothing. */}
+        {encounter.priorityLevel !== "NORMAL" && (
+          <PriorityBadge priority={encounter.priorityLevel} />
+        )}
         <span className="ml-auto text-xs tabular-nums text-neutral-600">
           {isInProgress
             ? `Em consulta ${formatWaitDuration(elapsedMinutes)}`
