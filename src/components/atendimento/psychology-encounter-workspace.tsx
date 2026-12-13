@@ -14,6 +14,7 @@ import { apiFetch } from "@/lib/client/api-fetch";
 import { missingFieldsToSignMessage } from "@/lib/psychology/psychology-sign-rules";
 import { outcomeForStatus, useDraftAutosave } from "@/lib/client/use-draft-autosave";
 import type { PersistOutcome, SaveTrigger } from "@/lib/client/use-draft-autosave";
+import { useDraftFieldErrors } from "./draft-field-errors";
 import { PsychologyAddendumsSection } from "./psychology/addendums-section";
 import {
   carriableFocus,
@@ -31,6 +32,7 @@ import {
   buildEmptyForm,
   extractApiErrorMessage,
   nextSessionNumber,
+  draftSavePayload,
   parseOptionalSessionNumber,
   populateFormFromRecord,
   psychologyRecordsListResponseSchema,
@@ -110,6 +112,13 @@ export function PsychologyEncounterWorkspace({
     persist: persistDraft,
   });
   const { resetBaseline } = autosave;
+  const fieldErrors = useDraftFieldErrors({
+    nameOfPath: (path) => path.replace(/^content\./, ""),
+    onCorrected: () => {
+      setSaveProblem(null);
+      setFeedback((current) => (current?.kind === "error" ? null : current));
+    },
+  });
 
   const loadWorkspaceData = useCallback(async () => {
     setIsLoadingData(true);
@@ -189,21 +198,7 @@ export function PsychologyEncounterWorkspace({
       return fail("Número da sessão deve ser um inteiro entre 1 e 10000.", "rejected");
     }
 
-    const contentPayload = {
-      schemaVersion: 1 as const,
-      sessionNumber: parsedSessionNumber,
-      demandOrComplaint: form.demandOrComplaint.trim(),
-      sessionEvolution: form.sessionEvolution.trim(),
-      therapeuticPlan: form.therapeuticPlan.trim().length > 0 ? form.therapeuticPlan.trim() : null,
-      interventions: form.interventions.trim().length > 0 ? form.interventions.trim() : null,
-      riskAssessment: form.riskAssessment.trim().length > 0 ? form.riskAssessment.trim() : null,
-      nextSessionFocus:
-        form.nextSessionFocus.trim().length > 0 ? form.nextSessionFocus.trim() : null,
-    };
-
-    const summaryValue =
-      form.multidisciplinarySummary.trim().length > 0 ? form.multidisciplinarySummary.trim() : null;
-
+    const payload = draftSavePayload(form, parsedSessionNumber);
     setIsSaving(true);
     try {
       const response =
@@ -212,12 +207,7 @@ export function PsychologyEncounterWorkspace({
               method: "POST",
               credentials: "same-origin",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                encounterId: initialEncounter.id,
-                sessionNumber: parsedSessionNumber,
-                content: contentPayload,
-                multidisciplinarySummary: summaryValue,
-              }),
+              body: JSON.stringify({ encounterId: initialEncounter.id, ...payload }),
             })
           : await apiFetch(`/api/v1/psychology-records/${current.id}`, {
               method: "PATCH",
@@ -226,14 +216,13 @@ export function PsychologyEncounterWorkspace({
               body: JSON.stringify({
                 expectedUpdatedAt: current.updatedAt,
                 editorId,
-                sessionNumber: parsedSessionNumber,
-                content: contentPayload,
-                multidisciplinarySummary: summaryValue,
+                ...payload,
               }),
             });
 
       const responseJson: unknown = await response.json().catch(() => null);
       if (!response.ok) {
+        fieldErrors.report(responseJson, isManual);
         return fail(
           extractApiErrorMessage(responseJson, "Não foi possível salvar o rascunho psicológico."),
           outcomeForStatus(response.status),
@@ -250,6 +239,7 @@ export function PsychologyEncounterWorkspace({
         return [parsed.data, ...prev];
       });
       setSaveProblem(null);
+      fieldErrors.clear();
       if (isManual) {
         setFeedback({ kind: "success", message: "Rascunho salvo com sucesso." });
       }
@@ -470,7 +460,7 @@ export function PsychologyEncounterWorkspace({
   const focusToCarry = carriableFocus(carryOver);
 
   return (
-    <div className="space-y-4">
+    <div ref={fieldErrors.rootRef} className="space-y-4">
       <PsychologyWorkspaceHeader
         actor={actor}
         encounter={initialEncounter}
@@ -525,6 +515,7 @@ export function PsychologyEncounterWorkspace({
         <div className="space-y-4 lg:col-span-8">
           <PsychologySessionForm
             form={form}
+            fieldErrors={fieldErrors.errors}
             onFieldChange={(field, value) => setForm((prev) => ({ ...prev, [field]: value }))}
             currentRecord={currentRecord}
             isLoadingData={isLoadingData}

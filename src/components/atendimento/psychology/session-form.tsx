@@ -6,6 +6,7 @@ import { InlineAlert } from "@/components/ui/inline-alert";
 import { LoadingState } from "@/components/ui/loading-state";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
+import type { FieldErrors } from "@/lib/client/validation-details";
 import { formatDateTimeBahia } from "./workspace-model";
 import type { PsychologyRecordDto, SessionFormState } from "./workspace-model";
 
@@ -13,6 +14,8 @@ export type SessionFormField = keyof SessionFormState;
 
 export interface PsychologySessionFormProps {
   readonly form: SessionFormState;
+  /** The fields the server refused in the last draft save, by control `name`. */
+  readonly fieldErrors: FieldErrors;
   readonly onFieldChange: (field: SessionFormField, value: string) => void;
   /** The record of this encounter, once saved. */
   readonly currentRecord: PsychologyRecordDto | null;
@@ -98,6 +101,7 @@ function RecordBadge({ record }: { readonly record: PsychologyRecordDto | null }
 /** "Registro da sessão psicológica": the confidential session fields of the encounter. */
 export function PsychologySessionForm({
   form,
+  fieldErrors,
   onFieldChange,
   currentRecord,
   isLoadingData,
@@ -113,11 +117,15 @@ export function PsychologySessionForm({
     const value = form[spec.field];
     const missing = spec.requiredMessage !== undefined && value.trim().length === 0;
     return (
-      <Field key={spec.field} label={spec.label} error={missing ? spec.requiredMessage : undefined}>
+      <Field
+        key={spec.field}
+        label={spec.label}
+        name={spec.field}
+        error={missing ? spec.requiredMessage : undefined}
+      >
         {(control) => (
           <textarea
             {...control}
-            name={spec.field}
             rows={spec.rows}
             aria-required={spec.requiredMessage !== undefined}
             disabled={isReadOnly}
@@ -144,15 +152,14 @@ export function PsychologySessionForm({
       ) : isLoadingData ? (
         <LoadingState label="Carregando o registro da sessão" rows={5} />
       ) : (
-        <Form onSubmit={onSubmit} className="space-y-4">
+        <Form onSubmit={onSubmit} errors={fieldErrors} className="space-y-4">
           {children}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
             <div className="sm:col-span-1">
-              <Field label="Número da sessão" hint="Entre 1 e 10000">
+              <Field label="Número da sessão" name="sessionNumber" hint="Entre 1 e 10000">
                 {(control) => (
                   <input
                     {...control}
-                    name="sessionNumber"
                     type="number"
                     inputMode="numeric"
                     min={1}
@@ -201,12 +208,12 @@ export function PsychologySessionForm({
               <div id="multidisciplinary-summary" className="mt-2 space-y-2 px-1">
                 <Field
                   label="Síntese multiprofissional (opcional)"
+                  name="multidisciplinarySummary"
                   hint="Preencha apenas se houver informação estritamente necessária à continuidade do cuidado multiprofissional. Nunca transcreva relatos íntimos ou conteúdos sigilosos da sessão neste quadro."
                 >
                   {(control) => (
                     <textarea
                       {...control}
-                      name="multidisciplinarySummary"
                       rows={3}
                       disabled={isReadOnly}
                       value={form.multidisciplinarySummary}
