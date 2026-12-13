@@ -57,7 +57,7 @@ export function ImmunotherapyCloseNotice({ immunotherapy }: ImmunotherapyCloseNo
         <div
           role="note"
           aria-labelledby="immunotherapy-close-notice-title"
-          className="rounded-xl border border-warning-300 bg-warning-50 px-3 py-2 text-xs text-warning-900"
+          className="rounded-lg border border-warning-300 bg-warning-50 px-3 py-2 text-xs text-warning-900"
         >
           <p id="immunotherapy-close-notice-title" className="font-semibold">
             Imunoterapia em observação

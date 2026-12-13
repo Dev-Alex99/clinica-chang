@@ -64,12 +64,12 @@ El **menú de cuenta** agrupa nombre, conselho, roles (texto), clínica activa y
 | `DOCTOR` | Início · Pacientes (abre la búsqueda) · Modelos | Início: "Fila e agenda" y "Pendências" (columnas desde 1280 px, pestañas por debajo) | `/atendimento` |
 | `PSYCHOLOGIST` | Início · Pacientes · Modelos | Igual que `DOCTOR`, sin nada médico | `/atendimento` |
 | `ADMIN` (solo) | Administração | Visão geral · Equipe e convites · Clínica · Consultórios e especialidades · Registro de atividades | `/admin` |
-| `ADMIN` + `DOCTOR` | Atendimento (Início · Pacientes · Modelos) · Clínica (Recepção · Agenda · Caixa · Administração; "Pacientes" ya está en Atendimento) | Como arriba | `/atendimento` |
+| `ADMIN` + `DOCTOR` | Atendimento (Início · Pacientes · Modelos) · Clínica (Recepção · Agenda · Cadastro · Caixa · Administração; "Cadastro" es `/recepcao/pacientes`, porque su "Pacientes" es Meus pacientes) | Como arriba | `/atendimento` |
 | `ADMIN` + `SECRETARY` | Recepção · Agenda · Pacientes · Caixa · Administração | Como arriba | `/recepcao` |
 
 ### Rutas de recepción y administración
 
-- Recepción: `/recepcao` (sala de espera; "Painel TV" vive en su cabecera), `/recepcao/agenda` (día), `/recepcao/agenda/semana`, `/recepcao/agenda/lista` y `/recepcao/pacientes`. Son rutas con `Link` y `aria-current`, no pestañas: se pueden enlazar y el botón "Atrás" funciona. La ficha de un paciente sigue en `/recepcao?paciente=<id>` (la abre la búsqueda `Ctrl+K`).
+- Recepción: `/recepcao` (sala de espera; "Painel TV" vive en su cabecera), `/recepcao/agenda` (día), `/recepcao/agenda/semana`, `/recepcao/agenda/lista` y `/recepcao/pacientes`. Son rutas con `Link` y `aria-current`, no pestañas: se pueden enlazar y el botón "Atrás" funciona. Desde 09/03 (2026-12-12) la barra de la aplicación es su única navegación: la página no repite las secciones con un `SubNav` y su título nombra la sección como la barra ("Recepção", "Agenda", "Pacientes"). La ficha de un paciente sigue en `/recepcao?paciente=<id>` (la abre la búsqueda `Ctrl+K`).
 - Administración: `/admin` (Visão geral), `/admin/equipe`, `/admin/clinica`, `/admin/consultorios` y `/admin/auditoria`, con la sub-navegación lateral desde 1024 px y desplegable por debajo.
 
 ### Componentes

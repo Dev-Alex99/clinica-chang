@@ -224,12 +224,24 @@ describe("productTourSteps", () => {
       "home",
       "my-patients",
       "templates",
+      // The reception's sections live in the app bar only (09/03).
+      "waiting-room",
+      "agenda",
+      "registration",
       "cash-desk",
       "administration",
     ]);
     for (const step of menuSteps) {
       expect(step.targetNotes?.['[data-tour="menu"]'], step.id).toBe("Acesse no menu ☰.");
     }
+  });
+
+  it("points the reception's sections at their bar entries by page, never at Meus pacientes", () => {
+    const steps = productTourSteps(["DOCTOR", "SECRETARY"]);
+    const firstTarget = (id: string) => steps.find((step) => step.id === id)?.targets?.[0];
+    expect(firstTarget("waiting-room")).toBe('[data-nav-label][href="/recepcao"]');
+    expect(firstTarget("agenda")).toBe('[data-nav-label][href="/recepcao/agenda"]');
+    expect(firstTarget("registration")).toBe('[data-nav-label][href="/recepcao/pacientes"]');
   });
 
   it("writes the shortcuts as the app does: Alt+C and Ctrl+K", () => {

@@ -102,7 +102,7 @@ export function ConfirmAllergyReportForm({
       onSubmit={(event) => {
         void handleSubmit(event);
       }}
-      className="mt-2 rounded-xl border border-danger-200 bg-white p-2.5"
+      className="mt-2 rounded-lg border border-danger-200 bg-white p-2.5"
     >
       <p id={introId} className="text-xs text-warning-900">
         Relato do paciente: “{report.reportedText}”. Ajuste a substância antes de salvar e registre

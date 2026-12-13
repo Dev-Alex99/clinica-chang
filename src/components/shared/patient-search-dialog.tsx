@@ -181,7 +181,7 @@ export function PatientSearchDialog({ audience, onClose }: PatientSearchDialogPr
     <ModalDialog
       labelledBy={TITLE_ID}
       onClose={close}
-      className="max-w-xl self-start rounded-2xl border-neutral-200 p-4 sm:mt-[12vh]"
+      className="max-w-xl self-start rounded-lg border-neutral-200 p-4 sm:mt-[12vh]"
     >
       <div data-shortcuts-dialog="patient-search">
         <h2 id={TITLE_ID} className="mb-2 text-base font-bold text-neutral-900">

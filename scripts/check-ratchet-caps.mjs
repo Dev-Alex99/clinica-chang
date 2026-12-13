@@ -78,6 +78,9 @@ function main() {
     ...(base.nativeValidation === undefined
       ? []
       : raisedCaps(base.nativeValidation, head.nativeValidation ?? {}, "nativeValidation")),
+    ...(base.offScaleRadius === undefined
+      ? []
+      : raisedCaps(base.offScaleRadius, head.offScaleRadius ?? {}, "offScaleRadius")),
   ];
   if (raised.length === 0) {
     process.stdout.write("Ratchet caps: none raised.\n");

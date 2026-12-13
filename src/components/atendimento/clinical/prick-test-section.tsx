@@ -257,7 +257,7 @@ export function PrickTestSection({ prickTest, disabled, onChange }: PrickTestSec
       </p>
 
       {current.results.length > 0 ? (
-        <div className="overflow-x-auto rounded-xl border border-neutral-200">
+        <div className="overflow-x-auto rounded-lg border border-neutral-200">
           <table className="min-w-full divide-y divide-neutral-100 text-left text-xs">
             <caption className="sr-only">Resultados do prick test</caption>
             <thead className="bg-neutral-50 text-neutral-900">

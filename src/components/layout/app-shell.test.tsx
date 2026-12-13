@@ -81,7 +81,16 @@ describe("AppShell navigation by role (spec 05, D3)", () => {
     [["ADMIN"], ["Administração"]],
     [
       ["ADMIN", "DOCTOR"],
-      ["Início", "Pacientes", "Modelos", "Recepção", "Agenda", "Caixa", "Administração"],
+      [
+        "Início",
+        "Pacientes",
+        "Modelos",
+        "Recepção",
+        "Agenda",
+        "Cadastro",
+        "Caixa",
+        "Administração",
+      ],
     ],
     [
       ["ADMIN", "SECRETARY"],

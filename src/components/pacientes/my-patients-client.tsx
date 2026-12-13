@@ -55,7 +55,7 @@ function PeriodPicker({
         {MY_PATIENTS_PERIODS.map((period) => (
           <label
             key={period}
-            className="relative inline-flex h-8 cursor-pointer items-center rounded-sm px-3 text-sm font-medium whitespace-nowrap text-neutral-700 transition-colors hover:bg-neutral-100 has-checked:bg-primary-50 has-checked:text-primary-800 has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-accent-600 pointer-coarse:min-h-11"
+            className="relative inline-flex h-8 cursor-pointer items-center rounded-md px-3 text-sm font-medium whitespace-nowrap text-neutral-700 transition-colors hover:bg-neutral-100 has-checked:bg-primary-50 has-checked:text-primary-800 has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-accent-600 pointer-coarse:min-h-11"
           >
             <input
               type="radio"

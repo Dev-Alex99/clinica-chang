@@ -1,6 +1,8 @@
 /** Badges and time formats shared by the doctor's queue sections. */
 import type { EncounterPriority } from "../doctor-queue-schemas";
 
+export { formatWaitDuration } from "@/components/shared/queue-wait-time";
+
 const BAHIA_TIMEZONE = "America/Bahia";
 
 export const PRIORITY_META: Record<
@@ -42,31 +44,6 @@ export function computeElapsedMinutes(isoTimestamp: string, nowMs: number): numb
     return 0;
   }
   return Math.max(0, Math.floor((nowMs - timestampMs) / 60_000));
-}
-
-export function formatWaitDuration(minutes: number): string {
-  if (minutes < 1) {
-    return "agora mesmo";
-  }
-  if (minutes < 60) {
-    return `há ${minutes} min`;
-  }
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
-  if (remainingMinutes === 0) {
-    return `há ${hours}h`;
-  }
-  return `há ${hours}h ${remainingMinutes}min`;
-}
-
-export function getWaitBadgeClass(minutes: number): string {
-  if (minutes >= 30) {
-    return "bg-danger-50 text-danger-700 ring-1 ring-inset ring-danger-200";
-  }
-  if (minutes >= 15) {
-    return "bg-warning-50 text-warning-700 ring-1 ring-inset ring-warning-200";
-  }
-  return "bg-success-50 text-success-700 ring-1 ring-inset ring-success-200";
 }
 
 export function PriorityBadge({ priority }: { readonly priority: EncounterPriority }) {

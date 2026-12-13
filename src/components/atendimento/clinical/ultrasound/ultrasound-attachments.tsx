@@ -126,7 +126,7 @@ export function UltrasoundAttachments({
   }
 
   return (
-    <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4">
+    <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h4 className="text-xs font-bold uppercase tracking-wide text-primary-700">

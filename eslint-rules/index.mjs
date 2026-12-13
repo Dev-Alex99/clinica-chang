@@ -14,6 +14,7 @@ import { noRatchetDisable } from "./no-ratchet-disable.mjs";
 import { noRawDbImport } from "./no-raw-db-import.mjs";
 import { noTinyText } from "./no-tiny-text.mjs";
 import { noUnlockedCheckThenInsert } from "./no-unlocked-check-then-insert.mjs";
+import { radiusScale } from "./radius-scale.mjs";
 import { payloadVersionDispatch } from "./payload-version-dispatch.mjs";
 import { parseRatchets } from "./ratchets-file.mjs";
 
@@ -30,6 +31,7 @@ export const RAW_DB_IMPORT_RULE = "clinica/no-raw-db-import";
 export const HARDCODED_CLINIC_NAME_RULE = "clinica/no-hardcoded-clinic-name";
 export const PAYLOAD_VERSION_DISPATCH_RULE = "clinica/payload-version-dispatch";
 export const TINY_TEXT_RULE = "clinica/no-tiny-text";
+export const RADIUS_SCALE_RULE = "clinica/radius-scale";
 export const NATIVE_VALIDATION_RULE = "clinica/form-no-native-validation";
 export const NATIVE_DATE_INPUT_RULE = "clinica/no-native-date-input";
 export const FORM_METHOD_POST_RULE = "clinica/form-method-post";
@@ -54,6 +56,10 @@ export const MAX_LINES_FILES = ["src/**", "e2e/**", "scripts/**", "eslint-rules/
 
 /** Interface code whose class names set font sizes (spec 05, D2). */
 export const TINY_TEXT_FILES = ["src/**/*.{ts,tsx}"];
+
+/** Interface code whose class names set corner radii (spec 09/01); test strings are prose. */
+export const RADIUS_SCALE_FILES = ["src/**/*.{ts,tsx}"];
+export const RADIUS_SCALE_IGNORES = ["src/**/*.test.{ts,tsx}", "src/test/**"];
 
 /** Interface code that renders forms (spec 06, F01); tests render whatever they need. */
 export const NATIVE_VALIDATION_FILES = ["src/**/*.tsx"];
@@ -96,6 +102,7 @@ export const clinicaPlugin = {
     "no-tiny-text": noTinyText,
     "no-unlocked-check-then-insert": noUnlockedCheckThenInsert,
     "payload-version-dispatch": payloadVersionDispatch,
+    "radius-scale": radiusScale,
   },
 };
 
@@ -120,6 +127,7 @@ export function readRatchets(repoRoot, ratchetsFile = RATCHETS_FILE) {
     ...Object.keys(ratchets.rawDbImports ?? {}),
     ...Object.keys(ratchets.tinyText ?? {}),
     ...Object.keys(ratchets.nativeValidation ?? {}),
+    ...Object.keys(ratchets.offScaleRadius ?? {}),
   ].filter((relativePath) => !existsSync(path.join(repoRoot, relativePath)));
   if (missing.length > 0) {
     throw new Error(
@@ -144,7 +152,14 @@ export const RATCHETS_MEASURE_ENV = "CLINICA_RATCHETS_MEASURE";
  */
 export function ratchetsForLint(repoRoot) {
   return process.env[RATCHETS_MEASURE_ENV] === "1"
-    ? { maxLines: {}, apiJsonCasts: {}, rawDbImports: {}, tinyText: {}, nativeValidation: {} }
+    ? {
+        maxLines: {},
+        apiJsonCasts: {},
+        rawDbImports: {},
+        tinyText: {},
+        nativeValidation: {},
+        offScaleRadius: {},
+      }
     : readRatchets(repoRoot, process.env[RATCHETS_FILE_ENV] ?? RATCHETS_FILE);
 }
 
@@ -231,6 +246,14 @@ export function ratchetConfig(ratchets) {
       ignores: NATIVE_VALIDATION_IGNORES,
       rules: {
         [NATIVE_VALIDATION_RULE]: ["error", { legacy: ratchets.nativeValidation ?? {} }],
+      },
+    },
+    {
+      // Corners come from the DESIGN.md scale: md controls, lg panels, full badges (spec 09/01).
+      files: RADIUS_SCALE_FILES,
+      ignores: RADIUS_SCALE_IGNORES,
+      rules: {
+        [RADIUS_SCALE_RULE]: ["error", { legacy: ratchets.offScaleRadius ?? {} }],
       },
     },
     {

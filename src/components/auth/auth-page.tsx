@@ -37,7 +37,7 @@ export interface AuthCardProps {
 }
 
 const CARD_CLASS =
-  "w-full rounded-2xl border border-neutral-200 bg-white px-6 pt-7 pb-6 sm:px-8 " +
+  "w-full rounded-lg border border-neutral-200 bg-white px-6 pt-7 pb-6 sm:px-8 " +
   "shadow-[0_1px_2px_rgba(20,26,24,0.04),0_16px_40px_-20px_rgba(20,26,24,0.18)]";
 
 /** One block of an account screen: the page's main task (level 1, with the brand) or a side task. */

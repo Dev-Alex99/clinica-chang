@@ -63,7 +63,7 @@ export function NewCourseForm({ patientId, onStarted, onCancel }: NewCourseFormP
     <Form
       onSubmit={onSubmit}
       aria-label="Nova imunoterapia"
-      className="grid gap-3 rounded-xl border border-neutral-200 p-3 sm:grid-cols-2"
+      className="grid gap-3 rounded-lg border border-neutral-200 p-3 sm:grid-cols-2"
     >
       <label className={`${LABEL_CLASS} sm:col-span-2`}>
         Alérgenos

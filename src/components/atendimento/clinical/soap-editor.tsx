@@ -81,7 +81,7 @@ export const SoapEditor = memo(function SoapEditor({
   return (
     <section
       aria-labelledby="soap-editor-title"
-      className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xs"
+      className="rounded-lg border border-neutral-200 bg-white p-4 shadow-2xs"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-2.5">
         <div>

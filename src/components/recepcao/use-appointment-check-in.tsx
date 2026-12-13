@@ -157,7 +157,7 @@ function CheckInRoomDialog({
     <ModalDialog
       labelledBy={titleId}
       onClose={onCancel}
-      className="max-w-md rounded-2xl border-neutral-200 p-6"
+      className="max-w-md rounded-lg border-neutral-200 p-6"
     >
       <Form aria-labelledby={titleId} onSubmit={() => onConfirm(roomId)}>
         <h2 id={titleId} className="text-lg font-bold text-neutral-900">

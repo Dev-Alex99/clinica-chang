@@ -66,7 +66,7 @@ export function ClassificationField({
   }
 
   return (
-    <fieldset className="space-y-2 rounded-xl border border-neutral-200 bg-white p-3">
+    <fieldset className="space-y-2 rounded-lg border border-neutral-200 bg-white p-3">
       <legend className="px-1 text-xs font-bold text-neutral-900">{title}</legend>
       {classification.kind === "points" &&
         classification.descriptors.map((descriptor) => (

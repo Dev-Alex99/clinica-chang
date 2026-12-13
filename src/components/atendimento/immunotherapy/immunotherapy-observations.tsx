@@ -72,13 +72,13 @@ export function ImmunotherapyObservations({ refreshToken }: ImmunotherapyObserva
       {error !== null && (
         <p
           role="alert"
-          className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2 text-xs text-danger-800"
+          className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-xs text-danger-800"
         >
           {error}
         </p>
       )}
       {items.length > 0 && (
-        <ul className="divide-y divide-neutral-100 overflow-hidden rounded-2xl border border-warning-200 bg-white shadow-xs">
+        <ul className="divide-y divide-neutral-100 overflow-hidden rounded-lg border border-warning-200 bg-white shadow-xs">
           {items.map((item) => {
             const ended = Date.parse(item.observationEndsAt) <= now;
             const until = formatClinicTime(item.observationEndsAt);

@@ -60,13 +60,10 @@ test("a user of clinic B finds nothing of clinic A, and only a shared link opens
   await expect(clinicBUser.getByTitle("Clínica ativa")).toHaveText(CLINIC_B_NAME);
 
   await test.step("patient search by name and by CPF finds only clinic B's patients", async () => {
+    // An ADMIN who is also a DOCTOR finds the reception's patients as "Cadastro" (09/03).
     await clinicBUser
       .getByRole("navigation", { name: "Principal" })
-      .getByRole("link", { name: "Recepção" })
-      .click();
-    await clinicBUser
-      .getByRole("navigation", { name: "Seções da recepção" })
-      .getByRole("link", { name: "Pacientes" })
+      .getByRole("link", { name: "Cadastro" })
       .click();
     await expect(clinicBUser).toHaveURL(/\/recepcao\/pacientes$/);
     const patientList = clinicBUser.getByRole("region", { name: "Cadastro de pacientes" });

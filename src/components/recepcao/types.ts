@@ -213,12 +213,6 @@ export const PRIORITY_LABELS: Readonly<Record<EncounterPriority, string>> = {
   NORMAL: "Normal",
 };
 
-export const PRIORITY_BADGE_STYLES: Readonly<Record<EncounterPriority, string>> = {
-  URGENT: "bg-danger-100 text-danger-800 border-danger-300",
-  PRIORITY_LEGAL: "bg-warning-100 text-warning-900 border-warning-300",
-  NORMAL: "bg-neutral-100 text-neutral-700 border-neutral-200",
-};
-
 export const ENCOUNTER_STATUS_LABELS: Readonly<Record<EncounterStatus, string>> = {
   WAITING: "Aguardando",
   CALLED: "Chamado",
@@ -361,24 +355,6 @@ export function calculateElapsedMinutes(isoDateTime: string, nowMs: number): num
     return 0;
   }
   return Math.max(0, Math.floor((nowMs - startMs) / 60_000));
-}
-
-export function formatElapsedMinutesPtBr(minutes: number): string {
-  if (minutes < 1) {
-    return "agora";
-  }
-  if (minutes === 1) {
-    return "há 1 min";
-  }
-  if (minutes < 60) {
-    return `há ${minutes} min`;
-  }
-  const hours = Math.floor(minutes / 60);
-  const remMinutes = minutes % 60;
-  if (remMinutes === 0) {
-    return `há ${hours}h`;
-  }
-  return `há ${hours}h ${remMinutes}m`;
 }
 
 const structuredApiErrorSchema = z.object({

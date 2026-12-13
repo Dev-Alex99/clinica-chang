@@ -43,3 +43,15 @@ On the evening of 2026-12-12, the spec 06 QA tickets 06/01–06/09 and the onboa
 - On 2026-12-12, as of `develop@9fb246d` (07/03), `ProductTour` (`src/components/ui/product-tour.tsx`) offers a first-run tour with a spotlight on the real element of each step. The steps are data per profile (doctor, psychologist, reception, admin), combined for accounts with several profiles. The offer appears on the landing page only, and "Rever o tour" in the account menu replays it.
 - Completing or skipping the tour is stored on the server per account **and clinic** in `product_tour_progress` (migration `0067`, RLS), not in `localStorage`, so it does not reappear on another device and is offered again in a clinic the account has not toured yet.
 - Gap at closing: no E2E covers the psychologist and admin tours (both accounts enroll MFA); they have component tests only (`.scratch/06-qa/followups.md`).
+
+### 2026-12-12 — 09/03: one navigation level for reception, quieter queue cards
+
+#### Navigation decision
+- **The app bar is the reception's only navigation.** The waiting room, the agenda and the patients already are bar entries (Recepção · Agenda · Pacientes), so the `SubNav` "Seções da recepção" that repeated them under the page header was removed. Each page's title names its section as the bar does: "Recepção", "Agenda", "Pacientes". `SubNav` stays for sections the bar does not list (the agenda's Dia / Semana / Lista, Administração).
+- **ADMIN + DOCTOR get a "Cadastro" entry** in the Clínica group, pointing at `/recepcao/pacientes`. Their "Pacientes" is "Meus pacientes" (`/pacientes`), so before this change they reached the reception's patients only through the removed `SubNav`. The short label keeps their eight entries on one 64 px row at 1024 and 1280 px.
+- The reception tour steps ("Sala de espera", "Agenda", "Cadastro de pacientes") now point at the bar entry by its `href` (`[data-nav-label][href="…"]`), and at the Menu button below 1024 px.
+
+#### Queue card decision
+- A queue card (reception) or row ("Próximos na fila") carries **at most two pills**: the encounter status (on the doctor's list, "Novo" for a patient who just arrived) and the legal priority or urgency. A normal priority shows nothing. The wait is text with an icon at the right of the name, in the warning tone from 15 min and with "espera longa" from 30 min, never red. Professional or specialty, room, arrival time, age, visit type, note and triage are secondary text joined by `·`; altered vital signs read as danger-toned text.
+- Both screens build it from `QueueCardHeading` and `QueueVisitFacts` in `src/components/shared/`; `QueueWaitTime` gives both one wait wording ("há 1h 5min"). The "Próximo" pill on the first doctor's row was dropped: the list is in calling order, and "Chamar próximo" calls it.
+- Impeccable critique of the two queue surfaces (single context, delegated run): **25/40 before, 28/40 after** (consistency 2→3, aesthetic and minimalist 1→3). The current-encounter card on Início still shows the "Normal" pill: it was out of this ticket's scope.
