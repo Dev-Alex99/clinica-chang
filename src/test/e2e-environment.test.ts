@@ -113,6 +113,21 @@ describe("resolveE2eEnvironment", () => {
       ),
     ).toThrow(/E2E_PORT/);
   });
+
+  it("sends the server log to E2E_SERVER_LOG, resolved against the worktree, only when set", () => {
+    const worktree = "/work/a/feature";
+    expect(resolveE2eEnvironment(linkedWorktree(worktree)).serverLogPath).toBeNull();
+    expect(
+      resolveE2eEnvironment(
+        linkedWorktree(worktree, { processEnv: { E2E_SERVER_LOG: "logs/server.log" } }),
+      ).serverLogPath,
+    ).toBe("/work/a/feature/logs/server.log");
+    expect(
+      resolveE2eEnvironment(
+        linkedWorktree(worktree, { processEnv: { E2E_SERVER_LOG: "/tmp/e2e-server.log" } }),
+      ).serverLogPath,
+    ).toBe("/tmp/e2e-server.log");
+  });
 });
 
 describe("appRoleDatabaseUrl", () => {
