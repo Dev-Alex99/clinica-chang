@@ -4,13 +4,21 @@
  * that is not one yet. Pure string arithmetic: no `Date`, so no time zone can shift a day.
  */
 
+export interface MaskOptions {
+  /** Whether a separator after a one-digit day or month pads it ("5/10" → "05/10"). */
+  readonly pad: boolean;
+}
+
 /** How one kind of masked field reads, writes and checks its text. */
 export interface MaskedTextSpec {
   readonly placeholder: string;
   /** The text shown for a stored value ("" when the value is empty or not ISO). */
   readonly display: (value: string) => string;
-  /** The masked text for whatever the user typed or pasted. */
-  readonly mask: (raw: string) => string;
+  /**
+   * The masked text for whatever the user typed or pasted. `pad: false` (while the user deletes)
+   * reads only the digits, so a separator left behind never brings a removed digit back.
+   */
+  readonly mask: (raw: string, options?: MaskOptions) => string;
   /** The stored value the text stands for, or "" while it is empty, partial or invalid. */
   readonly parse: (text: string) => string;
   /** The pt-BR problem with a non-empty text, or undefined when it is a valid value in range. */
@@ -41,14 +49,30 @@ function isoDateToText(value: string): string {
   return match === null ? "" : `${match[3]}/${match[2]}/${match[1]}`;
 }
 
-function maskDate(raw: string): string {
+const DATE_SEPARATOR = /[/\-. ]/;
+
+function maskDate(raw: string, options: MaskOptions = { pad: true }): string {
   // A pasted or autofilled ISO date ("1980-05-10") keeps its meaning.
   const iso = isoDateToText(raw.trim());
   if (iso.length > 0) return iso;
-  const digits = digitsOf(raw, 8);
-  if (digits.length <= 2) return digits;
-  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+  // Day, month and year, filled digit by digit; a separator closes a one-digit day or month
+  // ("5/10/1980" is 05/10/1980, not 51/01/980).
+  const parts = ["", "", ""];
+  let part = 0;
+  for (const character of raw) {
+    if (/\d/.test(character)) {
+      if (part < 2 && (parts[part] ?? "").length === 2) part += 1;
+      if (part === 2 && (parts[2] ?? "").length === 4) break;
+      parts[part] = `${parts[part] ?? ""}${character}`;
+    } else if (options.pad && part < 2 && DATE_SEPARATOR.test(character)) {
+      const current = parts[part] ?? "";
+      if (current.length === 1) {
+        parts[part] = `0${current}`;
+        part += 1;
+      }
+    }
+  }
+  return parts.filter((text) => text.length > 0).join("/");
 }
 
 type DateReading =

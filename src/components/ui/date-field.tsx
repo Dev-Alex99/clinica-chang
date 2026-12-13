@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { InputHTMLAttributes, Ref } from "react";
 import { useFormContext } from "./form";
 import { caretAfterDigits, countDigits, DATE_TEXT, TIME_TEXT } from "./date-time-text";
@@ -24,6 +24,12 @@ export interface DateTimeFieldProps extends Omit<
   readonly ref?: Ref<HTMLInputElement> | undefined;
 }
 
+/**
+ * How long a field outside a form shows why it refused the text (left or Enter with 31/02)
+ * before it puts the last valid value back.
+ */
+export const DATE_REJECTION_MS = 3000;
+
 function MaskedField({
   spec,
   value,
@@ -32,8 +38,11 @@ function MaskedField({
   max,
   ref: externalRef,
   onBlur,
+  onKeyDown,
   placeholder,
   size,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
   ...rest
 }: DateTimeFieldProps & { readonly spec: MaskedTextSpec }) {
   const inForm = useFormContext() !== null;
@@ -49,13 +58,28 @@ function MaskedField({
   const [text, setText] = useState(() => spec.display(value));
   const [seenValue, setSeenValue] = useState(value);
   const caretRef = useRef<number | null>(null);
+  // Outside a form: why the text was refused, shown until the last valid value comes back.
+  const [rejection, setRejection] = useState<string | null>(null);
+  const rejectionId = useId();
 
   // The caller moved the value (another day picked, a form reset): show it, unless the text
   // already stands for it (the caller is only echoing what the user typed).
   if (value !== seenValue) {
     setSeenValue(value);
-    if (spec.parse(text) !== value) setText(spec.display(value));
+    if (spec.parse(text) !== value) {
+      setText(spec.display(value));
+      setRejection(null);
+    }
   }
+
+  useEffect(() => {
+    if (rejection === null) return;
+    const timer = window.setTimeout(() => {
+      setText(spec.display(value));
+      setRejection(null);
+    }, DATE_REJECTION_MS);
+    return () => window.clearTimeout(timer);
+  }, [rejection, spec, value]);
 
   const problemOf = useCallback(
     (candidate: string): string =>
@@ -76,10 +100,25 @@ function MaskedField({
     input.setSelectionRange(caret, caret);
   }, [text]);
 
-  return (
+  // A filter outside a form has no Field to explain a refused text: it says why for a moment,
+  // then puts the last valid value back (QA 08/04, instead of reverting in silence).
+  function commit(): void {
+    if (inForm) return;
+    const problem = problemOf(text);
+    if (problem.length > 0) setRejection(problem);
+  }
+
+  const describedBy =
+    [ariaDescribedBy, rejection === null ? undefined : rejectionId]
+      .filter((id) => id !== undefined && id.length > 0)
+      .join(" ") || undefined;
+
+  const input = (
     <input
       {...rest}
       ref={setRef}
+      aria-invalid={rejection === null ? ariaInvalid : true}
+      aria-describedby={describedBy}
       type="text"
       inputMode="numeric"
       placeholder={placeholder ?? spec.placeholder}
@@ -88,21 +127,40 @@ function MaskedField({
       value={text}
       onChange={(event) => {
         const raw = event.target.value;
-        const next = spec.mask(raw);
+        // A deletion reads only the digits: padding there would bring a removed digit back.
+        const options = { pad: raw.length >= text.length };
+        const next = spec.mask(raw, options);
         const caret = event.target.selectionStart ?? raw.length;
-        caretRef.current = caretAfterDigits(next, countDigits(raw.slice(0, caret)));
+        // Counted on the masked text before the caret, so a padded "5/" puts it after "05".
+        caretRef.current = caretAfterDigits(
+          next,
+          countDigits(spec.mask(raw.slice(0, caret), options)),
+        );
         // Before the event reaches the Form, which rechecks the control as it bubbles.
         event.target.setCustomValidity(problemOf(next));
         setText(next);
+        setRejection(null);
         const parsed = spec.parse(next);
         if (parsed !== value) onValueChange(parsed);
       }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") commit();
+        onKeyDown?.(event);
+      }}
       onBlur={(event) => {
-        // A filter outside a form has nowhere to show the problem: put the last valid value back.
-        if (!inForm && problemOf(text).length > 0) setText(spec.display(value));
+        commit();
         onBlur?.(event);
       }}
     />
+  );
+  if (rejection === null) return input;
+  return (
+    <>
+      {input}
+      <span id={rejectionId} role="alert" className="text-sm text-danger-text">
+        {rejection}
+      </span>
+    </>
   );
 }
 

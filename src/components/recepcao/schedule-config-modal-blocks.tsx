@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { SCHEDULE_BLOCK_TYPES } from "@/db/schema/enums";
 import type { ScheduleBlockType } from "@/db/schema/enums";
@@ -9,9 +8,12 @@ import { DateField, TimeField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
+import { Form } from "@/components/ui/form";
+import type { FormErrors } from "@/components/ui/form";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { LoadingState } from "@/components/ui/loading-state";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { fieldErrorsFromApiError } from "@/lib/client/validation-details";
 import { formatIsoDateToBr, getTodayBahiaIso, parseApiError } from "./types";
 import type { ClinicCatalogDto } from "./types";
 
@@ -52,6 +54,8 @@ function timeWindow(start: string | null, end: string | null): string {
   return start === null || end === null ? "dia inteiro" : `${start.slice(0, 5)}–${end.slice(0, 5)}`;
 }
 
+const NO_ERRORS: FormErrors = {};
+
 const SERVER_DOWN = "Não foi possível falar com o servidor. Verifique a conexão e tente de novo.";
 
 interface BlocksPanelProps {
@@ -68,6 +72,10 @@ export function ScheduleBlocksPanel({ catalog, onClose, onSaved, onBusyChange }:
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  // The new block's form: the server's answer, its 422 details, and a key that starts it over.
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [serverErrors, setServerErrors] = useState<FormErrors>(NO_ERRORS);
+  const [formKey, setFormKey] = useState(0);
   const [scope, setScope] = useState("");
   const [blockType, setBlockType] = useState<ScheduleBlockType>("HOLIDAY");
   const [startDate, setStartDate] = useState(today);
@@ -107,22 +115,30 @@ export function ScheduleBlocksPanel({ catalog, onClose, onSaved, onBusyChange }:
     void load();
   }, [load]);
 
-  function validate(): string | null {
-    if (reason.trim().length === 0) return "Informe o motivo (por exemplo: feriado, férias).";
-    if (startDate.length !== 10 || endDate.length !== 10)
-      return "Informe as datas de início e fim.";
-    if (endDate < startDate) return "A data final deve ser igual ou posterior à inicial.";
-    if (!allDay && endTime <= startTime) return "A hora final deve ser depois da inicial.";
-    return null;
-  }
+  // What the fields' own constraints (`required`, `min`) cannot say; keyed by the API's paths,
+  // so the Form marks and focuses the field. The dates and a reversed time are the fields' own.
+  const clientErrors = useMemo((): FormErrors => {
+    const found: Record<string, string> = {};
+    if (reason.trim().length === 0) {
+      found.reason = "Informe o motivo (por exemplo: feriado, férias).";
+    }
+    if (!allDay && startTime.length > 0 && endTime === startTime) {
+      found.endTime = "O horário de término deve ser posterior ao horário de início.";
+    }
+    return found;
+  }, [reason, allDay, startTime, endTime]);
+  const formErrors = useMemo(
+    (): FormErrors => ({ ...serverErrors, ...clientErrors }),
+    [serverErrors, clientErrors],
+  );
 
-  async function create(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
+  async function create(): Promise<void> {
     if (creating || removingId !== null) return;
     setSuccess(null);
-    const problem = validate();
-    setError(problem);
-    if (problem !== null) return;
+    setError(null);
+    setCreateError(null);
+    setServerErrors(NO_ERRORS);
+    if (Object.keys(clientErrors).length > 0) return;
     setCreating(true);
     onBusyChange(true);
     try {
@@ -142,7 +158,7 @@ export function ScheduleBlocksPanel({ catalog, onClose, onSaved, onBusyChange }:
       });
       if (!response.ok) {
         const rawBody: unknown = await response.json().catch(() => null);
-        setError(
+        setCreateError(
           parseApiError(
             rawBody,
             response.status === 403
@@ -150,6 +166,7 @@ export function ScheduleBlocksPanel({ catalog, onClose, onSaved, onBusyChange }:
               : "Não foi possível adicionar o bloqueio.",
           ).message,
         );
+        setServerErrors(fieldErrorsFromApiError(rawBody));
         return;
       }
       const scopeName =
@@ -157,11 +174,13 @@ export function ScheduleBlocksPanel({ catalog, onClose, onSaved, onBusyChange }:
           ? (catalog.professionals.find((prof) => prof.id === scope)?.displayName ?? "Profissional")
           : "toda a clínica";
       setReason("");
+      // A fresh form for the next block: the empty reason is not an error until it is submitted.
+      setFormKey((key) => key + 1);
       setSuccess(`Bloqueio registrado para ${scopeName} (${dateRange(startDate, endDate)}).`);
       onSaved(scopeName, `Bloqueio de agenda adicionado (${scopeName}).`);
       await load();
     } catch {
-      setError(SERVER_DOWN);
+      setCreateError(SERVER_DOWN);
     } finally {
       setCreating(false);
       onBusyChange(false);
@@ -208,12 +227,12 @@ export function ScheduleBlocksPanel({ catalog, onClose, onSaved, onBusyChange }:
       {error === null ? null : <InlineAlert tone="error">{error}</InlineAlert>}
       {success === null ? null : <InlineAlert tone="success">{success}</InlineAlert>}
 
-      <form
-        method="post"
-        noValidate
-        onSubmit={(event) => {
-          void create(event);
-        }}
+      <Form
+        key={formKey}
+        aria-label="Novo bloqueio"
+        errors={formErrors}
+        error={createError}
+        onSubmit={create}
         className="flex flex-col gap-3 rounded-lg border border-neutral-200 p-3"
       >
         <div className="grid gap-3 sm:grid-cols-2">
@@ -253,7 +272,7 @@ export function ScheduleBlocksPanel({ catalog, onClose, onSaved, onBusyChange }:
               </select>
             )}
           </Field>
-          <Field label="Data de início">
+          <Field label="Data de início" name="startDate" required>
             {(control) => (
               <DateField
                 {...control}
@@ -268,7 +287,7 @@ export function ScheduleBlocksPanel({ catalog, onClose, onSaved, onBusyChange }:
               />
             )}
           </Field>
-          <Field label="Data de fim">
+          <Field label="Data de fim" name="endDate" required>
             {(control) => (
               <DateField
                 {...control}
@@ -292,7 +311,7 @@ export function ScheduleBlocksPanel({ catalog, onClose, onSaved, onBusyChange }:
         </label>
         {allDay ? null : (
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Hora de início">
+            <Field label="Hora de início" name="startTime" required>
               {(control) => (
                 <TimeField
                   {...control}
@@ -302,10 +321,12 @@ export function ScheduleBlocksPanel({ catalog, onClose, onSaved, onBusyChange }:
                 />
               )}
             </Field>
-            <Field label="Hora de fim">
+            <Field label="Hora de fim" name="endTime" required>
               {(control) => (
                 <TimeField
                   {...control}
+                  // The server refuses an end at or before the start, on any day of the block.
+                  min={startTime.length > 0 ? startTime : undefined}
                   value={endTime}
                   disabled={creating}
                   onValueChange={setEndTime}
@@ -314,7 +335,12 @@ export function ScheduleBlocksPanel({ catalog, onClose, onSaved, onBusyChange }:
             </Field>
           </div>
         )}
-        <Field label="Motivo" hint="Aparece na grade: feriado nacional, férias, congresso…">
+        <Field
+          label="Motivo"
+          name="reason"
+          required
+          hint="Aparece na grade: feriado nacional, férias, congresso…"
+        >
           {(control) => (
             <input
               {...control}
@@ -330,7 +356,7 @@ export function ScheduleBlocksPanel({ catalog, onClose, onSaved, onBusyChange }:
             Adicionar bloqueio
           </Button>
         </div>
-      </form>
+      </Form>
 
       <section aria-labelledby="schedule-blocks-heading" className="flex flex-col gap-2">
         <h3 id="schedule-blocks-heading" className="text-sm font-semibold text-neutral-900">

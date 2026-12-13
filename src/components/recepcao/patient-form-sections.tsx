@@ -7,11 +7,15 @@ import { formatCpfInput, formatCepInput, formatPhoneInput } from "@/components/p
 import { DateField } from "@/components/ui/date-field";
 import { Field } from "@/components/ui/field";
 import { InlineAlert } from "@/components/ui/inline-alert";
-import { BRAZILIAN_UFS, PATIENT_NAME_MAX_LENGTH } from "@/lib/patients/patient-schemas";
+import {
+  BRAZILIAN_UFS,
+  MIN_BIRTH_DATE,
+  PATIENT_NAME_MAX_LENGTH,
+} from "@/lib/patients/patient-schemas";
 import { formatCnsInput, formAgeYears, isMinorForm } from "./patient-form-model";
 import type { PatientFormErrors, PatientFormState } from "./patient-form-model";
 import { LegalAgeBadges } from "./patient-badges";
-import { BIOLOGICAL_SEX_LABELS, RACE_COLOR_LABELS } from "./types";
+import { BIOLOGICAL_SEX_LABELS, getTodayBahiaIso, RACE_COLOR_LABELS } from "./types";
 
 export interface PatientFormSectionProps {
   readonly state: PatientFormState;
@@ -73,7 +77,12 @@ export function EssentialDataSection({
   onDocumentBlur,
   duplicateAlerts,
 }: EssentialDataSectionProps) {
-  const age = formAgeYears(state);
+  // The server refuses a birth date out of these bounds, so the field says so before saving.
+  const today = getTodayBahiaIso();
+  // No age badges for a date the field is refusing ("176 anos · Prioridade 80+" for 1850).
+  const birthDateAccepted =
+    errors.birthDate === undefined && state.birthDate >= MIN_BIRTH_DATE && state.birthDate <= today;
+  const age = birthDateAccepted ? formAgeYears(state) : null;
   return (
     <FormSection title="Dados essenciais">
       <Field label="Nome completo" name="fullName" required error={errors.fullName}>
@@ -147,6 +156,8 @@ export function EssentialDataSection({
               <DateField
                 {...control}
                 autoComplete="bday"
+                min={MIN_BIRTH_DATE}
+                max={today}
                 value={state.birthDate}
                 onValueChange={(nextValue) => update({ birthDate: nextValue })}
               />
