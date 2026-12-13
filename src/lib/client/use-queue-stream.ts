@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { subscribeSessionRestored } from "./session-store";
+import { isSigningOut, subscribeSessionRestored, subscribeSignOut } from "./session-store";
 
 const STREAM_URL = "/api/v1/encounters/stream";
 const QUEUE_EVENTS = [
@@ -87,19 +87,38 @@ export function useQueueStream(onRefresh: (eventData: string | null) => void): {
       }
     };
 
-    connect();
-    const pollTimer = window.setInterval(catchUp, POLL_INTERVAL_MS);
-    document.addEventListener("visibilitychange", handleVisibility);
-    const unsubscribeRestored = subscribeSessionRestored(catchUp);
+    let pollTimer: number | null = null;
+    let unsubscribeRestored = (): void => undefined;
+    let unsubscribeSignOut = (): void => undefined;
 
-    return () => {
-      window.clearInterval(pollTimer);
+    /** Closes the stream and stops every refresh: on unmount, and when the user signs out. */
+    const stop = (): void => {
+      if (pollTimer !== null) {
+        window.clearInterval(pollTimer);
+        pollTimer = null;
+      }
       reconnectTimer = clearTimer(reconnectTimer);
       unstableTimer = clearTimer(unstableTimer);
       document.removeEventListener("visibilitychange", handleVisibility);
       unsubscribeRestored();
-      source?.close();
+      unsubscribeSignOut();
+      if (source !== null) {
+        source.onopen = null;
+        source.onerror = null;
+        source.close();
+      }
     };
+
+    if (isSigningOut()) {
+      return undefined;
+    }
+    connect();
+    pollTimer = window.setInterval(catchUp, POLL_INTERVAL_MS);
+    document.addEventListener("visibilitychange", handleVisibility);
+    unsubscribeRestored = subscribeSessionRestored(catchUp);
+    unsubscribeSignOut = subscribeSignOut(stop);
+
+    return stop;
   }, []);
 
   return { isUnstable };

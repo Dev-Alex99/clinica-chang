@@ -13,6 +13,7 @@ import { ShortcutsHelp } from "@/components/shared/shortcuts-help";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { rememberActiveClinic } from "@/lib/client/clinic-context";
 import type { ShellClinic } from "@/lib/client/clinic-context";
+import { signOut } from "@/lib/client/sign-out";
 import { flushUnsavedWork, hasUnsavedWork } from "@/lib/client/unsaved-changes";
 import { hasAnyRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -78,17 +79,9 @@ export function AppShell({ actor, accountName, clinic, children }: AppShellProps
     }
 
     setIsLoggingOut(true);
-    try {
-      await fetch("/api/auth/logout", {
-        method: "POST",
-        credentials: "same-origin",
-      });
-    } catch {
-      // Proceed to login even if the network request fails.
-    } finally {
-      router.push("/login");
-      router.refresh();
-    }
+    await signOut();
+    router.push("/login");
+    router.refresh();
   }
 
   const closeAccountDialog = (): void => {

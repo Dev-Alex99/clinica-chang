@@ -11,18 +11,37 @@ export type BrowserProblem =
 
 /**
  * A request the app answered with a 4xx shows up as a console error in Chromium, yet it is the
- * app's own business (a 409 the UI explains, a 401 that re-asks for the password).
+ * app's own business (a 409 the UI explains, a 422 next to the field). Not a 401 or a 403: one
+ * of those means a screen asked for something its session may not have (a poll still running
+ * after "Sair", a page the role cannot open), so a test declares it with `expectRejection`.
  */
 const HANDLED_CLIENT_ERROR =
-  /^Failed to load resource: the server responded with a status of 4\d\d\b/;
+  /^Failed to load resource: the server responded with a status of 4(?!01\b|03\b)\d\d\b/;
+const REJECTION = /^Failed to load resource: the server responded with a status of (401|403)\b/;
+
+/** A 401 or 403 a test provokes on purpose, and why. */
+interface ExpectedRejection {
+  readonly status: 401 | 403;
+  readonly url: RegExp;
+  readonly reason: string;
+}
 
 export class BrowserProblems {
   readonly #problems: BrowserProblem[] = [];
   readonly #expected: RegExp[] = [HANDLED_CLIENT_ERROR];
+  readonly #expectedRejections: ExpectedRejection[] = [];
 
   /** Declares a console or page error this test provokes on purpose. */
   expect(pattern: RegExp): void {
     this.#expected.push(pattern);
+  }
+
+  /**
+   * Declares a 401 or 403 the flow under test provokes on purpose (a wrong password, a role the
+   * server must refuse) for the addresses `url` matches; `reason` names that behaviour.
+   */
+  expectRejection(status: 401 | 403, url: RegExp, reason: string): void {
+    this.#expectedRejections.push({ status, url, reason });
   }
 
   /**
@@ -43,10 +62,12 @@ export class BrowserProblems {
     }
   }
 
-  recordConsole(type: string, message: string): void {
-    if (type === "error" && !this.#isExpected(message)) {
-      this.#problems.push({ kind: "console", message });
+  /** `url` is where the message comes from: for a failed request, the request's address. */
+  recordConsole(type: string, message: string, url = ""): void {
+    if (type !== "error" || this.#isExpected(message) || this.#isExpectedRejection(message, url)) {
+      return;
     }
+    this.#problems.push({ kind: "console", message: url === "" ? message : `${message} (${url})` });
   }
 
   /** Records a dialog whose closing left the focus on `<body>` (see `lost-focus.ts`). */
@@ -72,6 +93,13 @@ export class BrowserProblems {
         }
       })
       .join("\n");
+  }
+
+  #isExpectedRejection(message: string, url: string): boolean {
+    const status = REJECTION.exec(message)?.[1];
+    return this.#expectedRejections.some(
+      (rejection) => String(rejection.status) === status && rejection.url.test(url),
+    );
   }
 
   #isExpected(message: string): boolean {

@@ -40,6 +40,18 @@ const CONTROL_CLASS =
   "aria-[invalid=true]:border-danger-600 aria-[invalid=true]:bg-danger-bg";
 
 /**
+ * The mark a required field's label carries; the control's `required` tells assistive tech. A
+ * group of controls (a fieldset) puts it in its legend.
+ */
+export function RequiredMark() {
+  return (
+    <span aria-hidden="true" className="text-neutral-500">
+      {" *"}
+    </span>
+  );
+}
+
+/**
  * A labelled form control whose error appears only after interaction (leaving the field after
  * changing it, or submitting), as the "validate after interaction" pattern asks: no red while
  * the user is still typing, nor on a field they only passed through.
@@ -89,11 +101,7 @@ export function Field({ label, name, required = false, hint, error, children }: 
     >
       <label htmlFor={id} className="text-sm font-medium text-neutral-800">
         {label}
-        {required ? (
-          <span aria-hidden="true" className="text-neutral-500">
-            {" *"}
-          </span>
-        ) : null}
+        {required ? <RequiredMark /> : null}
       </label>
       {hint === undefined ? null : (
         <p id={hintId} className="text-xs text-neutral-600">

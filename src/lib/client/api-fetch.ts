@@ -4,14 +4,23 @@ import {
   isClinicContextError,
   reportClinicContextChanged,
 } from "./clinic-context";
-import { getSessionEpoch, reportSessionExpired } from "./session-store";
+import { getSessionEpoch, getSignOutSignal, reportSessionExpired } from "./session-store";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /**
+ * The answer to a request of a session the user is signing out of: it never settles, so no
+ * screen shows an error or a re-login dialog in the instant before the login page replaces it.
+ */
+function leavingPage(): Promise<Response> {
+  return new Promise<Response>(() => undefined);
+}
+
+/**
  * `fetch` for authenticated same-origin API calls. Mutations carry the tab's clinic in
  * `X-Clinic-Id`; a 401 opens the shared re-login dialog and a 409 for a changed clinic opens
- * the reload prompt.
+ * the reload prompt. Once the user starts signing out, requests in flight are aborted and new
+ * ones are not sent (see `beginSignOut`).
  */
 export async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
   const requestEpoch = getSessionEpoch();
@@ -22,7 +31,27 @@ export async function apiFetch(input: string, init?: RequestInit): Promise<Respo
     headers.set(CLINIC_ID_HEADER, clinicId);
   }
 
-  const response = await fetch(input, { ...init, headers });
+  const sessionSignal = getSignOutSignal();
+  if (sessionSignal.aborted) {
+    return leavingPage();
+  }
+  const signal =
+    init?.signal !== undefined && init.signal !== null
+      ? AbortSignal.any([init.signal, sessionSignal])
+      : sessionSignal;
+
+  let response: Response;
+  try {
+    response = await fetch(input, { ...init, headers, signal });
+  } catch (error) {
+    if (sessionSignal.aborted) {
+      return leavingPage();
+    }
+    throw error;
+  }
+  if (sessionSignal.aborted) {
+    return leavingPage();
+  }
   if (response.status === 401) {
     reportSessionExpired(requestEpoch);
   }

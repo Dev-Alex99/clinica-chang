@@ -53,6 +53,60 @@ describe("BrowserProblems", () => {
     ]);
   });
 
+  it("reports a 401 or 403 that no test declared, as the sign of a request the session should not make", () => {
+    const problems = new BrowserProblems();
+
+    problems.recordConsole(
+      "error",
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "http://localhost:3000/api/v1/encounters?mineOnly=true",
+    );
+    problems.recordConsole(
+      "error",
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "http://localhost:3000/api/v1/patients",
+    );
+
+    expect(problems.report()).toBe(
+      [
+        "console: Failed to load resource: the server responded with a status of 401 (Unauthorized) (http://localhost:3000/api/v1/encounters?mineOnly=true)",
+        "console: Failed to load resource: the server responded with a status of 403 (Forbidden) (http://localhost:3000/api/v1/patients)",
+      ].join("\n"),
+    );
+  });
+
+  it("accepts a 401 or 403 the test declared for that address only", () => {
+    const problems = new BrowserProblems();
+    problems.expectRejection(
+      401,
+      /\/api\/auth\/login$/,
+      "the wrong password is the case under test",
+    );
+
+    problems.recordConsole(
+      "error",
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "http://localhost:3000/api/auth/login",
+    );
+    problems.recordConsole(
+      "error",
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "http://localhost:3000/api/v1/encounters",
+    );
+    problems.recordConsole(
+      "error",
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "http://localhost:3000/api/auth/login",
+    );
+
+    expect(problems.report()).toBe(
+      [
+        "console: Failed to load resource: the server responded with a status of 401 (Unauthorized) (http://localhost:3000/api/v1/encounters)",
+        "console: Failed to load resource: the server responded with a status of 403 (Forbidden) (http://localhost:3000/api/auth/login)",
+      ].join("\n"),
+    );
+  });
+
   it("reports a dialog that closed and left the focus on <body>", () => {
     const problems = new BrowserProblems();
 

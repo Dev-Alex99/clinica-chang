@@ -15,6 +15,9 @@ export default defineConfig({
   testDir: "./e2e",
   // `*.test.ts` under e2e/ are Vitest unit tests of the E2E helpers.
   testMatch: "**/*.spec.ts",
+  // A canary worktree under .claude/worktrees/ keeps writing for the whole run (wiki
+  // environment/main-checkout-e2e-tailwind-scan): a watcher that leaks outside src/ fails here.
+  globalSetup: "./e2e/global-setup.ts",
   fullyParallel: false,
   workers: 1,
   forbidOnly: isCi,
