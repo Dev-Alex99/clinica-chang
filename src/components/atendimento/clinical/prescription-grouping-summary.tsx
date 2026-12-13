@@ -1,6 +1,7 @@
 "use client";
 
 import type { PrescriptionGroup } from "@/lib/documents/prescription-grouping";
+import { InlineAlert } from "@/components/ui/inline-alert";
 import type { PrescriptionCategoryValue } from "./prescription-draft";
 
 /** Spec 03, D9: what "Emitir" will print, one prescription per form, before it is issued. */
@@ -38,8 +39,7 @@ interface PrescriptionGroupingSummaryProps {
   readonly onMarkAsAntimicrobialChange: (markAsAntimicrobial: boolean) => void;
 }
 
-const OPTION_CLASS =
-  "flex items-center gap-2 rounded-lg border border-primary-300 bg-primary-50/70 px-2.5 py-1.5 text-xs font-semibold text-neutral-900";
+const OPTION_CLASS = "flex items-center gap-2 text-sm text-neutral-800 pointer-coarse:min-h-11";
 
 export function PrescriptionGroupingSummary({
   groups,
@@ -54,11 +54,8 @@ export function PrescriptionGroupingSummary({
   }
   const categories = new Set(groups.map((group) => group.category));
   return (
-    <div className="space-y-1.5">
-      <p
-        role="status"
-        className="rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-neutral-900"
-      >
+    <div className="space-y-2">
+      <p role="status" className="text-sm font-medium text-neutral-900">
         {prescriptionGroupingSummary(groups)}
       </p>
       {(canMarkAsAntimicrobial || markAsAntimicrobial) && (
@@ -69,7 +66,7 @@ export function PrescriptionGroupingSummary({
             onChange={(event) => {
               onMarkAsAntimicrobialChange(event.target.checked);
             }}
-            className="h-3.5 w-3.5 accent-primary-600"
+            className="h-4 w-4 shrink-0 accent-primary-600"
           />
           <span>Contém antimicrobiano fora do catálogo (2 vias — RDC 471)</span>
         </label>
@@ -82,17 +79,17 @@ export function PrescriptionGroupingSummary({
             onChange={(event) => {
               onContinuousUseChange(event.target.checked);
             }}
-            className="h-3.5 w-3.5 accent-primary-600"
+            className="h-4 w-4 shrink-0 accent-primary-600"
           />
-          <span>Uso Contínuo (validade 90 dias — RDC ANVISA nº 471/2021)</span>
+          <span>Uso contínuo (validade 90 dias — RDC ANVISA nº 471/2021)</span>
         </label>
       )}
       {categories.has("CONTROLLED_SPECIAL") && (
-        <p className="rounded-lg border border-warning-200 bg-warning-50 px-2.5 py-1.5 text-xs font-medium text-warning-900">
+        <InlineAlert tone="warning">
           Receita de Controle Especial (2 vias — Portaria 344): somente medicamentos das listas C1 e
           C5, com quantidade e duração de até 60 dias. Exige o endereço completo do paciente e o
           telefone da clínica.
-        </p>
+        </InlineAlert>
       )}
     </div>
   );

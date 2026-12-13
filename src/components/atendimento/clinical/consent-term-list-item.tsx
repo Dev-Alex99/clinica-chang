@@ -1,3 +1,5 @@
+import { Button, ButtonLink } from "@/components/ui/button";
+import { DocumentIcon } from "@/components/ui/icons";
 import type { ConsentTermListStatus } from "@/lib/consents/consent-term-status";
 import {
   CONSENT_SIGNER_ROLE_LABELS,
@@ -11,11 +13,11 @@ const CONSENT_STATUS_META: Readonly<
 > = {
   PENDING: {
     label: "Pendente",
-    className: "border-warning-300 bg-warning-50 text-warning-900",
+    className: "border-warning-border bg-warning-bg text-warning-text",
   },
   SIGNED: {
     label: "Assinado",
-    className: "border-success-300 bg-success-50 text-success-900",
+    className: "border-success-border bg-success-bg text-success-text",
   },
   EXPIRED: {
     label: "Expirado",
@@ -23,7 +25,7 @@ const CONSENT_STATUS_META: Readonly<
   },
   BLOCKED: {
     label: "Bloqueado (identidade não confirmada)",
-    className: "border-danger-300 bg-danger-50 text-danger-900",
+    className: "border-danger-border bg-danger-bg text-danger-text",
   },
 };
 
@@ -47,58 +49,57 @@ export function ConsentTermListItem({ consent, onReissue, isReissuing }: Consent
     consent.signerRole === null ? "" : ` (${CONSENT_SIGNER_ROLE_LABELS[consent.signerRole]})`;
 
   return (
-    <li className="flex items-start justify-between gap-2 rounded-xl border border-neutral-200 bg-neutral-50/70 p-2.5">
+    <li className="flex flex-wrap items-start justify-between gap-2 px-3 py-2.5">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-1.5">
           <span
-            className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${statusMeta.className}`}
+            className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${statusMeta.className}`}
           >
             {statusMeta.label}
           </span>
-          <span className="text-xs tabular-nums text-neutral-900/70">
+          <span className="text-xs tabular-nums text-neutral-600">
             {formatDateTimeBahia(referenceDate)}
           </span>
         </div>
-        <p className="mt-1 truncate text-xs font-bold text-neutral-900">{consent.title}</p>
+        <p className="mt-1 truncate text-sm font-medium text-neutral-900">{consent.title}</p>
         {consent.status === "SIGNED" && consent.signerName !== null && (
-          <p className="mt-0.5 truncate text-xs text-neutral-900/75">
+          <p className="mt-0.5 truncate text-xs text-neutral-600">
             Assinado por {consent.signerName}
             {signerRoleSuffix}
           </p>
         )}
         {consent.status === "SIGNED" && consent.signerIdentityVerified === false && (
-          <span className="mt-1 inline-flex rounded-full border border-warning-300 bg-warning-50 px-2 py-0.5 text-xs font-semibold text-warning-900">
+          <span className="mt-1 inline-flex rounded-full border border-warning-border bg-warning-bg px-2 py-0.5 text-xs font-medium text-warning-text">
             {UNVERIFIED_SIGNER_IDENTITY_LABEL}
           </span>
         )}
       </div>
 
       {consent.status === "SIGNED" && (
-        <a
+        <ButtonLink
+          size="sm"
+          target="external"
+          icon={<DocumentIcon />}
           href={`/api/v1/consents/${encodeURIComponent(consent.id)}/pdf`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="shrink-0 rounded-lg bg-primary-600 px-2.5 py-1 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-700"
         >
-          PDF Assinado
-        </a>
+          PDF assinado
+        </ButtonLink>
       )}
 
       {consent.status === "BLOCKED" && consent.isSuperseded && (
-        <span className="shrink-0 text-xs font-semibold text-neutral-900/70">Novo link gerado</span>
+        <span className="shrink-0 text-xs text-neutral-600">Novo link gerado</span>
       )}
 
       {consent.status === "BLOCKED" && !consent.isSuperseded && (
-        <button
-          type="button"
-          disabled={isReissuing}
+        <Button
+          size="sm"
+          loading={isReissuing}
           onClick={() => {
             onReissue(consent.id);
           }}
-          className="shrink-0 rounded-lg bg-primary-600 px-2.5 py-1 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-55"
         >
-          {isReissuing ? "Gerando novo link..." : "Gerar novo link"}
-        </button>
+          Gerar novo link
+        </Button>
       )}
     </li>
   );

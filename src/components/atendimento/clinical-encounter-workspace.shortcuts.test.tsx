@@ -51,7 +51,7 @@ describe("ClinicalEncounterWorkspace keyboard shortcuts", () => {
     expect(screen.getByRole("tab", { name: /^Documentos/ }).getAttribute("aria-selected")).toBe(
       "true",
     );
-    expect(screen.getByRole("combobox", { name: "Tipo de Documento" })).toHaveProperty(
+    expect(screen.getByRole("combobox", { name: "Tipo de documento" })).toHaveProperty(
       "value",
       "EXAM_REQUEST",
     );

@@ -19,7 +19,8 @@ function fillerLines(count: number): string {
 }
 
 const MAX_LINES_RULE = "clinica/max-lines-ratchet";
-const legacyPath = "src/components/atendimento/clinical/documents-panel.tsx";
+// A large data catalog, unlikely to be split: the fixture of a legacy oversized file.
+const legacyPath = "src/lib/catalogs/br-clinical-catalogs.ts";
 
 describe("file size ratchet", () => {
   it("accepts a legacy oversized file at its recorded size", async () => {

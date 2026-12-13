@@ -131,12 +131,12 @@ test("reception checks a patient in and the doctor records a SOAP note and issue
       .getByRole("listbox", { name: "Buscar medicamento no catálogo" })
       .getByRole("option", { name: /^Paracetamol 500 mg \(comprimido\)/ })
       .click();
-    await sidePanel.getByRole("button", { name: "+ Adicionar Medicamento" }).click();
+    await sidePanel.getByRole("button", { name: "Adicionar medicamento" }).click();
     await expect(
       sidePanel.getByRole("listitem").filter({ hasText: "Paracetamol 500 mg" }),
     ).toBeVisible();
     await expect(sidePanel.getByText("Será emitida 1 receita: Simples (1 item)")).toBeVisible();
-    await sidePanel.getByRole("button", { name: "Emitir Documento (PDF)" }).click();
+    await sidePanel.getByRole("button", { name: "Emitir documento (PDF)" }).click();
     await expect(
       sidePanel.getByText("Documento emitido com sucesso e disponível em PDF."),
     ).toBeVisible();

@@ -67,7 +67,7 @@ describe("ConsentTermListItem", () => {
 
     screen.getByText("Bloqueado (identidade não confirmada)");
     expect(screen.queryByText("Pendente")).toBeNull();
-    expect(screen.queryByText("PDF Assinado")).toBeNull();
+    expect(screen.queryByText("PDF assinado")).toBeNull();
   });
 
   it("offers a new link for a blocked term and hands its id to onReissue", async () => {
@@ -82,10 +82,9 @@ describe("ConsentTermListItem", () => {
   it("disables the new-link button while the reissue is in flight", () => {
     renderItem(blockedConsent(), { isReissuing: true });
 
-    expect(screen.getByRole("button", { name: "Gerando novo link..." })).toHaveProperty(
-      "disabled",
-      true,
-    );
+    const button = screen.getByRole("button", { name: "Gerar novo link" });
+    expect(button).toHaveProperty("disabled", true);
+    expect(button.getAttribute("aria-busy")).toBe("true");
   });
 
   it("offers no new link for a blocked term that a newer term already replaces", () => {

@@ -185,7 +185,7 @@ export const ContextSidebar = memo(function ContextSidebar({
     const selector = DOCUMENT_FOCUS_SELECTOR[focusRequest.type];
     const target =
       (selector === undefined ? null : aside?.querySelector<HTMLElement>(selector)) ??
-      aside?.querySelector<HTMLElement>("#doc-type");
+      aside?.querySelector<HTMLElement>('select[name="documentType"]');
     target?.focus();
   }, [focusRequest]);
 

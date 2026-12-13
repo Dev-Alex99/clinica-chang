@@ -79,7 +79,7 @@ describe("Plano de Ação de Anafilaxia in the documents panel (spec 04, D7)", (
 
     renderPanel();
     await user.selectOptions(
-      screen.getByLabelText("Tipo de Documento"),
+      screen.getByLabelText("Tipo de documento"),
       "Plano de Ação de Anafilaxia",
     );
 
@@ -90,8 +90,11 @@ describe("Plano de Ação de Anafilaxia in the documents panel (spec 04, D7)", (
         .map((item) => item.textContent),
     ).toEqual(["Amendoim"]);
 
-    await user.type(screen.getByLabelText("Medicação de resgate *"), "Adrenalina autoinjetável IM");
-    await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "Medicação de resgate" }),
+      "Adrenalina autoinjetável IM",
+    );
+    await user.click(screen.getByRole("button", { name: "Emitir documento (PDF)" }));
 
     await screen.findByText("Documento emitido com sucesso e disponível em PDF.");
     expect(issued).toEqual([
@@ -117,7 +120,7 @@ describe("Plano de Ação de Anafilaxia in the documents panel (spec 04, D7)", (
 
     renderPanel();
     await user.selectOptions(
-      screen.getByLabelText("Tipo de Documento"),
+      screen.getByLabelText("Tipo de documento"),
       "Plano de Ação de Anafilaxia",
     );
 

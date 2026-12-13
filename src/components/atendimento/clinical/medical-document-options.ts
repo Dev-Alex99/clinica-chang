@@ -17,7 +17,7 @@ export const MEDICAL_DOC_OPTIONS: readonly MedicalDocumentOption[] = [
     value: "PRESCRIPTION",
     label: "Receituário Médico",
     defaultTitle: "Receituário Médico",
-    bodyLabel: "Orientações Gerais (obrigatórias sem medicamentos)",
+    bodyLabel: "Orientações gerais (obrigatórias sem medicamentos)",
     bodyPlaceholder:
       "Orientações adicionais de uso, hidratação, sinais de alarme ou prescrição livre...",
     missingContentMessage: "Adicione ao menos um medicamento ou escreva as orientações gerais.",
@@ -26,7 +26,7 @@ export const MEDICAL_DOC_OPTIONS: readonly MedicalDocumentOption[] = [
     value: "EXAM_REQUEST",
     label: "Solicitação de Exames",
     defaultTitle: "Solicitação de Exames Complementares",
-    bodyLabel: "Indicação Clínica (obrigatória sem exames)",
+    bodyLabel: "Indicação clínica (obrigatória sem exames)",
     bodyPlaceholder: "Hipótese diagnóstica ou justificativa clínica dos exames solicitados...",
     missingContentMessage: "Adicione ao menos um exame ou escreva a indicação clínica.",
   },
@@ -34,7 +34,7 @@ export const MEDICAL_DOC_OPTIONS: readonly MedicalDocumentOption[] = [
     value: "MEDICAL_CERTIFICATE",
     label: "Atestado Médico",
     defaultTitle: "Atestado Médico",
-    bodyLabel: "Texto do Atestado *",
+    bodyLabel: "Texto do atestado (obrigatório)",
     bodyPlaceholder:
       "Atesto para os devidos fins que o(a) paciente acima identificado(a) esteve sob meus cuidados médicos nesta data, necessitando de afastamento de suas atividades.",
     missingContentMessage: "Escreva o texto do atestado.",
@@ -43,7 +43,7 @@ export const MEDICAL_DOC_OPTIONS: readonly MedicalDocumentOption[] = [
     value: "REFERRAL",
     label: "Encaminhamento",
     defaultTitle: "Guia de Encaminhamento Médico",
-    bodyLabel: "Justificativa Clínica *",
+    bodyLabel: "Justificativa clínica (obrigatória)",
     bodyPlaceholder:
       "Encaminho o(a) paciente para avaliação especializada devido ao quadro clínico descrito...",
     missingContentMessage: "Escreva a justificativa clínica do encaminhamento.",
@@ -52,7 +52,7 @@ export const MEDICAL_DOC_OPTIONS: readonly MedicalDocumentOption[] = [
     value: "ULTRASOUND_REPORT",
     label: "Laudo de Ultrassonografia",
     defaultTitle: "Laudo de Ultrassonografia",
-    bodyLabel: "Descrição Complementar (obrigatória sem achados nem impressão)",
+    bodyLabel: "Descrição complementar (obrigatória sem achados nem impressão)",
     bodyPlaceholder: "Informações complementares ao laudo, se necessário...",
     missingContentMessage:
       "Adicione ao menos um achado ou a impressão diagnóstica, ou escreva a descrição do exame.",

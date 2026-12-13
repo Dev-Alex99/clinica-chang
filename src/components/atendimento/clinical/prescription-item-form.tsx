@@ -3,6 +3,9 @@
 import { useMemo } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { AutocompleteInput } from "@/components/shared/autocomplete-input";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { PlusIcon, StarIcon } from "@/components/ui/icons";
 import { searchMedications } from "@/lib/catalogs/br-clinical-catalogs";
 import type { BrMedicationCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 import {
@@ -27,11 +30,11 @@ interface PrescriptionItemFormProps {
   readonly savingFavorite: boolean;
 }
 
-const FIELD_CLASS_NAME =
-  "w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent";
-
 const SHORTCUT_CLASS_NAME =
-  "rounded-full border px-2 py-0.5 text-xs font-semibold transition-colors aria-pressed:border-primary-600 aria-pressed:bg-primary-600 aria-pressed:text-white";
+  "rounded-full border border-neutral-300 bg-white px-2.5 py-0.5 text-xs font-medium text-neutral-800 " +
+  "transition-colors hover:bg-neutral-100 pointer-coarse:min-h-11 " +
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 " +
+  "aria-pressed:border-primary-600 aria-pressed:bg-primary-600 aria-pressed:text-white";
 
 type TextField = "dosage" | "frequency" | "quantity" | "instructions";
 
@@ -58,29 +61,33 @@ export function PrescriptionItemForm({
     [draft.medication],
   );
 
-  function textInput(field: TextField, label: string, placeholder: string) {
+  function textField(field: TextField, label: string, placeholder: string) {
     return (
-      <input
-        type="text"
-        aria-label={label}
-        value={draft[field]}
-        onChange={(event) => {
-          const { value } = event.target;
-          onDraftChange((prev) => ({ ...prev, [field]: value }));
-        }}
-        placeholder={placeholder}
-        className={FIELD_CLASS_NAME}
-      />
+      <Field label={label}>
+        {(control) => (
+          <input
+            {...control}
+            type="text"
+            value={draft[field]}
+            onChange={(event) => {
+              const { value } = event.target;
+              onDraftChange((prev) => ({ ...prev, [field]: value }));
+            }}
+            placeholder={placeholder}
+          />
+        )}
+      </Field>
     );
   }
 
   return (
-    <>
-      <div className="grid grid-cols-2 gap-2">
-        <div className="col-span-2 grid grid-cols-3 gap-2">
-          <div className="col-span-2 flex items-center gap-1">
-            <div className="min-w-0 flex-1">
+    <div className="@container space-y-3">
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Field label="Medicamento">
+            {(control) => (
               <AutocompleteInput<BrMedicationCatalogItem>
+                id={control.id}
                 value={draft.medication}
                 onChange={(nextValue) => {
                   onDraftChange((prev) => ({
@@ -92,157 +99,162 @@ export function PrescriptionItemForm({
                 items={medicationSuggestions}
                 onSelect={onSelectFromCatalog}
                 getSearchText={(item) => item.category}
-                placeholder="Medicamento * (ex.: Dipirona, Amoxicilina...)"
+                placeholder="Dipirona, amoxicilina…"
                 ariaLabel="Buscar medicamento no catálogo"
-                className="px-2.5! py-1.5! pr-8! text-xs!"
                 renderOption={(item) => (
                   <div className="flex flex-col gap-0.5">
                     <div className="flex items-center justify-between gap-1.5">
-                      <span className="truncate text-xs font-semibold text-neutral-900">
+                      <span className="truncate text-sm font-medium text-neutral-900">
                         {item.name}
                       </span>
                       {item.isAntimicrobial && (
-                        <span className="shrink-0 rounded-full border border-warning-300 bg-warning-50 px-1.5 py-0.5 text-xs font-semibold text-warning-800">
+                        <span className="shrink-0 rounded-full border border-warning-border bg-warning-bg px-2 py-0.5 text-xs text-warning-text">
                           Antimicrobiano
                         </span>
                       )}
                       {item.controlled !== null && (
-                        <span className="shrink-0 rounded-full border border-danger-300 bg-danger-50 px-1.5 py-0.5 text-xs font-semibold text-danger-800">
+                        <span className="shrink-0 rounded-full border border-danger-border bg-danger-bg px-2 py-0.5 text-xs text-danger-text">
                           Controlado ({item.controlled.list})
                         </span>
                       )}
                     </div>
-                    <span className="truncate text-xs text-neutral-900/65">{item.category}</span>
+                    <span className="truncate text-xs text-neutral-600">{item.category}</span>
                   </div>
                 )}
               />
-            </div>
-            <button
-              type="button"
-              aria-label="Salvar como favorito"
-              title="Salvar como favorito"
-              disabled={savingFavorite}
-              onClick={onSaveFavorite}
-              className="shrink-0 rounded-lg border border-neutral-200 bg-white px-2 py-1 text-sm leading-none text-warning-500 transition-colors hover:bg-warning-50 disabled:opacity-60"
-            >
-              ☆
-            </button>
-          </div>
-          <select
-            aria-label="Tipo de uso do medicamento"
-            value={draft.usageType}
-            onChange={(event) => {
-              const val = event.target.value;
-              onDraftChange((prev) => ({
-                ...prev,
-                usageType: val === "USO_INTERNO" || val === "USO_EXTERNO" ? val : "",
-              }));
-            }}
-            className={FIELD_CLASS_NAME}
-          >
-            <option value="">Tipo de Uso</option>
-            <option value="USO_INTERNO">Uso Interno</option>
-            <option value="USO_EXTERNO">Uso Externo</option>
-          </select>
+            )}
+          </Field>
         </div>
-
-        {textInput("dosage", "Dose", "Dose (ex.: 500 mg)")}
-        <select
-          aria-label="Via de administração"
-          value={draft.route}
-          onChange={(event) => {
-            const val = event.target.value;
-            onDraftChange((prev) => ({ ...prev, route: isPrescriptionRoute(val) ? val : "" }));
-          }}
-          className={FIELD_CLASS_NAME}
+        <Button
+          variant="secondary"
+          icon={<StarIcon />}
+          title="Salvar como favorito"
+          loading={savingFavorite}
+          onClick={onSaveFavorite}
         >
-          <option value="">Via de administração</option>
-          {PRESCRIPTION_ROUTES.map((route) => (
-            <option key={route} value={route}>
-              {PRESCRIPTION_ROUTE_LABELS[route]}
-            </option>
-          ))}
-        </select>
+          <span className="sr-only">Salvar como favorito</span>
+        </Button>
+      </div>
 
-        <div className="col-span-2 space-y-1">
-          {textInput("frequency", "Frequência", "Frequência (ex.: 6/6h se dor)")}
-          <div role="group" aria-label="Atalhos de frequência" className="flex flex-wrap gap-1">
-            {PRESCRIPTION_FREQUENCY_SHORTCUTS.map((shortcut) => (
-              <button
-                key={shortcut}
-                type="button"
-                aria-pressed={draft.frequency === shortcut}
-                onClick={() => {
-                  onDraftChange((prev) => ({ ...prev, frequency: shortcut }));
-                }}
-                className={`${SHORTCUT_CLASS_NAME} border-neutral-200 bg-white text-primary-700 hover:bg-primary-50`}
-              >
-                {shortcut}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex gap-1">
-          <select
-            aria-label="Duração"
-            value={draft.durationKind}
-            onChange={(event) => {
-              const val = event.target.value;
-              onDraftChange((prev) => ({ ...prev, durationKind: isDurationKind(val) ? val : "" }));
-            }}
-            className={FIELD_CLASS_NAME}
-          >
-            <option value="">Duração</option>
-            <option value="DAYS">Número de dias</option>
-            <option value="CONTINUOUS">Uso contínuo</option>
-            <option value="AS_NEEDED">Se necessário</option>
-          </select>
-          {draft.durationKind === "DAYS" && (
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={MAX_PRESCRIPTION_DAYS}
-              aria-label="Dias de tratamento"
-              placeholder="Dias"
-              value={draft.durationDays}
+      <div className="grid gap-3 @sm:grid-cols-2">
+        <Field label="Tipo de uso">
+          {(control) => (
+            <select
+              {...control}
+              value={draft.usageType}
               onChange={(event) => {
-                const { value } = event.target;
-                onDraftChange((prev) => ({ ...prev, durationDays: value }));
+                const val = event.target.value;
+                onDraftChange((prev) => ({
+                  ...prev,
+                  usageType: val === "USO_INTERNO" || val === "USO_EXTERNO" ? val : "",
+                }));
               }}
-              className={`${FIELD_CLASS_NAME} w-20!`}
-            />
+            >
+              <option value="">Não informado</option>
+              <option value="USO_INTERNO">Uso interno</option>
+              <option value="USO_EXTERNO">Uso externo</option>
+            </select>
           )}
-        </div>
-        {textInput("quantity", "Quantidade", "Quantidade (ex.: 1 caixa)")}
-        <div className="col-span-2">
-          {textInput(
-            "instructions",
-            "Orientações do medicamento",
-            "Orientações (ex.: Se dor ou febre)",
+        </Field>
+        <Field label="Via de administração">
+          {(control) => (
+            <select
+              {...control}
+              value={draft.route}
+              onChange={(event) => {
+                const val = event.target.value;
+                onDraftChange((prev) => ({ ...prev, route: isPrescriptionRoute(val) ? val : "" }));
+              }}
+            >
+              <option value="">Não informada</option>
+              {PRESCRIPTION_ROUTES.map((route) => (
+                <option key={route} value={route}>
+                  {PRESCRIPTION_ROUTE_LABELS[route]}
+                </option>
+              ))}
+            </select>
           )}
+        </Field>
+        {textField("dosage", "Dose", "500 mg")}
+        {textField("quantity", "Quantidade", "1 caixa")}
+      </div>
+
+      <div className="space-y-2">
+        {textField("frequency", "Frequência", "6/6h se dor")}
+        <div role="group" aria-label="Atalhos de frequência" className="flex flex-wrap gap-1.5">
+          {PRESCRIPTION_FREQUENCY_SHORTCUTS.map((shortcut) => (
+            <button
+              key={shortcut}
+              type="button"
+              aria-pressed={draft.frequency === shortcut}
+              onClick={() => {
+                onDraftChange((prev) => ({ ...prev, frequency: shortcut }));
+              }}
+              className={SHORTCUT_CLASS_NAME}
+            >
+              {shortcut}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={onSubmitItem}
-          className="flex-1 rounded-lg border border-primary-600 bg-white px-3 py-1.5 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50"
-        >
-          {editing ? "Atualizar item" : "+ Adicionar Medicamento"}
-        </button>
-        {editing && (
-          <button
-            type="button"
-            onClick={onCancelEdit}
-            className="rounded-lg px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-100"
-          >
-            Cancelar edição
-          </button>
+      <div className="grid gap-3 @sm:grid-cols-2">
+        <Field label="Duração">
+          {(control) => (
+            <select
+              {...control}
+              value={draft.durationKind}
+              onChange={(event) => {
+                const val = event.target.value;
+                onDraftChange((prev) => ({
+                  ...prev,
+                  durationKind: isDurationKind(val) ? val : "",
+                }));
+              }}
+            >
+              <option value="">Não informada</option>
+              <option value="DAYS">Número de dias</option>
+              <option value="CONTINUOUS">Uso contínuo</option>
+              <option value="AS_NEEDED">Se necessário</option>
+            </select>
+          )}
+        </Field>
+        {draft.durationKind === "DAYS" && (
+          <Field label="Dias de tratamento">
+            {(control) => (
+              <input
+                {...control}
+                className={`${control.className} tabular-nums`}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={MAX_PRESCRIPTION_DAYS}
+                value={draft.durationDays}
+                onChange={(event) => {
+                  const { value } = event.target;
+                  onDraftChange((prev) => ({ ...prev, durationDays: value }));
+                }}
+              />
+            )}
+          </Field>
         )}
       </div>
-    </>
+      {textField("instructions", "Orientações do medicamento", "Se dor ou febre")}
+
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="secondary"
+          icon={editing ? undefined : <PlusIcon />}
+          onClick={onSubmitItem}
+        >
+          {editing ? "Atualizar item" : "Adicionar medicamento"}
+        </Button>
+        {editing && (
+          <Button variant="ghost" onClick={onCancelEdit}>
+            Cancelar edição
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }

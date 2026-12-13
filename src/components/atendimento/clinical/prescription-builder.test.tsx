@@ -162,7 +162,7 @@ async function addMedication(
   const input = screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" });
   await user.clear(input);
   await user.type(input, medication);
-  await user.click(screen.getByRole("button", { name: "+ Adicionar Medicamento" }));
+  await user.click(screen.getByRole("button", { name: "Adicionar medicamento" }));
 }
 
 describe("PrescriptionBuilder", () => {
@@ -190,7 +190,7 @@ describe("PrescriptionBuilder", () => {
     const onSuccess = vi.fn<(message: string | null) => void>();
 
     renderInClinic(<Harness onRepeatBody={onRepeatBody} onSuccess={onSuccess} />);
-    await user.click(await screen.findByRole("button", { name: "Repetir Última Receita" }));
+    await user.click(await screen.findByRole("button", { name: "Repetir última receita" }));
 
     screen.getByText("Medicamentos (2)");
     const list = screen.getByRole("list");
@@ -227,7 +227,7 @@ describe("PrescriptionBuilder", () => {
     const onSuccess = vi.fn<(message: string | null) => void>();
 
     renderInClinic(<Harness onRepeatBody={onRepeatBody} onSuccess={onSuccess} />);
-    await user.click(await screen.findByRole("button", { name: "Repetir Última Receita" }));
+    await user.click(await screen.findByRole("button", { name: "Repetir última receita" }));
 
     screen.getByText("Medicamentos (3)");
     const [first, second, third] = listItems();
@@ -351,7 +351,7 @@ describe("PrescriptionBuilder", () => {
     const [first, second] = listItems();
     expect(first?.textContent).toContain("1. Loratadina 10 mg — 2 comprimidos");
     expect(second?.textContent).toContain("2. Losartana Potássica 50 mg");
-    screen.getByRole("button", { name: "+ Adicionar Medicamento" });
+    screen.getByRole("button", { name: "Adicionar medicamento" });
   });
 
   it("applies my favorite for the medication picked with Enter", async () => {
@@ -470,7 +470,7 @@ describe("PrescriptionBuilder", () => {
     fakeApi([previousPrescription()]);
 
     renderInClinic(<Harness />);
-    await user.click(await screen.findByRole("button", { name: "Repetir Última Receita" }));
+    await user.click(await screen.findByRole("button", { name: "Repetir última receita" }));
     await user.click(
       within(listItems()[1] ?? document.body).getByRole("button", { name: "Editar" }),
     );

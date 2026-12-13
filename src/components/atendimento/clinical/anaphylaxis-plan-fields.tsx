@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { Field } from "@/components/ui/field";
+import { InlineAlert } from "@/components/ui/inline-alert";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { patientAllergyListResponseSchema } from "./api-schemas";
 import type { PatientAllergyDto } from "./api-schemas";
@@ -26,6 +28,7 @@ export function AnaphylaxisPlanFields({
   rescueMedication,
   onRescueMedicationChange,
 }: AnaphylaxisPlanFieldsProps) {
+  const allergensId = useId();
   const [preview, setPreview] = useState<AllergenPreview>({ state: "loading" });
 
   useEffect(() => {
@@ -64,59 +67,53 @@ export function AnaphylaxisPlanFields({
   }, [patientId]);
 
   return (
-    <div className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
-      <div>
-        <p className="mb-1 text-xs font-semibold text-neutral-900">
+    <div className="space-y-4">
+      <section aria-labelledby={allergensId} className="space-y-1">
+        <h4 id={allergensId} className="text-sm font-medium text-neutral-800">
           Alérgenos a evitar (alergias confirmadas)
-        </p>
+        </h4>
         {preview.state === "loading" && (
-          <p className="text-xs text-neutral-900/70">Carregando alergias...</p>
+          <p className="text-sm text-neutral-600">Carregando alergias…</p>
         )}
         {preview.state === "failed" && (
-          <p role="alert" className="text-xs text-danger-800">
-            Não foi possível carregar as alergias do paciente.
-          </p>
+          <InlineAlert tone="error">Não foi possível carregar as alergias do paciente.</InlineAlert>
         )}
         {preview.state === "loaded" && preview.confirmed.length === 0 && (
-          <p role="alert" className="text-xs text-warning-900">
+          <InlineAlert tone="warning">
             Nenhuma alergia confirmada e ativa. Confirme a alergia na lista de alergias antes de
             emitir o plano.
-          </p>
+          </InlineAlert>
         )}
         {preview.state === "loaded" && preview.confirmed.length > 0 && (
-          <ul aria-label="Alérgenos do plano" className="list-disc pl-5 text-xs text-neutral-900">
+          <ul aria-label="Alérgenos do plano" className="list-disc pl-5 text-sm text-neutral-900">
             {preview.confirmed.map((allergy) => (
               <li key={allergy.id}>{allergy.substance}</li>
             ))}
           </ul>
         )}
-        <p className="mt-1 text-xs text-neutral-900/70">
+        <p className="text-xs text-neutral-600">
           Alergias suspeitas não entram no plano. Sinais leves e graves, instruções e SAMU 192 são
           impressos automaticamente.
         </p>
-      </div>
-      <div>
-        <label
-          htmlFor="anaphylaxis-rescue"
-          className="mb-1 block text-xs font-semibold text-neutral-900"
-        >
-          Medicação de resgate *
-        </label>
-        <textarea
-          id="anaphylaxis-rescue"
-          rows={3}
-          required
-          value={rescueMedication}
-          onChange={(event) => {
-            onRescueMedicationChange(event.target.value);
-          }}
-          placeholder="Medicamento, dose, via e quando repetir (ex.: adrenalina autoinjetável IM na face externa da coxa)."
-          className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
-        />
-        <p className="mt-1 text-xs text-neutral-900/70">
-          O autoinjetor continua sendo prescrito em uma receita; o plano apenas o menciona.
-        </p>
-      </div>
+      </section>
+      <Field
+        label="Medicação de resgate"
+        name="rescueMedication"
+        required
+        hint="O autoinjetor continua sendo prescrito em uma receita; o plano apenas o menciona."
+      >
+        {(control) => (
+          <textarea
+            {...control}
+            rows={3}
+            value={rescueMedication}
+            onChange={(event) => {
+              onRescueMedicationChange(event.target.value);
+            }}
+            placeholder="Medicamento, dose, via e quando repetir (ex.: adrenalina autoinjetável IM na face externa da coxa)."
+          />
+        )}
+      </Field>
     </div>
   );
 }

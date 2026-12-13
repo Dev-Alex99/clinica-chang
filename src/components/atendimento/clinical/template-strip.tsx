@@ -1,8 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import type { ClinicalDocumentType, ClinicalTemplateCategory } from "@/db/schema/enums";
+import { ActionMenu } from "@/components/ui/action-menu";
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Field } from "@/components/ui/field";
+import { PencilIcon } from "@/components/ui/icons";
 import {
   INCOMPATIBLE_TEMPLATE_LABEL,
   applicableTemplate,
@@ -71,10 +75,10 @@ interface EditingTemplate {
   readonly replaceContent: boolean;
 }
 
-const chipClass =
-  "inline-flex items-center overflow-hidden rounded-lg border border-primary-300 bg-white text-xs font-semibold text-neutral-900";
-const chipActionClass =
-  "border-l border-neutral-100 px-1.5 py-1 text-neutral-900/60 transition-colors disabled:opacity-50";
+const INPUT_CLASS =
+  "block min-w-0 grow basis-48 rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 " +
+  "placeholder:text-neutral-500 focus-visible:border-primary-600 focus-visible:outline-2 " +
+  "focus-visible:outline-offset-1 focus-visible:outline-accent-600 pointer-coarse:min-h-11";
 
 /** The favorite templates of one document category: apply, save, edit and delete. */
 function CategoryTemplates({
@@ -84,6 +88,7 @@ function CategoryTemplates({
   onError,
   onSuccess,
 }: CategoryTemplatesProps) {
+  const headingId = useId();
   const [templates, setTemplates] = useState<readonly ClinicalTemplateListItemDto[]>([]);
   const [isLoadingTemplates, setIsLoadingTemplates] = useState(false);
   const [showSaveTemplateForm, setShowSaveTemplateForm] = useState(false);
@@ -165,28 +170,29 @@ function CategoryTemplates({
   }
 
   return (
-    <div className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50/80 p-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-bold uppercase tracking-wide text-primary-700">
-          Modelos Favoritos{templates.length > 0 ? ` (${templates.length})` : ""}
-        </span>
-        <span className="flex items-center gap-1.5">
+    <section aria-labelledby={headingId} className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h4 id={headingId} className="text-sm font-medium text-neutral-800">
+          Modelos favoritos{templates.length > 0 ? ` (${templates.length})` : ""}
+        </h4>
+        <span className="flex flex-wrap items-center gap-3">
           <ManageTemplatesLink />
-          <button
-            type="button"
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-expanded={showSaveTemplateForm}
             onClick={() => {
               setShowSaveTemplateForm((prev) => !prev);
               onError(null);
             }}
-            className="rounded-md border border-primary-300 bg-white px-2 py-0.5 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50 hover:text-neutral-900"
           >
-            {showSaveTemplateForm ? "Cancelar" : "Salvar como Modelo"}
-          </button>
+            {showSaveTemplateForm ? "Cancelar" : "Salvar como modelo"}
+          </Button>
         </span>
       </div>
 
       {showSaveTemplateForm && (
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap items-start gap-2">
           <input
             type="text"
             maxLength={160}
@@ -202,78 +208,84 @@ function CategoryTemplates({
                 void handleSaveTemplate();
               }
             }}
-            placeholder="Nome do modelo (ex.: Rinite Alérgica Padrão)"
-            className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
+            placeholder="Rinite alérgica padrão"
+            className={INPUT_CLASS}
           />
-          <button
-            type="button"
-            disabled={isSaving}
+          <Button
+            variant="secondary"
+            loading={isSaving}
             onClick={() => {
               void handleSaveTemplate();
             }}
-            className="shrink-0 rounded-lg bg-primary-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
           >
-            {isSaving ? "Salvando..." : "Salvar"}
-          </button>
+            Salvar
+          </Button>
         </div>
       )}
 
       {editing !== null && (
-        <div className="space-y-1.5 rounded-lg border border-primary-300 bg-white p-2">
-          <input
-            type="text"
-            maxLength={160}
-            value={editing.title}
-            aria-label="Título do modelo"
-            onChange={(event) => {
-              setEditing({ ...editing, title: event.target.value });
-            }}
-            className="w-full rounded-lg border border-neutral-200 px-2.5 py-1 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
-          />
-          <label className="flex items-center gap-1.5 text-xs text-neutral-900">
+        <div className="space-y-2 rounded-md border border-neutral-300 p-3">
+          <Field label="Título do modelo">
+            {(control) => (
+              <input
+                {...control}
+                type="text"
+                maxLength={160}
+                value={editing.title}
+                onChange={(event) => {
+                  setEditing({ ...editing, title: event.target.value });
+                }}
+              />
+            )}
+          </Field>
+          <label className="flex items-center gap-2 text-sm text-neutral-800 pointer-coarse:min-h-11">
             <input
               type="checkbox"
               checked={editing.replaceContent}
               onChange={(event) => {
                 setEditing({ ...editing, replaceContent: event.target.checked });
               }}
+              className="h-4 w-4 shrink-0 accent-primary-600"
             />
             Substituir o conteúdo pelo formulário atual
           </label>
-          <div className="flex justify-end gap-1.5">
-            <button
-              type="button"
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              size="sm"
+              variant="ghost"
               onClick={() => {
                 setEditing(null);
               }}
-              className="rounded-md border border-neutral-300 px-2 py-0.5 text-xs font-semibold text-neutral-900"
             >
               Cancelar
-            </button>
-            <button
-              type="button"
-              disabled={isSaving}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={isSaving}
               onClick={() => {
                 void handleSaveEdit(editing);
               }}
-              className="rounded-md bg-primary-600 px-2 py-0.5 text-xs font-semibold text-white disabled:opacity-60"
             >
               Salvar alterações
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {isLoadingTemplates ? (
-        <p className="text-xs text-neutral-900/65">Carregando modelos...</p>
+        <p className="text-sm text-neutral-600">Carregando modelos…</p>
       ) : templates.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5">
+        <ul className="flex flex-wrap gap-2">
           {templates.map((tpl) => {
             const applicable = applicableTemplate(tpl);
             return (
-              <span key={tpl.id} className={chipClass}>
+              <li
+                key={tpl.id}
+                className="inline-flex max-w-full items-center gap-1 rounded-md border border-neutral-300 bg-white"
+              >
                 {applicable === null ? (
-                  <span className="px-2 py-1 text-warning-800" title={INCOMPATIBLE_TEMPLATE_LABEL}>
+                  <span className="px-2.5 py-1.5 text-sm text-warning-text">
                     {tpl.title} · {INCOMPATIBLE_TEMPLATE_LABEL}
                   </span>
                 ) : (
@@ -283,50 +295,43 @@ function CategoryTemplates({
                       onApply(applicable);
                     }}
                     title={`Aplicar modelo "${tpl.title}"`}
-                    className="px-2 py-1 text-left transition-colors hover:bg-primary-50 hover:text-primary-700"
+                    className="min-w-0 truncate rounded-md px-2.5 py-1.5 text-left text-sm font-medium text-neutral-900 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 pointer-coarse:min-h-11"
                   >
                     {tpl.title}
                   </button>
                 )}
                 {tpl.scope === "CLINIC" && (
-                  <span className="mr-1 rounded bg-primary-50 px-1 text-xs font-bold uppercase text-primary-700">
+                  <span className="mr-1.5 shrink-0 rounded-full border border-neutral-300 bg-neutral-100 px-2 py-0.5 text-xs text-neutral-700">
                     Clínica
                   </span>
                 )}
                 {tpl.canEdit && (
-                  <>
-                    <button
-                      type="button"
-                      aria-label={`Editar modelo ${tpl.title}`}
-                      title="Editar modelo"
-                      onClick={() => {
-                        setEditing({ template: tpl, title: tpl.title, replaceContent: false });
-                      }}
-                      className={`${chipActionClass} hover:bg-primary-50 hover:text-primary-700`}
-                    >
-                      ✎
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Excluir modelo ${tpl.title}`}
-                      title="Excluir modelo"
-                      onClick={() => {
-                        setPendingDeletion(tpl);
-                      }}
-                      className={`${chipActionClass} hover:bg-danger-50 hover:text-danger-700`}
-                    >
-                      ×
-                    </button>
-                  </>
+                  <ActionMenu
+                    label={`Mais ações para o modelo ${tpl.title}`}
+                    items={[
+                      {
+                        label: "Editar",
+                        icon: <PencilIcon />,
+                        onSelect: () => {
+                          setEditing({ template: tpl, title: tpl.title, replaceContent: false });
+                        },
+                      },
+                      {
+                        label: "Excluir",
+                        danger: true,
+                        onSelect: () => {
+                          setPendingDeletion(tpl);
+                        },
+                      },
+                    ]}
+                  />
                 )}
-              </span>
+              </li>
             );
           })}
-        </div>
+        </ul>
       ) : (
-        <p className="text-xs text-neutral-900/65">
-          Nenhum modelo salvo para este tipo de documento.
-        </p>
+        <p className="text-sm text-neutral-600">Nenhum modelo salvo para este tipo de documento.</p>
       )}
 
       {pendingDeletion !== null && (
@@ -343,6 +348,6 @@ function CategoryTemplates({
           }}
         />
       )}
-    </div>
+    </section>
   );
 }

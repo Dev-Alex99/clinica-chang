@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { TemplateStrip } from "./template-strip";
@@ -83,11 +83,20 @@ describe("TemplateStrip", () => {
       "/atendimento/modelos",
     );
     screen.getByText("Clínica");
-    expect(screen.queryByRole("button", { name: "Editar modelo Check-up da clínica" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Mais ações para o modelo Check-up da clínica" }),
+    ).toBeNull();
     expect(screen.queryByRole("button", { name: "Modelo antigo" })).toBeNull();
     screen.getByText("Modelo antigo · Modelo incompatível — edite ou remova");
 
-    await user.click(screen.getByRole("button", { name: "Editar modelo Check-up pessoal" }));
+    await user.click(
+      screen.getByRole("button", { name: "Mais ações para o modelo Check-up pessoal" }),
+    );
+    const menu = screen.getByRole("menu", {
+      name: "Mais ações para o modelo Check-up pessoal",
+      hidden: true,
+    });
+    await user.click(within(menu).getByRole("menuitem", { name: "Editar", hidden: true }));
     const title = screen.getByRole("textbox", { name: "Título do modelo" });
     await user.clear(title);
     await user.type(title, "Check-up anual");

@@ -1,17 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useImperativeHandle, useRef, useState } from "react";
 import type { Ref } from "react";
-import { AutocompleteInput } from "@/components/shared/autocomplete-input";
 import { getTodayBahiaDateString } from "@/components/shared/quick-schedule-modal";
-import { searchExams } from "@/lib/catalogs/br-clinical-catalogs";
-import type { BrExamCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
 import { extractApiErrorMessage } from "./types";
 import { ConsentTermsSection } from "./consent-terms-section";
 import { IssuedDocumentsList } from "./issued-documents-list";
-import { DateField, TimeField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Form } from "@/components/ui/form";
 import type { FormErrors } from "@/components/ui/form";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -19,15 +16,11 @@ import { ultrasoundDocumentPrefill } from "./ultrasound/ultrasound-report-prefil
 import { TemplateStrip } from "./template-strip";
 import type { MedicalDocumentType } from "./template-strip";
 import { useUnsavedWorkGuard } from "@/lib/client/use-unsaved-work-guard";
-import { clinicalDocumentListResponseSchema, UNEXPECTED_RESPONSE_MESSAGE } from "./api-schemas";
 import type { ClinicalDocumentDto, ClinicalTemplateDto } from "./api-schemas";
-import { apiFetch } from "@/lib/client/api-fetch";
 import {
   defaultPrescriptionTitle,
   isDefaultPrescriptionTitle,
-  readOptionalBoolean,
   readOptionalString,
-  readStringArray,
 } from "./prescription-draft";
 import type { PrescriptionCategoryValue } from "./prescription-draft";
 import { PrescriptionBuilder } from "./prescription-builder";
@@ -37,6 +30,11 @@ import { CERTIFICATE_KIND_OPTIONS } from "./certificate-kind-options";
 import type { MedicalCertificateKindValue } from "./certificate-kind-options";
 import { AnaphylaxisPlanFields } from "./anaphylaxis-plan-fields";
 import { MEDICAL_DOC_OPTIONS } from "./medical-document-options";
+import { ExamRequestFields, useExamRequestDraft } from "./exam-request-fields";
+import { MedicalCertificateFields, useMedicalCertificateDraft } from "./medical-certificate-fields";
+import { ReferralFields, useReferralDraft } from "./referral-fields";
+import { UltrasoundReportFields, useUltrasoundReportDraft } from "./ultrasound-report-fields";
+import { useEncounterDocuments } from "./use-encounter-documents";
 
 /** Lets the workspace shortcuts (`Alt+R`, `Alt+E`) start a document of a given type. */
 export interface DocumentsPanelHandle {
@@ -60,6 +58,12 @@ const INITIAL_PRESCRIPTION_STATUS: PrescriptionDraftStatus = {
   documentCount: 0,
 };
 
+function isMedicalDocumentType(value: string): value is MedicalDocumentType {
+  return MEDICAL_DOC_OPTIONS.some((option) => option.value === value);
+}
+
+const CERTIFICATE_TITLES = CERTIFICATE_KIND_OPTIONS.map((option) => option.defaultTitle);
+
 export function DocumentsPanel({
   ref,
   encounterId,
@@ -69,11 +73,15 @@ export function DocumentsPanel({
   onCountChange,
   onDocumentCreated,
 }: DocumentsPanelProps) {
-  const [documents, setDocuments] = useState<readonly ClinicalDocumentDto[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const headingId = useId();
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const {
+    documents,
+    isLoading,
+    reload: loadDocuments,
+  } = useEncounterDocuments(encounterId, setErrorMessage, onCountChange);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const issuance = useDocumentIssuance();
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   // The body's error when the document has nothing to issue, shown by the Form next to it.
   const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -88,44 +96,12 @@ export function DocumentsPanel({
   const [prescriptionStatus, setPrescriptionStatus] = useState<PrescriptionDraftStatus>(
     INITIAL_PRESCRIPTION_STATUS,
   );
-
-  // Exam request structured list
-  const [examsList, setExamsList] = useState<readonly string[]>([]);
-  const [examInput, setExamInput] = useState("");
-
-  // Medical certificate fields (CFM Res. 2.381/2024)
-  const [certificateKind, setCertificateKind] =
-    useState<MedicalCertificateKindValue>("AFASTAMENTO");
-  const [startDate, setStartDate] = useState("");
-  const [daysOff, setDaysOff] = useState("1");
-  const [purpose, setPurpose] = useState("");
-  const [attendanceDate, setAttendanceDate] = useState("");
-  const [startTime, setStartTime] = useState("");
-  const [endTime, setEndTime] = useState("");
-  const [companionName, setCompanionName] = useState("");
-  const [companionCpf, setCompanionCpf] = useState("");
-  const [includeCid10, setIncludeCid10] = useState(false);
-  const [cid10Code, setCid10Code] = useState(primaryCid10Code ?? "");
-
+  const exams = useExamRequestDraft();
+  const certificate = useMedicalCertificateDraft(primaryCid10Code);
+  const referral = useReferralDraft();
+  const ultrasound = useUltrasoundReportDraft();
   // Anaphylaxis action plan: the rescue medication (the allergens come from the chart)
   const [rescueMedication, setRescueMedication] = useState("");
-
-  // Referral fields
-  const [targetSpecialty, setTargetSpecialty] = useState("");
-  const [destination, setDestination] = useState("");
-
-  // Ultrasound report structured fields
-  const [examTitle, setExamTitle] = useState("");
-  const [examDate, setExamDate] = useState("");
-  const [equipment, setEquipment] = useState("");
-  const [clinicalIndication, setClinicalIndication] = useState("");
-  const [technique, setTechnique] = useState("");
-  const [usgFindings, setUsgFindings] = useState<readonly string[]>([]);
-  const [usgFindingInput, setUsgFindingInput] = useState("");
-  const [impression, setImpression] = useState("");
-  const [usgObservations, setUsgObservations] = useState("");
-
-  const examSuggestions = useMemo(() => searchExams(examInput, 10), [examInput]);
 
   const isSubmitBlockedByUnverified =
     documentType === "PRESCRIPTION" && prescriptionStatus.isSubmitBlocked;
@@ -133,80 +109,20 @@ export function DocumentsPanel({
   // A document is never issued automatically, so a half-written one must not be lost silently.
   const hasUnissuedDocument =
     prescriptionStatus.hasUnsavedWork ||
-    examsList.length > 0 ||
-    usgFindings.length > 0 ||
-    [
-      body,
-      examInput,
-      startDate,
-      attendanceDate,
-      startTime,
-      endTime,
-      purpose,
-      companionName,
-      companionCpf,
-      targetSpecialty,
-      destination,
-      examTitle,
-      examDate,
-      equipment,
-      clinicalIndication,
-      technique,
-      usgFindingInput,
-      impression,
-      usgObservations,
-      rescueMedication,
-    ].some((value) => value.trim().length > 0);
+    exams.hasInput ||
+    certificate.hasInput ||
+    referral.hasInput ||
+    ultrasound.hasInput ||
+    body.trim().length > 0 ||
+    rescueMedication.trim().length > 0;
   useUnsavedWorkGuard(hasUnissuedDocument);
-
-  useEffect(() => {
-    if (primaryCid10Code !== null && cid10Code.trim().length === 0) {
-      setCid10Code(primaryCid10Code);
-    }
-  }, [primaryCid10Code, cid10Code]);
-
-  const loadDocuments = useCallback(async (): Promise<void> => {
-    setIsLoading(true);
-    try {
-      const response = await apiFetch(
-        `/api/v1/documents?encounterId=${encodeURIComponent(encounterId)}`,
-        {
-          method: "GET",
-          credentials: "same-origin",
-          cache: "no-store",
-        },
-      );
-      const json: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        setErrorMessage(
-          extractApiErrorMessage(json, "Não foi possível carregar os documentos emitidos."),
-        );
-        return;
-      }
-      const parsed = clinicalDocumentListResponseSchema.safeParse(json);
-      if (!parsed.success) {
-        setErrorMessage(UNEXPECTED_RESPONSE_MESSAGE);
-        return;
-      }
-      setDocuments(parsed.data.data);
-      onCountChange?.(parsed.data.data.length);
-    } catch {
-      setErrorMessage("Erro de comunicação ao listar documentos clínicos.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [encounterId, onCountChange]);
-
-  useEffect(() => {
-    void loadDocuments();
-  }, [loadDocuments]);
 
   function handleSelectType(nextType: MedicalDocumentType): void {
     setDocumentType(nextType);
     if (nextType === "PRESCRIPTION") {
       setTitle(defaultPrescriptionTitle(prescriptionBuilderRef.current?.category() ?? "SIMPLE"));
     } else if (nextType === "MEDICAL_CERTIFICATE") {
-      const kindMeta = CERTIFICATE_KIND_OPTIONS.find((opt) => opt.value === certificateKind);
+      const kindMeta = CERTIFICATE_KIND_OPTIONS.find((opt) => opt.value === certificate.kind);
       setTitle(kindMeta?.defaultTitle ?? "Atestado Médico");
     } else {
       const meta = MEDICAL_DOC_OPTIONS.find((opt) => opt.value === nextType);
@@ -234,55 +150,16 @@ export function DocumentsPanel({
     setBody((prev) => (prev.trim().length === 0 ? previousBody : prev));
   }, []);
 
-  function handleSelectExamFromCatalog(item: BrExamCatalogItem): void {
-    setExamsList((prev) => {
-      const alreadyExists = prev.some(
-        (existing) => existing.trim().toLowerCase() === item.name.trim().toLowerCase(),
-      );
-      return alreadyExists ? prev : [...prev, item.name];
-    });
-    setExamInput("");
-  }
-
+  /** A kind change retitles the certificate unless the doctor wrote their own title. */
   function handleSelectCertificateKind(nextKind: MedicalCertificateKindValue): void {
-    setCertificateKind(nextKind);
-    if (nextKind === "COMPARECIMENTO") {
-      setIncludeCid10(false);
-    }
+    certificate.selectKind(nextKind);
     const kindMeta = CERTIFICATE_KIND_OPTIONS.find((opt) => opt.value === nextKind);
-    const knownDefaultTitles = CERTIFICATE_KIND_OPTIONS.map((opt) => opt.defaultTitle);
     if (
       kindMeta !== undefined &&
-      (title.trim().length === 0 || knownDefaultTitles.includes(title))
+      (title.trim().length === 0 || CERTIFICATE_TITLES.includes(title))
     ) {
       setTitle(kindMeta.defaultTitle);
     }
-  }
-
-  function handleAddExam(): void {
-    const trimmed = examInput.trim();
-    if (trimmed.length === 0) {
-      return;
-    }
-    setExamsList((prev) => [...prev, trimmed]);
-    setExamInput("");
-  }
-
-  function handleRemoveExam(index: number): void {
-    setExamsList((prev) => prev.filter((_, idx) => idx !== index));
-  }
-
-  function handleAddUsgFinding(): void {
-    const trimmed = usgFindingInput.trim();
-    if (trimmed.length === 0) {
-      return;
-    }
-    setUsgFindings((prev) => [...prev, trimmed]);
-    setUsgFindingInput("");
-  }
-
-  function handleRemoveUsgFinding(index: number): void {
-    setUsgFindings((prev) => prev.filter((_, idx) => idx !== index));
   }
 
   function handleApplyTemplate(tpl: ClinicalTemplateDto): void {
@@ -295,91 +172,38 @@ export function DocumentsPanel({
     if (savedBody !== null) {
       setBody(savedBody);
     }
-
     if (documentType === "PRESCRIPTION") {
       prescriptionBuilderRef.current?.applyTemplate(content);
     } else if (documentType === "EXAM_REQUEST") {
-      const exams = readStringArray(content, "exams");
-      if (exams !== null) {
-        setExamsList(exams);
-      }
+      exams.applyTemplate(content);
     } else if (documentType === "MEDICAL_CERTIFICATE") {
-      const savedKind = readOptionalString(content, "certificateKind");
-      if (
-        savedKind === "AFASTAMENTO" ||
-        savedKind === "COMPARECIMENTO" ||
-        savedKind === "ACOMPANHAMENTO" ||
-        savedKind === "SAUDE"
-      ) {
-        setCertificateKind(savedKind);
-      }
-      const savedDaysOff = readOptionalString(content, "daysOff");
-      if (savedDaysOff !== null) {
-        setDaysOff(savedDaysOff);
-      }
-      const savedPurpose = readOptionalString(content, "purpose");
-      if (savedPurpose !== null) {
-        setPurpose(savedPurpose);
-      }
-      const savedIncludeCid = readOptionalBoolean(content, "includeCid10");
-      if (savedIncludeCid !== null) {
-        setIncludeCid10(savedKind === "COMPARECIMENTO" ? false : savedIncludeCid);
-      }
+      certificate.applyTemplate(content);
     } else if (documentType === "ULTRASOUND_REPORT") {
-      const savedExamTitle = readOptionalString(content, "examTitle");
-      if (savedExamTitle !== null) setExamTitle(savedExamTitle);
-      const savedEquipment = readOptionalString(content, "equipment");
-      if (savedEquipment !== null) setEquipment(savedEquipment);
-      const savedInd = readOptionalString(content, "clinicalIndication");
-      if (savedInd !== null) setClinicalIndication(savedInd);
-      const savedTech = readOptionalString(content, "technique");
-      if (savedTech !== null) setTechnique(savedTech);
-      const savedFindings = readStringArray(content, "findings");
-      if (savedFindings !== null) setUsgFindings(savedFindings);
-      const savedImpression = readOptionalString(content, "impression");
-      if (savedImpression !== null) setImpression(savedImpression);
-      const savedObs = readOptionalString(content, "observations");
-      if (savedObs !== null) setUsgObservations(savedObs);
+      ultrasound.applyTemplate(content);
     }
-
     setErrorMessage(null);
     setSuccessMessage(`Modelo "${tpl.title}" aplicado.`);
   }
 
   function buildTemplateContent(): Readonly<Record<string, unknown>> {
-    const content: Record<string, unknown> = {
-      title: title.trim(),
-      body: body.trim(),
-    };
-
+    const common = { title: title.trim(), body: body.trim() };
     if (documentType === "PRESCRIPTION") {
       const prescription = prescriptionBuilderRef.current?.templateContent();
-      if (prescription !== undefined) {
-        content.items = prescription.items;
-        content.prescriptionCategory = prescription.prescriptionCategory;
-        content.continuousUse = prescription.continuousUse;
-      }
-    } else if (documentType === "EXAM_REQUEST") {
-      const examsToSave =
-        examInput.trim().length > 0 ? [...examsList, examInput.trim()] : examsList;
-      content.exams = examsToSave;
-    } else if (documentType === "MEDICAL_CERTIFICATE") {
-      content.certificateKind = certificateKind;
-      content.daysOff = daysOff;
-      content.purpose = purpose.trim();
-      content.includeCid10 = certificateKind === "COMPARECIMENTO" ? false : includeCid10;
-    } else if (documentType === "ULTRASOUND_REPORT") {
-      const findingsToSave =
-        usgFindingInput.trim().length > 0 ? [...usgFindings, usgFindingInput.trim()] : usgFindings;
-      content.examTitle = examTitle.trim();
-      content.equipment = equipment.trim();
-      content.clinicalIndication = clinicalIndication.trim();
-      content.technique = technique.trim();
-      content.findings = findingsToSave;
-      content.impression = impression.trim();
-      content.observations = usgObservations.trim();
+      return prescription === undefined
+        ? common
+        : {
+            ...common,
+            items: prescription.items,
+            prescriptionCategory: prescription.prescriptionCategory,
+            continuousUse: prescription.continuousUse,
+          };
     }
-    return content;
+    if (documentType === "EXAM_REQUEST") return { ...common, exams: exams.effectiveExams() };
+    if (documentType === "MEDICAL_CERTIFICATE") {
+      return { ...common, ...certificate.templateContent() };
+    }
+    if (documentType === "ULTRASOUND_REPORT") return { ...common, ...ultrasound.templateContent() };
+    return common;
   }
 
   async function handleDocumentRevoked(doc: ClinicalDocumentDto): Promise<void> {
@@ -396,19 +220,38 @@ export function DocumentsPanel({
     }
     setDocumentType("ULTRASOUND_REPORT");
     setTitle(prefill.title);
-    setExamTitle(prefill.examTitle);
-    setExamDate(getTodayBahiaDateString());
-    setClinicalIndication(prefill.clinicalIndication);
-    setEquipment(prefill.equipment);
-    setTechnique(prefill.equipment);
-    setUsgFindings(prefill.findings);
-    setImpression(prefill.impression);
-    setUsgObservations(prefill.observations);
+    ultrasound.prefill(prefill, getTodayBahiaDateString());
     // Keep body clean so conclusion/findings are never duplicated in the rendered PDF
     setBody("");
     setErrorMessage(null);
     setSuccessMessage("Dados do laudo de ultrassonografia importados nos campos estruturados.");
   }
+
+  /** The fields only this kind of document carries. */
+  function kindPayload(): Readonly<Record<string, unknown>> {
+    switch (documentType) {
+      case "EXAM_REQUEST": {
+        const list = exams.effectiveExams();
+        return list.length > 0 ? { exams: list } : {};
+      }
+      case "MEDICAL_CERTIFICATE":
+        return certificate.payloadFields();
+      case "ANAPHYLAXIS_ACTION_PLAN":
+        return { rescueMedication: rescueMedication.trim() };
+      case "REFERRAL":
+        return referral.payloadFields();
+      case "ULTRASOUND_REPORT":
+        return ultrasound.payloadFields();
+      case "PRESCRIPTION":
+        return {};
+    }
+  }
+
+  const hasStructuredContent =
+    (documentType === "PRESCRIPTION" && prescriptionStatus.hasUnsavedWork) ||
+    (documentType === "EXAM_REQUEST" && exams.hasStructuredContent) ||
+    (documentType === "ULTRASOUND_REPORT" && ultrasound.hasStructuredContent) ||
+    (documentType === "ANAPHYLAXIS_ACTION_PLAN" && rescueMedication.trim().length > 0);
 
   async function handleSubmit(): Promise<void> {
     setErrorMessage(null);
@@ -416,162 +259,46 @@ export function DocumentsPanel({
     setSuccessMessage(null);
 
     const trimmedBody = body.trim();
-
-    // Auto-include any pending exam input if user clicked Emitir directly
-    const effectiveExams =
-      documentType === "EXAM_REQUEST" && examInput.trim().length > 0
-        ? [...examsList, examInput.trim()]
-        : examsList;
-
-    // Auto-include any pending USG finding if user clicked Emitir directly
-    const effectiveUsgFindings =
-      documentType === "ULTRASOUND_REPORT" && usgFindingInput.trim().length > 0
-        ? [...usgFindings, usgFindingInput.trim()]
-        : usgFindings;
-
-    const hasStructuredContent =
-      (documentType === "PRESCRIPTION" && prescriptionStatus.hasUnsavedWork) ||
-      (documentType === "EXAM_REQUEST" && effectiveExams.length > 0) ||
-      (documentType === "ULTRASOUND_REPORT" &&
-        (effectiveUsgFindings.length > 0 || impression.trim().length > 0)) ||
-      (documentType === "ANAPHYLAXIS_ACTION_PLAN" && rescueMedication.trim().length > 0);
-
     if (trimmedBody.length === 0 && !hasStructuredContent) {
       setFieldErrors({ body: currentOption?.missingContentMessage ?? "Preencha este campo." });
       return;
     }
-
-    if (
-      documentType === "MEDICAL_CERTIFICATE" &&
-      certificateKind !== "COMPARECIMENTO" &&
-      includeCid10 &&
-      cid10Code.trim().length === 0
-    ) {
-      setErrorMessage(
-        "Informe o código CID-10 quando a inclusão estiver autorizada pelo paciente (Resolução CFM nº 2.381/2024).",
-      );
+    const certificateError =
+      documentType === "MEDICAL_CERTIFICATE" ? certificate.validationError() : null;
+    if (certificateError !== null) {
+      setErrorMessage(certificateError);
       return;
     }
-
     if (isSubmitBlockedByUnverified) {
       setErrorMessage(
         "Alergias e medicações não verificadas. Confirme a ciência do aviso antes de emitir.",
       );
       return;
     }
-
     if (!issuance.tryBegin()) {
       return;
     }
     setIsSubmitting(true);
 
     try {
+      const trimmedTitle = title.trim();
       const payload: Record<string, unknown> = {
         encounterId,
         patientId,
         documentType,
         body: trimmedBody,
         releasedForReception,
+        ...(trimmedTitle.length > 0 ? { title: trimmedTitle } : {}),
       };
-
-      const trimmedTitle = title.trim();
-      if (trimmedTitle.length > 0) {
-        payload.title = trimmedTitle;
-      }
-
       if (documentType === "PRESCRIPTION") {
         await prescriptionBuilderRef.current?.issue(payload);
         return;
       }
-
-      payload.idempotencyKey = issuance.key;
-      if (documentType === "EXAM_REQUEST" && effectiveExams.length > 0) {
-        payload.exams = effectiveExams;
-      }
-
-      if (documentType === "MEDICAL_CERTIFICATE") {
-        payload.certificateKind = certificateKind;
-        if (certificateKind === "AFASTAMENTO" || certificateKind === "ACOMPANHAMENTO") {
-          const parsedDays = Number.parseInt(daysOff, 10);
-          if (Number.isFinite(parsedDays) && parsedDays >= 1) {
-            payload.daysOff = parsedDays;
-          }
-          if (startDate.trim().length > 0) {
-            payload.startDate = startDate.trim();
-          }
-        }
-        if (certificateKind === "COMPARECIMENTO" || certificateKind === "ACOMPANHAMENTO") {
-          if (attendanceDate.trim().length > 0) {
-            payload.attendanceDate = attendanceDate.trim();
-          }
-          if (startTime.trim().length > 0) {
-            payload.startTime = startTime.trim();
-          }
-          if (endTime.trim().length > 0) {
-            payload.endTime = endTime.trim();
-          }
-        }
-        if (certificateKind === "ACOMPANHAMENTO") {
-          if (companionName.trim().length > 0) {
-            payload.companionName = companionName.trim();
-          }
-          if (companionCpf.trim().length > 0) {
-            payload.companionCpf = companionCpf.trim();
-          }
-        }
-        if (purpose.trim().length > 0) {
-          payload.purpose = purpose.trim();
-        }
-        if (certificateKind !== "COMPARECIMENTO") {
-          payload.includeCid10 = includeCid10;
-          const trimmedCid = cid10Code.trim().toUpperCase();
-          if (includeCid10 && trimmedCid.length > 0) {
-            payload.cid10Code = trimmedCid;
-          }
-        }
-      }
-
-      if (documentType === "ANAPHYLAXIS_ACTION_PLAN") {
-        payload.rescueMedication = rescueMedication.trim();
-      }
-
-      if (documentType === "REFERRAL") {
-        if (targetSpecialty.trim().length > 0) {
-          payload.targetSpecialty = targetSpecialty.trim();
-        }
-        if (destination.trim().length > 0) {
-          payload.destination = destination.trim();
-        }
-      }
-
-      if (documentType === "ULTRASOUND_REPORT") {
-        if (examTitle.trim().length > 0) {
-          payload.examTitle = examTitle.trim();
-        }
-        if (examDate.trim().length > 0) {
-          payload.examDate = examDate.trim();
-        }
-        if (equipment.trim().length > 0) {
-          payload.equipment = equipment.trim();
-        }
-        if (clinicalIndication.trim().length > 0) {
-          payload.clinicalIndication = clinicalIndication.trim();
-        }
-        if (technique.trim().length > 0) {
-          payload.technique = technique.trim();
-        }
-        if (effectiveUsgFindings.length > 0) {
-          payload.findings = effectiveUsgFindings;
-        }
-        if (impression.trim().length > 0) {
-          payload.impression = impression.trim();
-        }
-        if (usgObservations.trim().length > 0) {
-          payload.observations = usgObservations.trim();
-        }
-      }
-
-      const result = await postDocument(payload);
+      const result = await postDocument({
+        ...payload,
+        idempotencyKey: issuance.key,
+        ...kindPayload(),
+      });
       if (!result.ok) {
         setErrorMessage(
           extractApiErrorMessage(result.json, "Não foi possível emitir o documento."),
@@ -592,27 +319,10 @@ export function DocumentsPanel({
   async function completeIssue(outcome: { readonly documentCount: number }): Promise<void> {
     issuance.rotate();
     setBody("");
-    setExamsList([]);
-    setExamInput("");
-    setStartDate("");
-    setAttendanceDate("");
-    setStartTime("");
-    setEndTime("");
-    setCompanionName("");
-    setCompanionCpf("");
-    setPurpose("");
-    setTargetSpecialty("");
-    setDestination("");
-    setIncludeCid10(false);
-    setExamTitle("");
-    setExamDate("");
-    setEquipment("");
-    setClinicalIndication("");
-    setTechnique("");
-    setUsgFindings([]);
-    setUsgFindingInput("");
-    setImpression("");
-    setUsgObservations("");
+    exams.reset();
+    certificate.reset();
+    referral.reset();
+    ultrasound.reset();
     setRescueMedication("");
     setSuccessMessage(
       documentType === "EXAM_REQUEST"
@@ -629,77 +339,59 @@ export function DocumentsPanel({
   const isBodyRequired =
     documentType === "MEDICAL_CERTIFICATE" ||
     documentType === "REFERRAL" ||
-    (documentType === "PRESCRIPTION" && !prescriptionStatus.hasUnsavedWork) ||
-    (documentType === "EXAM_REQUEST" && examsList.length === 0 && examInput.trim().length === 0) ||
-    (documentType === "ULTRASOUND_REPORT" &&
-      usgFindings.length === 0 &&
-      usgFindingInput.trim().length === 0 &&
-      impression.trim().length === 0);
+    (documentType !== "ANAPHYLAXIS_ACTION_PLAN" && !hasStructuredContent);
 
   return (
-    <div className="space-y-4 p-4">
-      {/* Issue Document Form */}
-      <section>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-neutral-900">Novo documento</h3>
+    <div className="space-y-6 p-4">
+      <section aria-labelledby={headingId} className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id={headingId} className="text-base font-semibold text-neutral-900">
+            Novo documento
+          </h3>
           {specialtyPayload.specialty === "ULTRASSONOGRAFIA" && (
             <Button size="sm" variant="secondary" onClick={handlePrefillFromUltrasound}>
-              Importar Laudo USG
+              Importar laudo USG
             </Button>
           )}
         </div>
 
-        {errorMessage !== null && (
-          <div className="mb-3">
-            <InlineAlert tone="error">{errorMessage}</InlineAlert>
-          </div>
-        )}
+        {errorMessage !== null && <InlineAlert tone="error">{errorMessage}</InlineAlert>}
+        {successMessage !== null && <InlineAlert tone="success">{successMessage}</InlineAlert>}
 
-        {successMessage !== null && (
-          <div className="mb-3">
-            <InlineAlert tone="success">{successMessage}</InlineAlert>
-          </div>
-        )}
-
-        <Form errors={fieldErrors} onSubmit={handleSubmit} className="space-y-3">
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <div>
-              <label htmlFor="doc-type" className="mb-1 block text-sm font-medium text-neutral-800">
-                Tipo de Documento
-              </label>
-              <select
-                id="doc-type"
-                value={documentType}
-                onChange={(event) => {
-                  handleSelectType(event.target.value as MedicalDocumentType);
-                }}
-                className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
-              >
-                {MEDICAL_DOC_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="doc-title"
-                className="mb-1 block text-sm font-medium text-neutral-800"
-              >
-                Título no Cabeçalho
-              </label>
-              <input
-                id="doc-title"
-                type="text"
-                value={title}
-                onChange={(event) => {
-                  setTitle(event.target.value);
-                }}
-                placeholder="Título do documento"
-                className="w-full rounded-lg border border-neutral-200 px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
-              />
+        <Form errors={fieldErrors} onSubmit={handleSubmit} className="space-y-5">
+          <div className="@container">
+            <div className="grid gap-3 @sm:grid-cols-2">
+              <Field label="Tipo de documento" name="documentType">
+                {(control) => (
+                  <select
+                    {...control}
+                    value={documentType}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      if (isMedicalDocumentType(next)) handleSelectType(next);
+                    }}
+                  >
+                    {MEDICAL_DOC_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+              <Field label="Título no cabeçalho">
+                {(control) => (
+                  <input
+                    {...control}
+                    type="text"
+                    value={title}
+                    onChange={(event) => {
+                      setTitle(event.target.value);
+                    }}
+                    placeholder="Título do documento"
+                  />
+                )}
+              </Field>
             </div>
           </div>
 
@@ -735,560 +427,59 @@ export function DocumentsPanel({
               onRescueMedicationChange={setRescueMedication}
             />
           )}
-
-          {/* EXAM_REQUEST: Structured exam list builder */}
-          {documentType === "EXAM_REQUEST" && (
-            <div className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
-              <span className="block text-xs font-semibold text-primary-700">
-                Exames Solicitados ({examsList.length})
-              </span>
-
-              {examsList.length > 0 && (
-                <ul className="space-y-1">
-                  {examsList.map((exam, index) => (
-                    <li
-                      key={`${exam}-${index}`}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
-                    >
-                      <span className="truncate font-medium">
-                        {index + 1}. {exam}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleRemoveExam(index);
-                        }}
-                        className="shrink-0 text-xs font-semibold text-danger-700 hover:underline"
-                      >
-                        Remover
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              <div className="flex gap-1.5">
-                <div className="min-w-0 flex-1">
-                  <AutocompleteInput<BrExamCatalogItem>
-                    value={examInput}
-                    onChange={setExamInput}
-                    items={examSuggestions}
-                    onSelect={handleSelectExamFromCatalog}
-                    getSearchText={(item) => item.category}
-                    placeholder="Buscar exame (ex.: Hemograma, TSH, Glicemia...)"
-                    ariaLabel="Buscar exame no catálogo"
-                    className="px-2.5! py-1.5! pr-8! text-xs!"
-                    renderOption={(item) => (
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-xs font-medium text-neutral-900">
-                          {item.name}
-                        </span>
-                        <span className="shrink-0 rounded-full border border-primary-300 bg-primary-50 px-1.5 py-0.5 text-xs font-semibold text-primary-700">
-                          {item.category}
-                        </span>
-                      </div>
-                    )}
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={handleAddExam}
-                  className="shrink-0 rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-700"
-                >
-                  + Exame
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* MEDICAL_CERTIFICATE: CFM Res. 2.381/2024 subtype, dates, companion, CID-10 auth */}
+          {documentType === "EXAM_REQUEST" && <ExamRequestFields draft={exams} />}
           {documentType === "MEDICAL_CERTIFICATE" && (
-            <div className="space-y-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
-              <div>
-                <label
-                  htmlFor="cert-kind"
-                  className="mb-1 block text-sm font-medium text-neutral-800"
-                >
-                  Tipo de Atestado / Declaração (CFM Res. 2.381/2024)
-                </label>
-                <select
-                  id="cert-kind"
-                  value={certificateKind}
-                  onChange={(event) => {
-                    handleSelectCertificateKind(event.target.value as MedicalCertificateKindValue);
-                  }}
-                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
-                >
-                  {CERTIFICATE_KIND_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {(certificateKind === "AFASTAMENTO" || certificateKind === "ACOMPANHAMENTO") && (
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label
-                      htmlFor="cert-start-date"
-                      className="mb-1 block text-sm font-medium text-neutral-800"
-                    >
-                      Data de Início
-                    </label>
-                    <DateField
-                      id="cert-start-date"
-                      value={startDate}
-                      onValueChange={setStartDate}
-                      className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="cert-days-off"
-                      className="mb-1 block text-sm font-medium text-neutral-800"
-                    >
-                      Dias de Afastamento
-                    </label>
-                    <input
-                      id="cert-days-off"
-                      type="number"
-                      min={1}
-                      max={365}
-                      value={daysOff}
-                      onChange={(event) => {
-                        setDaysOff(event.target.value);
-                      }}
-                      className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs tabular-nums text-neutral-900"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {(certificateKind === "COMPARECIMENTO" || certificateKind === "ACOMPANHAMENTO") && (
-                <div className="grid grid-cols-3 gap-2">
-                  <div>
-                    <label
-                      htmlFor="cert-attendance-date"
-                      className="mb-1 block text-sm font-medium text-neutral-800"
-                    >
-                      Data Atendimento
-                    </label>
-                    <DateField
-                      id="cert-attendance-date"
-                      value={attendanceDate}
-                      onValueChange={setAttendanceDate}
-                      className="w-full rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-xs text-neutral-900"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="cert-start-time"
-                      className="mb-1 block text-sm font-medium text-neutral-800"
-                    >
-                      Horário Início
-                    </label>
-                    <TimeField
-                      id="cert-start-time"
-                      value={startTime}
-                      onValueChange={setStartTime}
-                      className="w-full rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-xs tabular-nums text-neutral-900"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="cert-end-time"
-                      className="mb-1 block text-sm font-medium text-neutral-800"
-                    >
-                      Horário Fim
-                    </label>
-                    <TimeField
-                      id="cert-end-time"
-                      value={endTime}
-                      onValueChange={setEndTime}
-                      className="w-full rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-xs tabular-nums text-neutral-900"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {certificateKind === "ACOMPANHAMENTO" && (
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label
-                      htmlFor="cert-companion-name"
-                      className="mb-1 block text-sm font-medium text-neutral-800"
-                    >
-                      Nome do Acompanhante
-                    </label>
-                    <input
-                      id="cert-companion-name"
-                      type="text"
-                      value={companionName}
-                      onChange={(event) => {
-                        setCompanionName(event.target.value);
-                      }}
-                      placeholder="Nome completo"
-                      className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="cert-companion-cpf"
-                      className="mb-1 block text-sm font-medium text-neutral-800"
-                    >
-                      CPF do Acompanhante
-                    </label>
-                    <input
-                      id="cert-companion-cpf"
-                      type="text"
-                      value={companionCpf}
-                      onChange={(event) => {
-                        setCompanionCpf(event.target.value);
-                      }}
-                      placeholder="000.000.000-00"
-                      className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 font-mono text-xs text-neutral-900"
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <label
-                  htmlFor="cert-purpose"
-                  className="mb-1 block text-sm font-medium text-neutral-800"
-                >
-                  Finalidade
-                </label>
-                <input
-                  id="cert-purpose"
-                  type="text"
-                  value={purpose}
-                  onChange={(event) => {
-                    setPurpose(event.target.value);
-                  }}
-                  placeholder="Ex.: Afastamento laboral / escolar / comparecimento"
-                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
-                />
-              </div>
-
-              {certificateKind !== "COMPARECIMENTO" && (
-                <>
-                  <label className="flex items-start gap-2 text-xs font-semibold text-neutral-900">
-                    <input
-                      type="checkbox"
-                      checked={includeCid10}
-                      onChange={(event) => {
-                        setIncludeCid10(event.target.checked);
-                      }}
-                      className="mt-0.5 h-4 w-4 shrink-0 accent-primary-600"
-                    />
-                    <span>
-                      Incluir CID-10 com autorização expressa do paciente (Res. CFM nº 2.381/2024)
-                    </span>
-                  </label>
-
-                  {includeCid10 && (
-                    <div>
-                      <label
-                        htmlFor="cert-cid10"
-                        className="mb-1 block text-sm font-medium text-neutral-800"
-                      >
-                        Código CID-10 *
-                      </label>
-                      <input
-                        id="cert-cid10"
-                        type="text"
-                        required
-                        value={cid10Code}
-                        onChange={(event) => {
-                          setCid10Code(event.target.value.toUpperCase());
-                        }}
-                        placeholder="Ex.: J06.9"
-                        className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 font-mono text-xs uppercase text-neutral-900"
-                      />
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-
-          {/* REFERRAL: Target specialty + destination */}
-          {documentType === "REFERRAL" && (
-            <div className="grid gap-2 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
-              <div>
-                <label
-                  htmlFor="ref-specialty"
-                  className="mb-1 block text-sm font-medium text-neutral-800"
-                >
-                  Especialidade de Destino
-                </label>
-                <input
-                  id="ref-specialty"
-                  type="text"
-                  value={targetSpecialty}
-                  onChange={(event) => {
-                    setTargetSpecialty(event.target.value);
-                  }}
-                  placeholder="Ex.: Cardiologia"
-                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="ref-destination"
-                  className="mb-1 block text-sm font-medium text-neutral-800"
-                >
-                  Local / Profissional de Destino
-                </label>
-                <input
-                  id="ref-destination"
-                  type="text"
-                  value={destination}
-                  onChange={(event) => {
-                    setDestination(event.target.value);
-                  }}
-                  placeholder="Ex.: Ambulatório de Especialidades / Dr(a)..."
-                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* ULTRASOUND_REPORT: Structured report fields */}
-          {documentType === "ULTRASOUND_REPORT" && (
-            <div className="space-y-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
-              <div>
-                <label
-                  htmlFor="usg-exam-title"
-                  className="mb-1 block text-sm font-medium text-neutral-800"
-                >
-                  Exame Realizado
-                </label>
-                <input
-                  id="usg-exam-title"
-                  type="text"
-                  value={examTitle}
-                  onChange={(event) => {
-                    setExamTitle(event.target.value);
-                  }}
-                  placeholder="Ex.: Ultrassonografia de Abdome Total"
-                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label
-                    htmlFor="usg-exam-date"
-                    className="mb-1 block text-sm font-medium text-neutral-800"
-                  >
-                    Data do Exame
-                  </label>
-                  <DateField
-                    id="usg-exam-date"
-                    value={examDate}
-                    onValueChange={setExamDate}
-                    className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="usg-equipment"
-                    className="mb-1 block text-sm font-medium text-neutral-800"
-                  >
-                    Equipamento
-                  </label>
-                  <input
-                    id="usg-equipment"
-                    type="text"
-                    value={equipment}
-                    onChange={(event) => {
-                      setEquipment(event.target.value);
-                    }}
-                    placeholder="Ex.: GE Logiq / Transdutor convexo"
-                    className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="usg-indication"
-                  className="mb-1 block text-sm font-medium text-neutral-800"
-                >
-                  Indicação Clínica
-                </label>
-                <input
-                  id="usg-indication"
-                  type="text"
-                  value={clinicalIndication}
-                  onChange={(event) => {
-                    setClinicalIndication(event.target.value);
-                  }}
-                  placeholder="Ex.: Dor em hipocôndrio direito"
-                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="usg-technique"
-                  className="mb-1 block text-sm font-medium text-neutral-800"
-                >
-                  Técnica / Equipamento
-                </label>
-                <input
-                  id="usg-technique"
-                  type="text"
-                  value={technique}
-                  onChange={(event) => {
-                    setTechnique(event.target.value);
-                  }}
-                  placeholder="Ex.: Transdutor convexo 3,5 MHz"
-                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
-                />
-              </div>
-
-              <div>
-                <span className="mb-1 block text-sm font-medium text-neutral-800">
-                  Achados Estruturados ({usgFindings.length})
-                </span>
-                {usgFindings.length > 0 && (
-                  <ul className="mb-1.5 space-y-1">
-                    {usgFindings.map((finding, index) => (
-                      <li
-                        key={`usg-finding-${index}`}
-                        className="flex items-start justify-between gap-2 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
-                      >
-                        <span className="leading-snug">{finding}</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            handleRemoveUsgFinding(index);
-                          }}
-                          className="shrink-0 font-semibold text-danger-700 hover:underline"
-                        >
-                          Remover
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <div className="flex gap-1.5">
-                  <input
-                    type="text"
-                    value={usgFindingInput}
-                    onChange={(event) => {
-                      setUsgFindingInput(event.target.value);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        handleAddUsgFinding();
-                      }
-                    }}
-                    placeholder="Ex.: Fígado: dimensões e ecotextura normais"
-                    className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddUsgFinding}
-                    className="shrink-0 rounded-lg bg-primary-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-primary-700"
-                  >
-                    + Achado
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="usg-impression"
-                  className="mb-1 block text-sm font-medium text-neutral-800"
-                >
-                  Impressão Diagnóstica / Conclusão
-                </label>
-                <textarea
-                  id="usg-impression"
-                  rows={2}
-                  value={impression}
-                  onChange={(event) => {
-                    setImpression(event.target.value);
-                  }}
-                  placeholder="Conclusão diagnóstica do exame..."
-                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="usg-observations"
-                  className="mb-1 block text-sm font-medium text-neutral-800"
-                >
-                  Recomendações / Observações
-                </label>
-                <input
-                  id="usg-observations"
-                  type="text"
-                  value={usgObservations}
-                  onChange={(event) => {
-                    setUsgObservations(event.target.value);
-                  }}
-                  placeholder="Correlação clínica, seguimento..."
-                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
-                />
-              </div>
-            </div>
-          )}
-
-          <div>
-            <label htmlFor="doc-body" className="mb-1 block text-sm font-medium text-neutral-800">
-              {currentOption?.bodyLabel ?? "Conteúdo do Documento"}
-            </label>
-            <textarea
-              id="doc-body"
-              rows={documentType === "PRESCRIPTION" || documentType === "ULTRASOUND_REPORT" ? 3 : 4}
-              name="body"
-              aria-required={isBodyRequired}
-              aria-invalid={fieldErrors.body === undefined ? undefined : true}
-              value={body}
-              onChange={(event) => {
-                setBody(event.target.value);
-              }}
-              placeholder={currentOption?.bodyPlaceholder ?? "Digite o conteúdo do documento..."}
-              className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
+            <MedicalCertificateFields
+              draft={certificate}
+              onKindChange={handleSelectCertificateKind}
             />
-          </div>
+          )}
+          {documentType === "REFERRAL" && <ReferralFields draft={referral} />}
+          {documentType === "ULTRASOUND_REPORT" && <UltrasoundReportFields draft={ultrasound} />}
 
-          <label className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-primary-50/60 px-3 py-2 text-xs font-semibold text-neutral-900">
-            <input
-              type="checkbox"
-              checked={releasedForReception}
-              onChange={(event) => {
-                setReleasedForReception(event.target.checked);
-              }}
-              className="h-4 w-4 accent-primary-600"
-            />
-            <span>Liberar para impressão na recepção</span>
-          </label>
+          <Field label={currentOption?.bodyLabel ?? "Conteúdo do documento"} name="body">
+            {(control) => (
+              <textarea
+                {...control}
+                rows={
+                  documentType === "PRESCRIPTION" || documentType === "ULTRASOUND_REPORT" ? 3 : 4
+                }
+                aria-required={isBodyRequired}
+                value={body}
+                onChange={(event) => {
+                  setBody(event.target.value);
+                }}
+                placeholder={currentOption?.bodyPlaceholder ?? "Digite o conteúdo do documento…"}
+              />
+            )}
+          </Field>
 
           {/* The form's one action; Ctrl+Enter submits it from the prescription builder. */}
-          <div className="flex justify-end">
-            <Button
-              type="submit"
-              variant="primary"
-              loading={isSubmitting}
-              disabled={isSubmitBlockedByUnverified}
-              aria-keyshortcuts={documentType === "PRESCRIPTION" ? "Control+Enter" : undefined}
-            >
-              {isSubmitting
-                ? "Emitindo PDF..."
-                : documentType === "PRESCRIPTION" && prescriptionStatus.documentCount > 1
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-4">
+            <label className="flex items-center gap-2 text-sm text-neutral-800 pointer-coarse:min-h-11">
+              <input
+                type="checkbox"
+                checked={releasedForReception}
+                onChange={(event) => {
+                  setReleasedForReception(event.target.checked);
+                }}
+                className="h-4 w-4 shrink-0 accent-primary-600"
+              />
+              Liberar para impressão na recepção
+            </label>
+            <div className="ml-auto">
+              <Button
+                type="submit"
+                variant="primary"
+                loading={isSubmitting}
+                disabled={isSubmitBlockedByUnverified}
+                aria-keyshortcuts={documentType === "PRESCRIPTION" ? "Control+Enter" : undefined}
+              >
+                {documentType === "PRESCRIPTION" && prescriptionStatus.documentCount > 1
                   ? "Emitir receitas"
-                  : "Emitir Documento (PDF)"}
-            </Button>
+                  : "Emitir documento (PDF)"}
+              </Button>
+            </div>
           </div>
         </Form>
       </section>

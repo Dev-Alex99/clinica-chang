@@ -1,6 +1,7 @@
 "use client";
 
 import { durationText, PRESCRIPTION_ROUTE_LABELS } from "@/lib/documents/prescription-posology";
+import { Button } from "@/components/ui/button";
 import type { PrescriptionItemDraft } from "./prescription-draft";
 
 interface PrescriptionItemListProps {
@@ -42,53 +43,51 @@ export function PrescriptionItemList({
     return null;
   }
   return (
-    <ul className="space-y-1.5">
+    <ol className="divide-y divide-neutral-200 rounded-md border border-neutral-200">
       {items.map((item, index) => {
         const posology = posologyLine(item);
         return (
           <li
             key={`${item.medication}-${index}`}
-            className={`flex items-start justify-between gap-2 rounded-lg border bg-white px-2.5 py-2 text-xs ${
-              editingIndex === index
-                ? "border-primary-600 ring-2 ring-accent"
-                : "border-neutral-200"
-            }`}
+            aria-current={editingIndex === index ? "true" : undefined}
+            className="flex items-start justify-between gap-2 py-2 pr-1 pl-3 text-sm aria-[current=true]:bg-primary-50"
           >
             <div className="min-w-0">
-              <p className="font-semibold text-neutral-900">
-                {index + 1}. {usageTypePrefix(item)}
+              <p className="font-medium text-neutral-900">
+                <span className="text-neutral-600 tabular-nums">{index + 1}.</span>{" "}
+                {usageTypePrefix(item)}
                 {item.medication}
                 {item.dosage !== undefined ? ` — ${item.dosage}` : ""}
                 {item.quantity !== undefined ? ` (${item.quantity})` : ""}
               </p>
-              {posology.length > 0 && <p className="mt-0.5 text-xs text-neutral-600">{posology}</p>}
+              {posology.length > 0 && <p className="mt-0.5 text-xs text-neutral-700">{posology}</p>}
               {item.instructions !== undefined && (
-                <p className="mt-0.5 text-xs text-neutral-500">{item.instructions}</p>
+                <p className="mt-0.5 text-xs text-neutral-600">{item.instructions}</p>
               )}
             </div>
             <div className="flex shrink-0 gap-1">
-              <button
-                type="button"
+              <Button
+                size="sm"
+                variant="ghost"
                 onClick={() => {
                   onEdit(index);
                 }}
-                className="rounded px-1.5 py-0.5 text-xs font-semibold text-primary-700 hover:bg-primary-50"
               >
                 Editar
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
                 onClick={() => {
                   onRemove(index);
                 }}
-                className="rounded px-1.5 py-0.5 text-xs font-semibold text-danger-700 hover:bg-danger-50"
               >
                 Remover
-              </button>
+              </Button>
             </div>
           </li>
         );
       })}
-    </ul>
+    </ol>
   );
 }

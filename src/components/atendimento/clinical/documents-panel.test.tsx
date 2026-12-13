@@ -145,8 +145,8 @@ describe("DocumentsPanel", () => {
       screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" }),
       "Amoxicilina 500 mg",
     );
-    await user.click(screen.getByRole("button", { name: "+ Adicionar Medicamento" }));
-    await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
+    await user.click(screen.getByRole("button", { name: "Adicionar medicamento" }));
+    await user.click(screen.getByRole("button", { name: "Emitir documento (PDF)" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Alertas críticos de segurança" });
     within(dialog).getByText(criticalAlert.titlePt);
@@ -216,7 +216,7 @@ describe("DocumentsPanel", () => {
       const input = screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" });
       await user.clear(input);
       await user.type(input, medication);
-      await user.click(screen.getByRole("button", { name: "+ Adicionar Medicamento" }));
+      await user.click(screen.getByRole("button", { name: "Adicionar medicamento" }));
     }
 
     function idempotencyKeyOf(body: unknown): unknown {
@@ -241,7 +241,7 @@ describe("DocumentsPanel", () => {
       await addMedication(user, CLONAZEPAM);
       const alert = screen.getByRole("region", { name: "Receita bloqueada pela Portaria 344" });
       within(alert).getByText(message);
-      await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
+      await user.click(screen.getByRole("button", { name: "Emitir documento (PDF)" }));
       await screen.findByText(
         "Há medicamentos que exigem talonário próprio. Registre-os e retire-os da receita para emitir.",
       );
@@ -316,7 +316,7 @@ describe("DocumentsPanel", () => {
       await screen.findByText("Documento emitido com sucesso e disponível em PDF.");
 
       await addMedication(user, DIPYRONE);
-      await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
+      await user.click(screen.getByRole("button", { name: "Emitir documento (PDF)" }));
       await vi.waitFor(() => expect(pending).toHaveLength(2));
       const secondKey = idempotencyKeyOf(requests[1]?.body);
       expect(secondKey).toMatch(/^[0-9a-f-]{36}$/);
@@ -382,15 +382,22 @@ function fakeTemplatesApi(): string[] {
   return deletions;
 }
 
+/** Opens a favorite template's "Mais ações" menu and chooses `action`. */
+async function chooseTemplateAction(title: string, action: string): Promise<void> {
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole("button", { name: `Mais ações para o modelo ${title}` }),
+  );
+  await user.click(screen.getByRole("menuitem", { name: action, hidden: true }));
+}
+
 describe("DocumentsPanel favorite templates", () => {
   it("does not delete a favorite template when the doctor cancels the confirmation", async () => {
     const user = userEvent.setup();
     const deletions = fakeTemplatesApi();
 
     renderPanel();
-    await user.click(
-      await screen.findByRole("button", { name: "Excluir modelo Rinite Alérgica Padrão" }),
-    );
+    await chooseTemplateAction("Rinite Alérgica Padrão", "Excluir");
     const dialog = screen.getByRole("dialog", {
       name: 'Excluir o modelo "Rinite Alérgica Padrão"?',
     });
@@ -399,7 +406,7 @@ describe("DocumentsPanel favorite templates", () => {
 
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(deletions).toEqual([]);
-    screen.getByRole("button", { name: "Excluir modelo Rinite Alérgica Padrão" });
+    screen.getByRole("button", { name: "Mais ações para o modelo Rinite Alérgica Padrão" });
   });
 
   it("deletes the favorite template once the doctor confirms", async () => {
@@ -407,9 +414,7 @@ describe("DocumentsPanel favorite templates", () => {
     const deletions = fakeTemplatesApi();
 
     renderPanel();
-    await user.click(
-      await screen.findByRole("button", { name: "Excluir modelo Rinite Alérgica Padrão" }),
-    );
+    await chooseTemplateAction("Rinite Alérgica Padrão", "Excluir");
     const dialog = screen.getByRole("dialog", {
       name: 'Excluir o modelo "Rinite Alérgica Padrão"?',
     });
@@ -429,7 +434,7 @@ function dispatchBeforeUnload(): Event {
 async function addMedication(name: string): Promise<void> {
   const user = userEvent.setup();
   await user.type(screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" }), name);
-  await user.click(screen.getByRole("button", { name: "+ Adicionar Medicamento" }));
+  await user.click(screen.getByRole("button", { name: "Adicionar medicamento" }));
 }
 
 describe("DocumentsPanel unsaved work", () => {
@@ -454,14 +459,16 @@ describe("DocumentsPanel unsaved work", () => {
 
     renderPanel();
     await screen.findByText("Emitidos neste atendimento (0)");
-    await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
+    await user.click(screen.getByRole("button", { name: "Emitir documento (PDF)" }));
 
     const body = screen.getByRole("textbox", {
-      name: "Orientações Gerais (obrigatórias sem medicamentos)",
+      name: "Orientações gerais (obrigatórias sem medicamentos)",
     });
-    expect(
-      screen.getByText(/Adicione ao menos um medicamento ou escreva as orientações gerais\./),
-    ).toBeDefined();
+    // Next to the field (and in the form's summary at the top).
+    const errorId = body.getAttribute("aria-describedby") ?? "";
+    expect(document.getElementById(errorId)?.textContent).toBe(
+      "Adicione ao menos um medicamento ou escreva as orientações gerais.",
+    );
     expect(body.getAttribute("aria-invalid")).toBe("true");
     await vi.waitFor(() => {
       expect(document.activeElement).toBe(body);
@@ -477,7 +484,7 @@ describe("DocumentsPanel unsaved work", () => {
 
     renderPanel();
     await user.type(
-      screen.getByRole("textbox", { name: "Orientações Gerais (obrigatórias sem medicamentos)" }),
+      screen.getByRole("textbox", { name: "Orientações gerais (obrigatórias sem medicamentos)" }),
       "Repouso relativo.",
     );
 
@@ -503,7 +510,7 @@ describe("DocumentsPanel unsaved work", () => {
     await addMedication("Amoxicilina 500 mg");
     expect(hasUnsavedWork()).toBe(true);
 
-    await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
+    await user.click(screen.getByRole("button", { name: "Emitir documento (PDF)" }));
 
     await screen.findByText("Documento emitido com sucesso e disponível em PDF.");
     expect(hasUnsavedWork()).toBe(false);

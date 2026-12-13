@@ -70,7 +70,7 @@ async function openSection(): Promise<void> {
       specialty="ALERGOLOGIA"
     />,
   );
-  await userEvent.click(await screen.findByRole("button", { name: /Termos de Consentimento/ }));
+  await userEvent.click(await screen.findByRole("button", { name: /Termos de consentimento/ }));
   await screen.findByText("Bloqueado (identidade não confirmada)");
 }
 

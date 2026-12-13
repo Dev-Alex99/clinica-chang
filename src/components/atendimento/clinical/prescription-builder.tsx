@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useState } from "react";
 import type { KeyboardEvent, Ref } from "react";
 import { createPortal } from "react-dom";
+import { Button } from "@/components/ui/button";
 import type { BrMedicationCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 import {
   fetchPatientSafetyContext,
@@ -496,22 +497,13 @@ export function PrescriptionBuilder({
   return (
     <>
       {active && (
-        <div
-          onKeyDown={handleKeyDown}
-          className="space-y-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-3"
-        >
+        <div onKeyDown={handleKeyDown} className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-primary-700">
-              Medicamentos ({items.length})
-            </span>
+            <h4 className="text-sm font-medium text-neutral-800">Medicamentos ({items.length})</h4>
             {lastPrescription !== null && (
-              <button
-                type="button"
-                onClick={handleRepeatLastPrescription}
-                className="rounded-lg border border-primary-300 bg-white px-2.5 py-0.5 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50 hover:text-neutral-900"
-              >
-                Repetir Última Receita
-              </button>
+              <Button size="sm" variant="ghost" onClick={handleRepeatLastPrescription}>
+                Repetir última receita
+              </Button>
             )}
           </div>
 
