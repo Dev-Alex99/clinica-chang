@@ -98,7 +98,7 @@ export const clinicProfileSchema = z.object({
     .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Slug: lowercase letters, digits and single hyphens."),
   displayName: z.string().trim().min(3).max(120),
   legalName: z.string().trim().min(3).max(200),
-  cnpj: z.string().trim().refine(isValidCnpj, "CNPJ inválido.").transform(formatCnpj),
+  cnpj: z.string().trim().refine(isValidCnpj, "Invalid CNPJ.").transform(formatCnpj),
   cnes: z
     .string()
     .trim()

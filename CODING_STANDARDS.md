@@ -19,6 +19,7 @@ Para evitar ambigüedad entre capas técnicas, regulatorias y de negocio, se apl
 ### Reglas prácticas de idioma
 - **Nunca** mezclar nombres de columnas o variables en portugués/español dentro del código TypeScript o SQL (usar `appointment_date`, no `data_consulta`; usar `medical_license_number`, no `numero_crm`, salvo acrónimos oficiales en tipos de consejo como `councilType: 'CRM' | 'CRP'`).
 - Todas las cadenas visibles al usuario final en `pt-BR` deben vivir en constantes/diccionarios de UI claros y coherentes con la terminología clínica brasileña.
+- Las CLI de operador (`src/cli/**`, p. ej. `clinic-admin` y `documents-maintenance`) no son UI del usuario final: las usa el equipo de plataforma por `docker exec`, así que su uso, su salida y sus errores van en **inglés**, incluidos los mensajes de validación de los módulos que solo ellas alimentan (`src/lib/platform/clinic-provisioning.ts`). Un mismo comando no mezcla idiomas (QA 06/11).
 - Los mensajes de commit siguen **Conventional Commits** en inglés: `feat(scope): ...`, `fix(scope): ...`, `test(scope): ...`, `refactor(scope): ...`, `docs(scope): ...`.
 
 ---
@@ -86,7 +87,8 @@ Estas normas no dependen solo de la disciplina:
 - Si un archivo figura en ambos lados, queda el tope **menor** de los dos. El resultado nunca sube un tope.
 - Si un archivo falta en alguno de los lados, se elimina, porque ese lado ya pagó la deuda. Por la misma razón no se adopta una entrada que solo añadió un lado (por ejemplo, un *rebaseline*). Si hace falta, quien aprueba los *rebaselines* lo repite tras el merge.
 - Si un lado no tiene la sección `rawDbImports` (una rama anterior a esa regla), se conserva la del otro lado. Por la misma razón, `pnpm lint:ratchets` registra la deuda actual cuando la sección aún no existe, y el chequeo de CI solo compara esa sección cuando el *merge-base* ya la tenía.
-- Si algún lado no es un `ratchets.json` válido, el *driver* falla y git marca el conflicto de la forma habitual.
+- Git ejecuta la copia del *driver* del lado propio (el árbol de trabajo antes del merge), que puede no conocer una sección que trae la otra rama. Por eso el *driver* fusiona cualquier sección con la misma regla y no valida sus nombres; la validación estricta la hace `parseRatchets` al cargar el lint ya fusionado. Una regla nueva con trinquete no necesita tocar el *driver*.
+- Si algún lado no es un objeto de secciones con enteros ≥ 1, el *driver* falla y git marca el conflicto de la forma habitual.
 - Después del merge, `pnpm lint:ratchets` baja los topes que el código fusionado ya no alcanza.
 
 El *driver* se registra una sola vez por clon con `pnpm setup:git`, que escribe `merge.ratchets.*` en `.git/config`. Los *worktrees* comparten esa configuración. Sin ese registro, git ignora el atributo y el archivo vuelve a dar conflictos normales.
