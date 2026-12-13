@@ -17,8 +17,8 @@ export function SafetyAlertCard({ alert }: { readonly alert: PrescriptionSafetyA
     <div
       className={
         isCritical
-          ? "flex items-start gap-2 rounded-xl border border-danger-300 bg-danger-50 px-3 py-2 text-danger-900"
-          : "flex items-start gap-2 rounded-xl border border-warning-300 bg-warning-50 px-3 py-2 text-warning-900"
+          ? "flex items-start gap-2 rounded-lg border border-danger-300 bg-danger-50 px-3 py-2 text-danger-900"
+          : "flex items-start gap-2 rounded-lg border border-warning-300 bg-warning-50 px-3 py-2 text-warning-900"
       }
     >
       <svg
@@ -109,7 +109,7 @@ export function PrescriptionSafetyDialog({
       labelledBy={titleId}
       onClose={onCancel}
       busy={busy}
-      className="max-w-lg rounded-2xl border-danger-200 p-5"
+      className="max-w-lg rounded-lg border-danger-200 p-5"
     >
       <form method="post" noValidate onSubmit={handleSubmit} className="space-y-3">
         <h2 id={titleId} className="text-sm font-bold text-danger-900">
