@@ -63,7 +63,7 @@ export function ImmunotherapyPanel({
   return (
     <section
       aria-labelledby="immunotherapy-panel-heading"
-      className="space-y-3 rounded-2xl border border-neutral-200 bg-neutral-50 p-4"
+      className="space-y-3 rounded-lg border border-neutral-200 bg-neutral-50 p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="immunotherapy-panel-heading" className="text-sm font-bold text-neutral-900">

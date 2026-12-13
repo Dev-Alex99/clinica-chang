@@ -62,7 +62,7 @@ export function AttachmentLinkList({
       {attachments.map((item) => (
         <li
           key={item.id}
-          className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-3 py-2.5"
+          className="flex items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-white px-3 py-2.5"
         >
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-neutral-900">{item.fileName}</p>
@@ -92,7 +92,7 @@ export function AttachmentLinkList({
 export function EncounterAttachmentsReadOnly({ encounterId }: { readonly encounterId: string }) {
   const { attachments, isLoading } = useEncounterAttachments(encounterId);
   return (
-    <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4">
+    <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
       <h4 className="text-xs font-bold uppercase tracking-wide text-primary-700">
         Imagens e anexos do atendimento
       </h4>

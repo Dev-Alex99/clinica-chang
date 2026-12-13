@@ -154,7 +154,7 @@ export const SpecialtyCopyForwardStrip = memo(function SpecialtyCopyForwardStrip
   return (
     <section
       aria-label="Copiar seções da especialidade da última consulta"
-      className="rounded-2xl border border-neutral-200 bg-white px-4 py-2.5 shadow-2xs"
+      className="rounded-lg border border-neutral-200 bg-white px-4 py-2.5 shadow-2xs"
     >
       <ul className="flex flex-col gap-1.5">
         {keys.map((key) => (

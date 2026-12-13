@@ -250,7 +250,7 @@ export function CodeAutocomplete({
               </span>
               <span className="font-mono text-xs">{chip.code}</span>
               {chip.isPrimary && (
-                <span className="rounded bg-primary-600 px-1 text-xs font-bold uppercase text-white">
+                <span className="rounded-md bg-primary-600 px-1 text-xs font-bold uppercase text-white">
                   Principal
                 </span>
               )}
@@ -323,7 +323,7 @@ export function CodeAutocomplete({
             }}
             renderOption={(option) => (
               <span className="flex items-start gap-2 text-xs">
-                <span className="shrink-0 rounded bg-primary-600 px-1.5 py-0.5 font-mono text-xs font-semibold text-white">
+                <span className="shrink-0 rounded-md bg-primary-600 px-1.5 py-0.5 font-mono text-xs font-semibold text-white">
                   {CODE_SYSTEM_LABELS[option.system]} {option.code}
                 </span>
                 <span className="text-neutral-900">— {option.descriptionPt}</span>

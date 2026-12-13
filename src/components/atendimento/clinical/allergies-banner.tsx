@@ -176,7 +176,7 @@ export function AllergiesBanner({
           ? "border-danger-300 bg-danger-50 text-danger-950"
           : "border-neutral-100 bg-neutral-50 text-neutral-900"
       }`
-    : `rounded-xl border px-4 py-2 shadow-2xs transition-colors ${
+    : `rounded-lg border px-4 py-2 shadow-2xs transition-colors ${
         isAlerting
           ? "border-danger-400 bg-danger-50 text-danger-950"
           : "border-neutral-200 bg-white text-neutral-900"
@@ -354,7 +354,7 @@ export function AllergiesBanner({
         <Form
           ref={inlineFocus.formRef}
           onSubmit={handleCreateAllergy}
-          className="mt-2 grid gap-2 rounded-xl border border-danger-200 bg-white p-2.5 sm:grid-cols-2 lg:grid-cols-12"
+          className="mt-2 grid gap-2 rounded-lg border border-danger-200 bg-white p-2.5 sm:grid-cols-2 lg:grid-cols-12"
         >
           <AllergyFields draft={draft} onChange={setDraft} />
           <div className="flex items-end justify-end gap-1.5 lg:col-span-2">

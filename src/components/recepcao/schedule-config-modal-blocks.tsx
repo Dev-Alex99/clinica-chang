@@ -305,7 +305,7 @@ export function ScheduleBlocksPanel({ catalog, onClose, onSaved, onBusyChange }:
             checked={allDay}
             disabled={creating}
             onChange={(event) => setAllDay(event.target.checked)}
-            className="h-4 w-4 rounded border-neutral-300 accent-primary-600"
+            className="h-4 w-4 rounded-md border-neutral-300 accent-primary-600"
           />
           Dia inteiro
         </label>

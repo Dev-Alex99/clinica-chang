@@ -66,7 +66,7 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
     return (
       <div
         role="alert"
-        className="rounded-2xl border border-danger-300 bg-danger-50 p-8 text-center text-sm text-danger-900"
+        className="rounded-lg border border-danger-300 bg-danger-50 p-8 text-center text-sm text-danger-900"
       >
         <p className="font-bold">O formulário clínico do atendimento não foi carregado</p>
         <p className="mt-1">{UNEXPECTED_RESPONSE_MESSAGE}</p>
@@ -513,7 +513,7 @@ function EncounterWorkspace({
             {isSigned && record !== null && <SignedRecordBanner record={record} />}
 
             {isLoadingRecord ? (
-              <div className="rounded-2xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-900/70">
+              <div className="rounded-lg border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-900/70">
                 Carregando prontuário do atendimento...
               </div>
             ) : recordLoadError !== null ? (

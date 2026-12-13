@@ -24,7 +24,7 @@ export function GynecologyScreeningNotice({
   return (
     <div role="status" aria-label="Rastreamento">
       {reminders.length > 0 && (
-        <div className="rounded-xl border border-warning-300 bg-warning-50 px-3 py-2 text-sm text-warning-900">
+        <div className="rounded-lg border border-warning-300 bg-warning-50 px-3 py-2 text-sm text-warning-900">
           <p className="font-semibold">Rastreamento pendente</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-5">
             {reminders.map((reminder) => (

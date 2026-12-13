@@ -86,7 +86,7 @@ export function MyPatientsTable({ domain, patients, onOpenPatient }: MyPatientsT
                     <Link
                       href={`/pacientes/${encodeURIComponent(patient.patientId)}/prontuario`}
                       onClick={() => onOpenPatient?.(patient.patientId)}
-                      className="inline-flex min-h-6 items-center gap-1 rounded-sm text-sm font-semibold text-neutral-900 underline-offset-4 hover:text-primary-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 pointer-coarse:min-h-11"
+                      className="inline-flex min-h-6 items-center gap-1 rounded-md text-sm font-semibold text-neutral-900 underline-offset-4 hover:text-primary-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 pointer-coarse:min-h-11"
                     >
                       {patient.displayName}
                       <ChevronRightIcon size="sm" />

@@ -94,7 +94,7 @@ export function ReactionControls({
         <Form
           id={formId}
           onSubmit={onSubmit}
-          className="space-y-2 rounded-xl border border-neutral-200 p-3"
+          className="space-y-2 rounded-lg border border-neutral-200 p-3"
           aria-label={`${late ? "Reação tardia" : "Reação"}: ${patientLabel}`}
         >
           <fieldset className="flex flex-wrap gap-3 text-xs text-neutral-900">

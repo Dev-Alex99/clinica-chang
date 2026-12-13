@@ -159,7 +159,7 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
           </h4>
 
           {payload.prickTestResults.length > 0 ? (
-            <div className="mb-3 overflow-x-auto rounded-xl border border-neutral-200">
+            <div className="mb-3 overflow-x-auto rounded-lg border border-neutral-200">
               <table className="min-w-full divide-y divide-neutral-100 text-left text-xs">
                 <thead className="bg-neutral-50 text-neutral-900">
                   <tr>
@@ -210,7 +210,7 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
           )}
 
           {!disabled && (
-            <div className="grid gap-2 rounded-xl border border-neutral-100 bg-neutral-50 p-3 sm:grid-cols-12">
+            <div className="grid gap-2 rounded-lg border border-neutral-100 bg-neutral-50 p-3 sm:grid-cols-12">
               <input
                 type="text"
                 value={allergenInput}

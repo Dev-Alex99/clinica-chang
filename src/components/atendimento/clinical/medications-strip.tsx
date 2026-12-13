@@ -13,6 +13,7 @@ import type { PatientSummaryMedicalDto, SummaryListStatus } from "./use-patient-
 import { apiFetch } from "@/lib/client/api-fetch";
 import { Form } from "@/components/ui/form";
 import { useInlineFormFocus } from "./use-inline-form-focus";
+import { RequiredMark } from "@/components/ui/field";
 
 type CurrentMedication = PatientSummaryMedicalDto["currentMedications"][number];
 
@@ -333,14 +334,15 @@ export function MedicationsStrip({
         <Form
           ref={inlineFocus.formRef}
           onSubmit={handleCreateMedication}
-          className="mt-2 grid gap-2 rounded-xl border border-neutral-200 bg-white p-2.5 sm:grid-cols-2 lg:grid-cols-12"
+          className="mt-2 grid gap-2 rounded-lg border border-neutral-200 bg-white p-2.5 sm:grid-cols-2 lg:grid-cols-12"
         >
           <div className="lg:col-span-4">
             <label
               htmlFor="medication-name"
               className="mb-0.5 block text-xs font-semibold text-neutral-900"
             >
-              Medicamento *
+              Medicamento
+              <RequiredMark />
             </label>
             <AutocompleteInput<BrMedicationCatalogItem>
               id="medication-name"
@@ -365,7 +367,7 @@ export function MedicationsStrip({
                     <span className="truncate text-xs font-semibold text-neutral-900">
                       {item.name}
                     </span>
-                    <span className="shrink-0 rounded bg-primary-50 px-1.5 py-0.5 text-xs font-semibold text-primary-700">
+                    <span className="shrink-0 rounded-md bg-primary-50 px-1.5 py-0.5 text-xs font-semibold text-primary-700">
                       {item.category}
                     </span>
                   </div>

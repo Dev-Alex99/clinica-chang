@@ -14,7 +14,7 @@ export function FeedbackMessage({ tone, message, onClose }: FeedbackMessageProps
       : "border-success-300 bg-success-50 text-success-900";
   return (
     <div
-      className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs font-medium ${colors}`}
+      className={`flex items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-xs font-medium ${colors}`}
     >
       <span>{message}</span>
       <button

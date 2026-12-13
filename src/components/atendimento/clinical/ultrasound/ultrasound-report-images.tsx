@@ -83,7 +83,7 @@ export function UltrasoundReportImages({
 
   if (clinicalRecordId === null) {
     return (
-      <section className="rounded-xl border border-neutral-200 bg-neutral-50 p-4">
+      <section className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
         <h4 className="text-xs font-bold uppercase tracking-wide text-primary-700">
           Imagens do laudo
         </h4>
@@ -188,7 +188,7 @@ export function UltrasoundReportImages({
 
   return (
     <section
-      className="rounded-xl border border-neutral-200 bg-neutral-50 p-4"
+      className="rounded-lg border border-neutral-200 bg-neutral-50 p-4"
       aria-labelledby={listLabelId}
     >
       {confirmDialog}
@@ -257,7 +257,7 @@ export function UltrasoundReportImages({
             return (
               <li
                 key={image.id}
-                className="flex flex-wrap items-start gap-3 rounded-xl border border-neutral-200 bg-white p-2.5"
+                className="flex flex-wrap items-start gap-3 rounded-lg border border-neutral-200 bg-white p-2.5"
               >
                 {/* Unoptimized: a patient's image never goes through the image optimizer's cache. */}
                 <Image

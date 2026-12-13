@@ -131,7 +131,7 @@ export function DismissAllergyReportDialog({
       labelledBy={titleId}
       onClose={onCancel}
       busy={isSubmitting}
-      className="max-w-md rounded-2xl border-neutral-200 p-6"
+      className="max-w-md rounded-lg border-neutral-200 p-6"
     >
       <form
         method="post"
@@ -172,14 +172,14 @@ export function DismissAllergyReportDialog({
             data-dialog-dismiss
             disabled={isSubmitting}
             onClick={onCancel}
-            className="min-h-10 rounded-xl border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-900 hover:bg-neutral-50"
+            className="min-h-10 rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-900 hover:bg-neutral-50"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="min-h-10 rounded-xl bg-danger-700 px-4 py-2 text-sm font-semibold text-white hover:bg-danger-800 disabled:opacity-60"
+            className="min-h-10 rounded-md bg-danger-700 px-4 py-2 text-sm font-semibold text-white hover:bg-danger-800 disabled:opacity-60"
           >
             {isSubmitting ? "Descartando..." : "Descartar relato"}
           </button>

@@ -123,7 +123,7 @@ export function HistoryPanel({
           Carregando histórico clínico...
         </p>
       ) : records.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 p-5 text-center text-xs text-neutral-900/70">
+        <div className="rounded-lg border border-dashed border-neutral-200 bg-neutral-50 p-5 text-center text-xs text-neutral-900/70">
           Nenhum prontuário médico anterior registrado para este paciente.
         </div>
       ) : (
@@ -139,7 +139,7 @@ export function HistoryPanel({
             return (
               <article
                 key={record.id}
-                className={`overflow-hidden rounded-xl border transition-colors ${
+                className={`overflow-hidden rounded-lg border transition-colors ${
                   isCurrent ? "border-primary-600 bg-primary-50/35" : "border-neutral-200 bg-white"
                 }`}
               >
@@ -182,20 +182,20 @@ export function HistoryPanel({
                     {(cidCodes.length > 0 || record.addendums.length > 0) && (
                       <div className="flex flex-wrap items-center gap-1 pt-0.5">
                         {record.primaryCid10Code !== null && (
-                          <span className="rounded bg-primary-600 px-1.5 py-0.5 font-mono text-xs font-semibold text-white">
+                          <span className="rounded-md bg-primary-600 px-1.5 py-0.5 font-mono text-xs font-semibold text-white">
                             {record.primaryCid10Code}
                           </span>
                         )}
                         {record.secondaryCid10Codes.map((code) => (
                           <span
                             key={code}
-                            className="rounded border border-primary-300 bg-primary-50 px-1.5 py-0.5 font-mono text-xs font-semibold text-neutral-900"
+                            className="rounded-md border border-primary-300 bg-primary-50 px-1.5 py-0.5 font-mono text-xs font-semibold text-neutral-900"
                           >
                             {code}
                           </span>
                         ))}
                         {record.addendums.length > 0 && (
-                          <span className="rounded border border-warning-200 bg-warning-50 px-1.5 py-0.5 text-xs font-semibold text-warning-800">
+                          <span className="rounded-md border border-warning-200 bg-warning-50 px-1.5 py-0.5 text-xs font-semibold text-warning-800">
                             +{record.addendums.length}{" "}
                             {record.addendums.length === 1 ? "adendo" : "adendos"}
                           </span>
@@ -232,7 +232,7 @@ export function HistoryPanel({
                         {record.ciap2Codes.map((code) => (
                           <span
                             key={code}
-                            className="rounded border border-neutral-200 bg-neutral-100 px-1.5 py-0.5 font-mono text-xs font-semibold text-neutral-700"
+                            className="rounded-md border border-neutral-200 bg-neutral-100 px-1.5 py-0.5 font-mono text-xs font-semibold text-neutral-700"
                           >
                             CIAP-2: {code}
                           </span>

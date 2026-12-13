@@ -49,7 +49,7 @@ export function SignPreview() {
       <span className="inline-flex h-8 items-center rounded-md bg-primary-600 px-3 text-sm font-medium text-white">
         Assinar e finalizar
       </span>
-      <kbd className="rounded-sm border border-neutral-200 bg-white px-1.5 font-mono text-xs text-neutral-600">
+      <kbd className="rounded-md border border-neutral-200 bg-white px-1.5 font-mono text-xs text-neutral-600">
         Ctrl Shift Enter
       </kbd>
     </div>

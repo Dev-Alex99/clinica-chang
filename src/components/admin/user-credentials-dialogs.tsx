@@ -5,6 +5,7 @@ import type { FormEvent, ReactNode } from "react";
 import { extractApiErrorMessage } from "@/components/admin/admin-api-errors";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { RequiredMark } from "@/components/ui/field";
 
 export interface CredentialsTargetUser {
   readonly id: string;
@@ -39,7 +40,7 @@ function CredentialsDialogFrame(props: CredentialsDialogFrameProps) {
       labelledBy={titleId}
       onClose={props.onClose}
       busy={props.busy}
-      className="max-w-sm rounded-2xl border-neutral-200 p-5"
+      className="max-w-sm rounded-lg border-neutral-200 p-5"
     >
       <h3
         id={titleId}
@@ -134,7 +135,8 @@ export function ResetPasswordDialog({ user, onClose, onDone }: CredentialsDialog
         em duas etapas do usuário continua valendo.
       </p>
       <label className="block text-sm font-medium text-neutral-800">
-        Nova senha <span className="text-danger-600">*</span>
+        Nova senha
+        <RequiredMark />
         <input
           data-autofocus
           type="password"
@@ -208,7 +210,8 @@ export function ResetMfaDialog({ user, onClose, onDone }: CredentialsDialogProps
         configuração será pedida no próximo login.
       </p>
       <label className="block text-sm font-medium text-neutral-800">
-        Seu código de verificação <span className="text-danger-600">*</span>
+        Seu código de verificação
+        <RequiredMark />
         <input
           data-autofocus
           type="text"

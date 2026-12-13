@@ -17,6 +17,7 @@ import {
   API_JSON_CAST_RULE,
   MAX_LINES_RULE,
   NATIVE_VALIDATION_RULE,
+  RADIUS_SCALE_RULE,
   RAW_DB_IMPORT_RULE,
   RATCHETS_FILE,
   RATCHETS_MEASURE_ENV,
@@ -89,6 +90,7 @@ function measure() {
     rawDbImports: {},
     tinyText: {},
     nativeValidation: {},
+    offScaleRadius: {},
   };
   for (const result of parsed) {
     const relativePath = relativeLintPath(repoRoot, result.filePath);
@@ -114,6 +116,10 @@ function measure() {
     ).length;
     if (nativeForms > 0) {
       measured.nativeValidation[relativePath] = nativeForms;
+    }
+    const radii = result.messages.filter((message) => message.ruleId === RADIUS_SCALE_RULE).length;
+    if (radii > 0) {
+      measured.offScaleRadius[relativePath] = radii;
     }
   }
   return measured;
@@ -175,5 +181,9 @@ if (mode === "rebaseline") {
       stored.nativeValidation === undefined
         ? measured.nativeValidation
         : tighten(stored.nativeValidation, measured.nativeValidation, "native-validation"),
+    offScaleRadius:
+      stored.offScaleRadius === undefined
+        ? measured.offScaleRadius
+        : tighten(stored.offScaleRadius, measured.offScaleRadius, "off-scale-radius"),
   });
 }

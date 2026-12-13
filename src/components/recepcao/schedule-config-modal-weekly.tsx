@@ -448,7 +448,7 @@ export function WeeklySchedulePanel({
                     onChange={(event) =>
                       update(weekday.dayOfWeek, { enabled: event.target.checked })
                     }
-                    className="h-4 w-4 rounded border-neutral-300 accent-primary-600"
+                    className="h-4 w-4 rounded-md border-neutral-300 accent-primary-600"
                   />
                   {weekday.label}
                 </label>

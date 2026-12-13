@@ -90,7 +90,10 @@ describe("Plano de Ação de Anafilaxia in the documents panel (spec 04, D7)", (
         .map((item) => item.textContent),
     ).toEqual(["Amendoim"]);
 
-    await user.type(screen.getByLabelText("Medicação de resgate *"), "Adrenalina autoinjetável IM");
+    await user.type(
+      screen.getByRole("textbox", { name: "Medicação de resgate" }),
+      "Adrenalina autoinjetável IM",
+    );
     await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
 
     await screen.findByText("Documento emitido com sucesso e disponível em PDF.");

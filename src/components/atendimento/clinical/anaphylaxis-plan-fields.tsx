@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { patientAllergyListResponseSchema } from "./api-schemas";
 import type { PatientAllergyDto } from "./api-schemas";
+import { RequiredMark } from "@/components/ui/field";
 
 interface AnaphylaxisPlanFieldsProps {
   readonly patientId: string;
@@ -64,7 +65,7 @@ export function AnaphylaxisPlanFields({
   }, [patientId]);
 
   return (
-    <div className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+    <div className="space-y-2 rounded-lg border border-neutral-200 bg-neutral-50 p-3">
       <div>
         <p className="mb-1 text-xs font-semibold text-neutral-900">
           Alérgenos a evitar (alergias confirmadas)
@@ -100,7 +101,8 @@ export function AnaphylaxisPlanFields({
           htmlFor="anaphylaxis-rescue"
           className="mb-1 block text-xs font-semibold text-neutral-900"
         >
-          Medicação de resgate *
+          Medicação de resgate
+          <RequiredMark />
         </label>
         <textarea
           id="anaphylaxis-rescue"

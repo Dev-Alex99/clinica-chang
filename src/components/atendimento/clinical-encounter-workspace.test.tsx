@@ -299,7 +299,7 @@ describe("ClinicalEncounterWorkspace leave guard", () => {
 
     renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
     await user.type(
-      await screen.findByRole("textbox", { name: "Motivo do Adendo *" }),
+      await screen.findByRole("textbox", { name: "Motivo do Adendo" }),
       "Resultado de exame",
     );
     const queueLink = screen.getByRole("link", { name: "Fila" });

@@ -47,7 +47,7 @@ export function ConsentTermListItem({ consent, onReissue, isReissuing }: Consent
     consent.signerRole === null ? "" : ` (${CONSENT_SIGNER_ROLE_LABELS[consent.signerRole]})`;
 
   return (
-    <li className="flex items-start justify-between gap-2 rounded-xl border border-neutral-200 bg-neutral-50/70 p-2.5">
+    <li className="flex items-start justify-between gap-2 rounded-lg border border-neutral-200 bg-neutral-50/70 p-2.5">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-1.5">
           <span

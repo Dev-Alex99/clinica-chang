@@ -117,7 +117,7 @@ export function PediatricGrowthSummary({
   }
 
   return (
-    <section aria-labelledby={headingId} className="rounded-xl border border-neutral-100 p-3">
+    <section aria-labelledby={headingId} className="rounded-lg border border-neutral-100 p-3">
       <h4 id={headingId} className="mb-1.5 text-xs font-bold text-neutral-900">
         Crescimento (curvas da OMS)
       </h4>

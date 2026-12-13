@@ -22,6 +22,8 @@ import type { ExamOrderDto } from "./exam-results/exam-order-dto";
 import { ExamResultValuesEditor } from "./exam-results/exam-result-values-editor";
 import { ExternalExamResultEditor } from "./exam-results/external-exam-result-editor";
 import { formatExamForSoap } from "./exam-soap-text";
+import { RequiredMark } from "@/components/ui/field";
+import { EmptyState } from "@/components/ui/empty-state";
 
 interface ExamsPanelProps {
   readonly patientId: string;
@@ -304,7 +306,7 @@ export function ExamsPanel({
         onSubmit={(event) => {
           void handleSaveResult(event, order);
         }}
-        className="mt-2.5 space-y-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-2.5"
+        className="mt-2.5 space-y-2.5 rounded-lg border border-neutral-200 bg-neutral-50 p-2.5"
       >
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div>
@@ -423,7 +425,7 @@ export function ExamsPanel({
     return (
       <li
         key={order.id}
-        className={`rounded-xl border p-2.5 transition-colors ${
+        className={`rounded-lg border p-2.5 transition-colors ${
           order.status === "RESULT_RECEIVED"
             ? "border-primary-300 bg-neutral-50"
             : order.status === "PENDING"
@@ -436,7 +438,7 @@ export function ExamsPanel({
             <p className="text-xs font-bold leading-snug text-neutral-900">{order.examName}</p>
             <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-neutral-900/65">
               {order.examCategory !== null && (
-                <span className="rounded bg-primary-50 px-1.5 py-0.5 text-xs font-semibold text-primary-700">
+                <span className="rounded-md bg-primary-50 px-1.5 py-0.5 text-xs font-semibold text-primary-700">
                   {order.examCategory}
                 </span>
               )}
@@ -617,14 +619,15 @@ export function ExamsPanel({
       {showCreateForm && (
         <Form
           onSubmit={handleCreateExamOrder}
-          className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50 p-2.5"
+          className="space-y-2 rounded-lg border border-neutral-200 bg-neutral-50 p-2.5"
         >
           <div>
             <label
               htmlFor="new-exam-name"
               className="mb-0.5 block text-sm font-medium text-neutral-800"
             >
-              Nome do Exame *
+              Nome do Exame
+              <RequiredMark />
             </label>
             <AutocompleteInput<BrExamCatalogItem>
               id="new-exam-name"
@@ -651,7 +654,7 @@ export function ExamsPanel({
                   <span className="truncate text-xs font-semibold text-neutral-900">
                     {item.name}
                   </span>
-                  <span className="shrink-0 rounded bg-primary-50 px-1.5 py-0.5 text-xs font-semibold text-primary-700">
+                  <span className="shrink-0 rounded-md bg-primary-50 px-1.5 py-0.5 text-xs font-semibold text-primary-700">
                     {item.category}
                   </span>
                 </div>
@@ -705,15 +708,10 @@ export function ExamsPanel({
           Carregando exames do paciente...
         </p>
       ) : sortedAwaitingOrders.length === 0 && reviewedOrders.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 px-3 py-5 text-center">
-          <p className="text-xs font-semibold text-neutral-900">
-            Nenhum exame registrado para este paciente
-          </p>
-          <p className="mt-1 text-xs text-neutral-900/65">
-            Exames solicitados na aba Documentos aparecem aqui automaticamente, ou clique em
-            &ldquo;Registrar exame&rdquo;.
-          </p>
-        </div>
+        <EmptyState
+          title="Nenhum exame registrado para este paciente"
+          description="Exames solicitados na aba Documentos aparecem aqui automaticamente, ou clique em “Registrar exame”."
+        />
       ) : (
         <div className="space-y-3.5">
           {/* Pending / Awaiting Review Section */}
