@@ -43,6 +43,8 @@ services:
       - clinica_chang_attachments:/app/storage/attachments
       # Issued clinical document PDFs: write-once files, never re-rendered.
       - clinica_chang_documents:/app/storage/documents
+      # Only the backup sidecar's status.json (no copies): shown in /api/health and Administração.
+      - clinica_chang_backup_status:/app/storage/backup-status:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null 2>&1 || exit 1"]
       interval: 30s
@@ -111,6 +113,8 @@ services:
       - clinica_chang_attachments:/data/attachments:ro
       - clinica_chang_documents:/data/documents:ro
       - clinica_chang_backups:/backups
+      # status.json after every run (time, outcome, size, off-site on/off), read by the app.
+      - clinica_chang_backup_status:/status
     networks:
       - clinica_chang_internal
 
@@ -119,6 +123,7 @@ volumes:
   clinica_chang_attachments:
   clinica_chang_documents:
   clinica_chang_backups:
+  clinica_chang_backup_status:
 
 networks:
   clinica_chang_internal:

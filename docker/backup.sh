@@ -3,14 +3,56 @@
 # replicated off-site. Off-site copies are always encrypted before leaving the server.
 #   BACKUP_REMOTE      rclone destination, e.g. offsite:bucket/clinica (empty = disabled)
 #   BACKUP_PASSPHRASE  required when BACKUP_REMOTE is set; keep a copy outside the server
+#   BACKUP_STATUS_DIR  where status.json is rewritten after every run (default /status). Its own
+#                      volume, mounted read-only in the app, which shows its freshness in
+#                      /api/health and Administração. It holds no paths, secrets or patient data.
 set -eu
 umask 077
 
 BACKUP_DIR="${BACKUP_DIR:-/backups}"
 BACKUP_REMOTE="${BACKUP_REMOTE:-}"
+BACKUP_STATUS_DIR="${BACKUP_STATUS_DIR:-/status}"
+STATUS_FILE="$BACKUP_STATUS_DIR/status.json"
+
+# A field of the previous status, kept when a run fails (also across container restarts). Only an
+# ISO time in quotes or a whole number is kept, so a damaged file cannot carry garbage forward.
+previous_field() {
+  [ -f "$STATUS_FILE" ] || return 0
+  value=$(sed -n "s/.*\"$1\":\([^,}]*\).*/\1/p" "$STATUS_FILE")
+  case "$value" in
+    \"[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z\") echo "$value" ;;
+    "" | *[!0-9]*) ;;
+    *) echo "$value" ;;
+  esac
+}
+
+# Rewrites status.json atomically: $1 is this run's outcome (true|false), $2 the size in bytes of
+# the copy it made (successful runs only). The app reads it as another user, hence 755/644.
+write_status() {
+  now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  if [ "$1" = true ]; then
+    success_at="\"$now\""
+    success_bytes="$2"
+  else
+    success_at=$(previous_field lastSuccessAt)
+    success_bytes=$(previous_field lastSuccessBytes)
+  fi
+  if [ -n "$BACKUP_REMOTE" ]; then remote=true; else remote=false; fi
+  mkdir -p "$BACKUP_STATUS_DIR" &&
+    chmod 755 "$BACKUP_STATUS_DIR" &&
+    printf '{"lastRunAt":"%s","lastRunOk":%s,"lastSuccessAt":%s,"lastSuccessBytes":%s,"remoteEnabled":%s}\n' \
+      "$now" "$1" "${success_at:-null}" "${success_bytes:-null}" "$remote" >"$STATUS_FILE.tmp" &&
+    chmod 644 "$STATUS_FILE.tmp" &&
+    mv "$STATUS_FILE.tmp" "$STATUS_FILE"
+}
+
+record_status() {
+  write_status "$@" || echo "[backup] could not write $STATUS_FILE" >&2
+}
 
 if [ -n "$BACKUP_REMOTE" ] && [ -z "${BACKUP_PASSPHRASE:-}" ]; then
   echo "[backup] BACKUP_PASSPHRASE is required when BACKUP_REMOTE is set" >&2
+  record_status false
   exit 1
 fi
 
@@ -50,6 +92,7 @@ run_backup() {
 
 while true; do
   if run_backup; then
+    record_status true "$(($(wc -c <"$database") + $(wc -c <"$attachments") + $(wc -c <"$documents")))"
     if [ -n "$BACKUP_REMOTE" ]; then
       echo "[backup] completed (local and off-site)"
     else
@@ -58,6 +101,7 @@ while true; do
     sleep 86400
   else
     echo "[backup] FAILED; retrying in 1h" >&2
+    record_status false
     rm -f "$BACKUP_DIR"/*.partial "$BACKUP_DIR"/*.gpg
     sleep 3600
   fi

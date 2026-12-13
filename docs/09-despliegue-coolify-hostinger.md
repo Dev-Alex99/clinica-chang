@@ -163,6 +163,23 @@ pg_restore --no-owner --dbname=clinica_chang_restore /backups/db-<fecha>.dump
 
 En un **servidor nuevo**, el rol de la aplicación debe existir antes de restaurar (`createdb` + `psql -c "CREATE ROLE clinica_chang_app"`); el siguiente despliegue le asigna la contraseña. Como `pg_restore --no-owner` deja los objetos restaurados en manos del superusuario, después de restaurar ejecuta `docker/postgres/adopt-owner-role.sql` sobre esa base y asigna la contraseña de `clinica_chang_owner` (pasos 3 y 4 de «Rol propietario del esquema»).
 
+### Estado de las copias y avisos (ticket 10/03)
+
+Tras cada ejecución, `docker/backup.sh` reescribe `status.json` (de forma atómica, `644`) en el volumen `clinica_chang_backup_status`, montado en `/status` del servicio `backup` y **de solo lectura** en `/app/storage/backup-status` de `app`. Ese volumen contiene solo ese archivo, nunca copias, así que la app no gana acceso a los volcados ni necesita un rol de base de datos más:
+
+```json
+{"lastRunAt":"2026-12-13T04:15:11Z","lastRunOk":true,"lastSuccessAt":"2026-12-13T04:15:11Z","lastSuccessBytes":175348,"remoteEnabled":false}
+```
+
+`lastSuccessAt` y `lastSuccessBytes` se conservan de la ejecución anterior cuando una falla (también tras reiniciar el contenedor); `remoteEnabled` indica si `BACKUP_REMOTE` está definido. La app lo lee así:
+
+- `GET /api/health` (público) añade `"backup":{"status":"ok|stale|failed|unknown","lastSuccessAgeHours":<horas enteras o null>}`. `stale`: la última copia correcta tiene más de 26 h; `failed`: la última ejecución falló; `unknown`: no hay `status.json` o no tiene el formato esperado. **El código HTTP no cambia por la copia**: el *healthcheck* del contenedor solo mira la base de datos y no reinicia la app por esto. Ni rutas, ni tamaños, ni la configuración externa salen en la respuesta pública.
+- **Administração › Visão geral** (solo ADMIN) muestra un aviso discreto con la fecha, la antigüedad y el tamaño de la última copia correcta cuando está atrasada, falló, no hay registro o no hay copia externa («As cópias de segurança ficam só neste servidor»).
+
+Fuera de Docker, `BACKUP_STATUS_FILE` cambia la ruta que lee la app (por defecto `storage/backup-status/status.json` bajo el directorio de trabajo).
+
+**Nota de despliegue (10/03).** El primer despliegue con este cambio crea el volumen `clinica_chang_backup_status` (Coolify lo nombra `<uuid>_clinica-chang-backup-status`) y lo monta en `app` y `backup`; no hay variables nuevas ni hay que tocar nada a mano. Comprobación: tras el arranque, `curl -fsS https://clinicachang.cloud/api/health` debe mostrar `"backup":{"status":"ok",...}` en cuanto termine la primera copia (hasta entonces, `unknown`). Mientras `BACKUP_REMOTE` siga vacío, Administração mostrará el aviso de copias solo locales: es lo esperado.
+
 ### Réplica off-site cifrada (obligatoria antes de cargar pacientes reales)
 
 Las copias locales no protegen ante la pérdida del VPS. Con `BACKUP_REMOTE` definido, el servicio `backup` cifra cada copia con GPG (AES-256, `BACKUP_PASSPHRASE`) y la sube con `rclone`:
@@ -201,7 +218,7 @@ pg_restore --no-owner --dbname=clinica_chang_restore db.dump
    ```bash
    curl -fsS https://clinicachang.cloud/api/health
    ```
-   Debe devolver HTTP `200` con `{"status":"ok","service":"clinica-chang","database":{"rlsEnforced":true},...}` (la respuesta es pública y no nombra el rol). Un `503` con `"rlsEnforced":false` indica que `DATABASE_URL` apunta a un rol que se salta la RLS.
+   Debe devolver HTTP `200` con `{"status":"ok","service":"clinica-chang","database":{"rlsEnforced":true},"backup":{...},...}` (la respuesta es pública y no nombra el rol; `backup` se explica en la sección 5). Un `503` con `"rlsEnforced":false` indica que `DATABASE_URL` apunta a un rol que se salta la RLS.
 4. Inicia sesión en `https://clinicachang.cloud/login` con el e-mail completo `adalfa@clinicachang.cloud` (el login ya no acepta un nombre de usuario sin dominio) y la contraseña definida en `BOOTSTRAP_ADMIN_PASSWORD`, y crea el resto de los usuarios (secretarias, médicos, psicólogos) desde el panel administrativo.
 5. **Configura el horario de atención de cada profesional real** (Agenda → "Horários") antes de agendar. No hay horario por defecto: un profesional sin horario no tiene disponibilidad, la grilla muestra "Agenda não configurada" y una cita normal fuera del horario se rechaza ("Fora do horário de atendimento do profissional"). Solo el encaixe puede agendarse fuera del horario; los bloqueos de calendario y las salas ocupadas por otro profesional se respetan siempre.
 

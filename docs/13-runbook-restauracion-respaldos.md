@@ -14,7 +14,7 @@ Procedimiento probado el 2026-12-12 (ticket 10/02) para comprobar que una copia 
 | Ubicación | Volumen `xe3tbxzfdsqbfb0ksnia3ctr_clinica-chang-backups`, montado en `/backups`, **en el mismo VPS** |
 | Retención | `BACKUP_RETENTION_DAYS=30` (borra con `find -mtime +30` solo si la copia del día terminó bien) |
 | Cifrado | **No** en local (archivos `600`, propietario `root`). El cifrado GPG solo se aplica a la réplica externa, que está desactivada (`BACKUP_REMOTE` y `BACKUP_PASSPHRASE` vacíos) |
-| Fallos | Escribe `[backup] FAILED; retrying in 1h` en el log del contenedor. No hay alerta |
+| Fallos | Escribe `[backup] FAILED; retrying in 1h` en el log del contenedor. Desde el ticket 10/03, además, `status.json` (volumen `clinica_chang_backup_status`) registra cada ejecución, `/api/health` expone `backup.status` y Administração avisa a ADMIN (docs/09, sección 5) |
 
 ## 2. Variables de la sesión
 
@@ -33,6 +33,7 @@ DBC=db-$APP-<sufijo>
 ```bash
 ssh curadesk-vps "docker exec $BK ls -la --full-time /backups"
 ssh curadesk-vps "docker logs --tail 5 $BK"   # debe decir "[backup] completed"
+ssh curadesk-vps "docker exec $BK cat /status/status.json"   # lastRunOk true y lastSuccessAt reciente
 STAMP=<UTC del juego más reciente, p. ej. 20261213T020533Z>
 umask 077
 for f in db-$STAMP.dump attachments-$STAMP.tar.gz documents-$STAMP.tar.gz; do
@@ -129,7 +130,7 @@ Borrar cualquier volcado intermedio fuera de `~/Backups/curadesk/`. Las copias d
 
 1. **Sin copia fuera del VPS.** `BACKUP_REMOTE` vacío: perder el servidor es perder todas las copias. Pendiente del bucket R2/S3 (sección 5B de docs/09).
 2. **Copias locales sin cifrar.** Solo `600`/root. El cifrado existe únicamente para la réplica externa; falta `BACKUP_PASSPHRASE` y guardarla fuera del servidor.
-3. **Sin alertas.** Un fallo solo queda en el log del contenedor (`FAILED; retrying in 1h`). Nadie se entera si las copias dejan de hacerse.
+3. ~~**Sin alertas.**~~ Resuelto en el ticket 10/03: `backup.status` en `/api/health` (`stale` > 26 h, `failed`) y aviso en Administração para ADMIN, también cuando no hay copia externa. Falta un monitor externo que consulte `/api/health` y avise fuera de la app.
 4. **`PSYCHOLOGY_ENCRYPTION_KEY` no está en `~/.config/curadesk/`.** Sin ella, las notas de psicología restauradas no se descifran. Guardarla con `BACKUP_PASSPHRASE` y `MFA_ENCRYPTION_KEY` en un gestor de contraseñas.
 5. **Copias anteriores a `0068`** necesitan la reescritura de la sección 4 hasta que `0068` llegue a producción y caduquen (30 días).
 6. **Cada despliegue genera un juego completo**, que cuenta para la retención de 30 días. Con el tamaño actual (≈ 0,5 MiB) no importa; vigilarlo cuando haya adjuntos.
