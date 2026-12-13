@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { returnFocus } from "@/components/shared/focus-return";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
@@ -17,12 +19,20 @@ import {
   DEFAULT_MY_PATIENTS_PERIOD,
   MY_PATIENTS_PAGE_SIZE,
   MY_PATIENTS_PERIODS,
+  MY_PATIENTS_SEARCH_MAX_LENGTH,
   myPatientsResponseSchema,
+  parseMyPatientsPeriod,
 } from "@/lib/patients/my-patients-schemas";
 import type { MyPatientsPeriod, MyPatientsResponse } from "@/lib/patients/my-patients-schemas";
-import { MyPatientsTable } from "./my-patients-table";
+import { MyPatientsTable, myPatientRowFocusKey } from "./my-patients-table";
 
 const SEARCH_DEBOUNCE_MS = 300;
+const LONGEST_PERIOD = MY_PATIENTS_PERIODS[MY_PATIENTS_PERIODS.length - 1];
+/** The address keeps the filters (`?periodo=&q=`), so a reload or a "back" shows the same list. */
+const PERIOD_PARAM = "periodo";
+const QUERY_PARAM = "q";
+/** The patient whose chart was opened from the list, to put the focus back on their row. */
+const OPENED_PATIENT_KEY = "my-patients:opened-patient";
 const errorResponseSchema = z.object({ error: z.object({ message: z.string() }) });
 
 type LoadState =
@@ -63,6 +73,63 @@ function PeriodPicker({
   );
 }
 
+/** Rewrites the address without navigating: the list is already on screen. */
+function writeFiltersToAddress(period: MyPatientsPeriod, query: string): void {
+  const url = new URL(window.location.href);
+  url.searchParams.delete(PERIOD_PARAM);
+  url.searchParams.delete(QUERY_PARAM);
+  if (period !== DEFAULT_MY_PATIENTS_PERIOD) {
+    url.searchParams.set(PERIOD_PARAM, period);
+  }
+  if (query.length > 0) {
+    url.searchParams.set(QUERY_PARAM, query);
+  }
+  const next = `${url.pathname}${url.search}${url.hash}`;
+  if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+    window.history.replaceState(window.history.state, "", next);
+  }
+}
+
+function rememberOpenedPatient(patientId: string): void {
+  try {
+    window.sessionStorage.setItem(OPENED_PATIENT_KEY, patientId);
+  } catch {
+    // Storage may be unavailable (private mode): the focus then simply starts at the top.
+  }
+}
+
+/** The patient opened before coming back, read once: the next visit starts at the top. */
+function takeOpenedPatient(): string | null {
+  try {
+    const patientId = window.sessionStorage.getItem(OPENED_PATIENT_KEY);
+    window.sessionStorage.removeItem(OPENED_PATIENT_KEY);
+    return patientId;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Back from a chart opened here, puts the focus on that patient's row, or on `<main>` when the
+ * row is gone, so the keyboard user goes on where they left.
+ */
+function useFocusOnReturn(state: LoadState): void {
+  const pending = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (pending.current === undefined) {
+      pending.current = takeOpenedPatient();
+    }
+    const patientId = pending.current;
+    if (state.kind !== "ready" || patientId === null) {
+      return;
+    }
+    pending.current = null;
+    const key = myPatientRowFocusKey(patientId);
+    const row = document.querySelector<HTMLElement>(`[data-focus-return="${CSS.escape(key)}"]`);
+    returnFocus({ opener: null, anchors: row === null ? [] : [{ element: row, key }] });
+  }, [state]);
+}
+
 function rangeLabel(pagination: MyPatientsResponse["pagination"]): string {
   const first = pagination.offset + 1;
   const last = Math.min(pagination.offset + pagination.limit, pagination.total);
@@ -74,9 +141,14 @@ function rangeLabel(pagination: MyPatientsResponse["pagination"]): string {
  * first, filtered by period and by name, a page at a time. Each name opens the chart.
  */
 export function MyPatientsClient() {
-  const [period, setPeriod] = useState<MyPatientsPeriod>(DEFAULT_MY_PATIENTS_PERIOD);
-  const [searchText, setSearchText] = useState("");
-  const [query, setQuery] = useState("");
+  const searchParams = useSearchParams();
+  const [period, setPeriod] = useState<MyPatientsPeriod>(
+    () => parseMyPatientsPeriod(searchParams.get(PERIOD_PARAM)) ?? DEFAULT_MY_PATIENTS_PERIOD,
+  );
+  const [searchText, setSearchText] = useState(() =>
+    (searchParams.get(QUERY_PARAM) ?? "").slice(0, MY_PATIENTS_SEARCH_MAX_LENGTH),
+  );
+  const [query, setQuery] = useState(() => searchText.trim());
   const [offset, setOffset] = useState(0);
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const beginRequest = useLatestRequest();
@@ -135,6 +207,12 @@ export function MyPatientsClient() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    writeFiltersToAddress(period, query);
+  }, [period, query]);
+
+  useFocusOnReturn(state);
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -149,6 +227,7 @@ export function MyPatientsClient() {
                 {...control}
                 type="search"
                 autoComplete="off"
+                maxLength={MY_PATIENTS_SEARCH_MAX_LENGTH}
                 placeholder="Nome do paciente"
                 value={searchText}
                 onChange={(event) => setSearchText(event.target.value)}
@@ -170,6 +249,7 @@ export function MyPatientsClient() {
         hasQuery={query.length > 0}
         onRetry={() => void load()}
         onPage={setOffset}
+        onOpenPatient={rememberOpenedPatient}
       />
     </div>
   );
@@ -181,12 +261,14 @@ function MyPatientsResults({
   hasQuery,
   onRetry,
   onPage,
+  onOpenPatient,
 }: {
   readonly state: LoadState;
   readonly period: MyPatientsPeriod;
   readonly hasQuery: boolean;
   readonly onRetry: () => void;
   readonly onPage: (offset: number) => void;
+  readonly onOpenPatient: (patientId: string) => void;
 }) {
   if (state.kind === "loading") {
     return (
@@ -215,42 +297,49 @@ function MyPatientsResults({
     ) : (
       <EmptyState
         title={`Nenhum paciente atendido nos últimos ${period} dias`}
-        description="Aqui aparecem os pacientes que você atende, com a data da última consulta. Escolha um período maior ou use Buscar paciente (Ctrl K) para encontrar qualquer paciente da clínica."
+        description={
+          period === LONGEST_PERIOD
+            ? "Aqui aparecem os pacientes que você atende, com a data da última consulta. Use Buscar paciente (Ctrl K) para encontrar qualquer paciente da clínica."
+            : "Aqui aparecem os pacientes que você atende, com a data da última consulta. Escolha um período maior ou use Buscar paciente (Ctrl K) para encontrar qualquer paciente da clínica."
+        }
       />
     );
   }
   const hasPrevious = pagination.offset > 0;
   const hasNext = pagination.offset + pagination.limit < pagination.total;
+  const hasPages = pagination.total > pagination.limit;
   return (
     <section
       aria-label="Lista de pacientes"
       className="rounded-lg border border-neutral-200 bg-white"
     >
-      <MyPatientsTable domain={domain} patients={data} />
-      <nav
-        aria-label="Paginação"
-        className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 px-4 py-3"
-      >
-        <p className="text-sm text-neutral-600 tabular-nums">{rangeLabel(pagination)}</p>
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            icon={<ChevronLeftIcon size="sm" />}
-            disabled={!hasPrevious}
-            onClick={() => onPage(Math.max(0, pagination.offset - pagination.limit))}
-          >
-            Anterior
-          </Button>
-          <Button
-            size="sm"
-            disabled={!hasNext}
-            onClick={() => onPage(pagination.offset + pagination.limit)}
-          >
-            Próxima
-            <ChevronRightIcon size="sm" />
-          </Button>
-        </div>
-      </nav>
+      <MyPatientsTable domain={domain} patients={data} onOpenPatient={onOpenPatient} />
+      {hasPages ? (
+        <nav
+          aria-label="Paginação"
+          className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 px-4 py-3"
+        >
+          <p className="text-sm text-neutral-600 tabular-nums">{rangeLabel(pagination)}</p>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              icon={<ChevronLeftIcon size="sm" />}
+              disabled={!hasPrevious}
+              onClick={() => onPage(Math.max(0, pagination.offset - pagination.limit))}
+            >
+              Anterior
+            </Button>
+            <Button
+              size="sm"
+              disabled={!hasNext}
+              onClick={() => onPage(pagination.offset + pagination.limit)}
+            >
+              Próxima
+              <ChevronRightIcon size="sm" />
+            </Button>
+          </div>
+        </nav>
+      ) : null}
     </section>
   );
 }

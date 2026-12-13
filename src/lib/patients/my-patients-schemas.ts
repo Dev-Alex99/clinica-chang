@@ -5,6 +5,13 @@ export const MY_PATIENTS_PERIODS = ["7", "30", "90"] as const;
 export type MyPatientsPeriod = (typeof MY_PATIENTS_PERIODS)[number];
 export const DEFAULT_MY_PATIENTS_PERIOD: MyPatientsPeriod = "30";
 export const MY_PATIENTS_PAGE_SIZE = 20;
+/** The longest name search the list accepts; the search field stops typing there. */
+export const MY_PATIENTS_SEARCH_MAX_LENGTH = 120;
+
+/** Reads a period from untrusted text (the address bar); anything unknown is `null`. */
+export function parseMyPatientsPeriod(value: string | null): MyPatientsPeriod | null {
+  return MY_PATIENTS_PERIODS.find((period) => period === value) ?? null;
+}
 
 export const myPatientsQuerySchema = z.object({
   period: z
@@ -16,7 +23,9 @@ export const myPatientsQuerySchema = z.object({
   q: z
     .string()
     .trim()
-    .max(120, { message: "Termo de busca deve ter no máximo 120 caracteres." })
+    .max(MY_PATIENTS_SEARCH_MAX_LENGTH, {
+      message: `Termo de busca deve ter no máximo ${MY_PATIENTS_SEARCH_MAX_LENGTH} caracteres.`,
+    })
     .transform((value) => (value.length === 0 ? undefined : value))
     .optional(),
   limit: z.coerce.number().int().min(1).max(50).default(MY_PATIENTS_PAGE_SIZE),

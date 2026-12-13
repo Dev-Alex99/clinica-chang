@@ -28,16 +28,23 @@ function SevereAllergyBadge() {
   );
 }
 
+/** The `data-focus-return` key of a patient's row, where the focus lands back from the chart. */
+export function myPatientRowFocusKey(patientId: string): string {
+  return `my-patient-${patientId}`;
+}
+
 export interface MyPatientsTableProps {
   readonly domain: "MEDICAL" | "PSYCHOLOGY";
   readonly patients: readonly MyPatientItemDto[];
+  /** Called as a patient's chart is opened from the list. */
+  readonly onOpenPatient?: (patientId: string) => void;
 }
 
 /**
  * The attended patients, latest visit first. The name is the link to the chart, which asks for
  * the access reason itself when there is no encounter today (spec 03, D5).
  */
-export function MyPatientsTable({ domain, patients }: MyPatientsTableProps) {
+export function MyPatientsTable({ domain, patients, onOpenPatient }: MyPatientsTableProps) {
   const isMedical = domain === "MEDICAL";
   const visitLabel = isMedical ? "Última consulta" : "Última sessão";
   return (
@@ -68,6 +75,7 @@ export function MyPatientsTable({ domain, patients }: MyPatientsTableProps) {
             return (
               <tr
                 key={patient.patientId}
+                data-focus-return={myPatientRowFocusKey(patient.patientId)}
                 className="content-auto-row relative grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 hover:bg-neutral-50 @3xl:table-row @3xl:p-0"
               >
                 <th
@@ -77,6 +85,7 @@ export function MyPatientsTable({ domain, patients }: MyPatientsTableProps) {
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <Link
                       href={`/pacientes/${encodeURIComponent(patient.patientId)}/prontuario`}
+                      onClick={() => onOpenPatient?.(patient.patientId)}
                       className="inline-flex min-h-6 items-center gap-1 rounded-sm text-sm font-semibold text-neutral-900 underline-offset-4 hover:text-primary-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 pointer-coarse:min-h-11"
                     >
                       {patient.displayName}
