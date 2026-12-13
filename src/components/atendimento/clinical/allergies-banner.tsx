@@ -52,7 +52,9 @@ export function AllergiesBanner({
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const inlineFocus = useInlineFormFocus(showForm);
+  const inlineFocus = useInlineFormFocus(showForm, () => {
+    setShowForm(false);
+  });
   const [showInactive, setShowInactive] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);

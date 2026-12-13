@@ -139,6 +139,8 @@ export function useDraftAutosave(options: DraftAutosaveOptions) {
 
     const unregister = registerUnsavedWork({
       hasUnsaved,
+      // Text outside the draft is not saved by it.
+      canFlush: () => !(optionsRef.current.hasOtherUnsavedText ?? false),
       flush: () => save("auto"),
     });
 

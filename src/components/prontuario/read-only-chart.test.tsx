@@ -327,7 +327,11 @@ describe("ReadOnlyChart", () => {
     );
     render(<ReadOnlyChart patientId={PATIENT_ID} variant="MEDICAL" />);
 
-    expect(await screen.findByText("Paciente não encontrado.")).toBeDefined();
+    // The app's 404 state (08/05, D20): a heading and a way out, not a bare line.
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Paciente não encontrado" }),
+    ).toBeDefined();
+    expect(screen.getByRole("link", { name: "Voltar ao início" }).getAttribute("href")).toBe("/");
   });
 
   it("goes back to the queue when the professional gives no reason", async () => {

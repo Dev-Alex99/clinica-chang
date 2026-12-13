@@ -7,6 +7,7 @@ import { EvolutionPanel } from "@/components/atendimento/clinical/evolution/evol
 import { HistoryPanel } from "@/components/atendimento/clinical/history-panel";
 import { patientSummaryResponseSchema } from "@/components/atendimento/clinical/use-patient-summary";
 import type { PatientSummaryDto } from "@/components/atendimento/clinical/use-patient-summary";
+import { NotFoundState } from "@/components/shared/not-found-state";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { LoadingState } from "@/components/ui/loading-state";
 import { Panel } from "@/components/ui/panel";
@@ -156,12 +157,18 @@ export function ReadOnlyChart({
   if (state.kind === "loading") {
     return <LoadingState label="Carregando prontuário" rows={4} />;
   }
-  if (state.kind === "not-found" || state.kind === "error") {
+  if (state.kind === "not-found") {
+    return (
+      <NotFoundState
+        title="Paciente não encontrado"
+        description="Este paciente não existe ou não está cadastrado nesta clínica."
+      />
+    );
+  }
+  if (state.kind === "error") {
     return (
       <InlineAlert tone="error">
-        {state.kind === "not-found"
-          ? "Paciente não encontrado."
-          : "Não foi possível abrir o prontuário. Tente novamente em instantes."}
+        Não foi possível abrir o prontuário. Tente novamente em instantes.
       </InlineAlert>
     );
   }

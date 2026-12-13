@@ -52,8 +52,9 @@ export function ReassignForm({
   const headingId = useId();
   const formRef = useRef<HTMLFormElement>(null);
 
-  // Opening moves focus to the first field; closing (Voltar or a saved change) gives it back to
-  // the card, which may have been rendered again in another column, instead of leaving <body>.
+  // Opening moves focus to the first field; closing (Voltar, Escape or a saved change) gives it
+  // back to the card's "Encaminhar" button, or to the card when the button is not there (a card
+  // rendered again in another column), instead of leaving <body>.
   useEffect(() => {
     const form = formRef.current;
     const card = form?.closest<HTMLElement>("[data-queue-card]") ?? null;
@@ -66,7 +67,7 @@ export function ReassignForm({
         card?.isConnected === true
           ? card
           : document.querySelector<HTMLElement>(`[data-queue-card="${cardId ?? ""}"]`);
-      target?.focus();
+      (target?.querySelector<HTMLElement>("[data-reassign-opener]") ?? target)?.focus();
     };
   }, []);
 
@@ -75,6 +76,12 @@ export function ReassignForm({
       ref={formRef}
       aria-labelledby={headingId}
       onSubmit={onSubmit}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.defaultPrevented && !busy) {
+          event.preventDefault();
+          onCancel();
+        }
+      }}
       className="mt-3 flex flex-col gap-3 border-t border-neutral-100 pt-3"
     >
       <p id={headingId} className="text-sm font-semibold text-neutral-900">

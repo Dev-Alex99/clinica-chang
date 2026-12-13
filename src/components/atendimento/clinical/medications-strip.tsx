@@ -64,7 +64,9 @@ export function MedicationsStrip({
 }: MedicationsStripProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const inlineFocus = useInlineFormFocus(showForm);
+  const inlineFocus = useInlineFormFocus(showForm, () => {
+    setShowForm(false);
+  });
   const [inactiveMedications, setInactiveMedications] = useState<
     readonly MedicationHistoryItem[] | null
   >(null);

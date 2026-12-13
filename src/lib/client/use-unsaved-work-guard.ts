@@ -16,6 +16,7 @@ export function useUnsavedWorkGuard(hasUnsaved: boolean): void {
   useEffect(() => {
     const unregister = registerUnsavedWork({
       hasUnsaved: () => hasUnsavedRef.current,
+      canFlush: () => false,
       flush: () => Promise.resolve(false),
     });
 

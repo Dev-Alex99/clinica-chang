@@ -229,6 +229,26 @@ describe("AllergiesBanner", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "+ Alergia" }));
   });
 
+  it("closes the new allergy form on Escape and gives the focus back to its button (08/05, D18)", async () => {
+    const user = userEvent.setup();
+    fakeAllergiesApi([]);
+    render(<AllergiesBanner patientId={PATIENT_ID} />);
+    await screen.findByText("Sem alergias ativas");
+
+    await user.click(screen.getByRole("button", { name: "+ Alergia" }));
+    await user.keyboard("Dip");
+    const substance = screen.getByRole("combobox", { name: "Substância alérgica" });
+    expect(substance.getAttribute("aria-expanded")).toBe("true");
+
+    // The first Escape closes the suggestion list only; the next one closes the form.
+    await user.keyboard("{Escape}");
+    expect(substance.getAttribute("aria-expanded")).toBe("false");
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("combobox", { name: "Substância alérgica" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "+ Alergia" }));
+  });
+
   it("names the missing substance in pt-BR instead of the browser's bubble", async () => {
     const user = userEvent.setup();
     const api = fakeAllergiesApi([]);
