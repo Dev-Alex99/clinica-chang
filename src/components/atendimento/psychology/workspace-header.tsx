@@ -105,6 +105,7 @@ export function PsychologyWorkspaceHeader(props: PsychologyWorkspaceHeaderProps)
   const patientAge = calculateAgeYears(patient.birthDate);
   const primary = mainAction(props);
   const canSignInCalled = encounterStatus === "CALLED" && !isSigned && !hasLoadError;
+  const saveBlocked = props.isLoadingData || props.isSaving || props.isSigning;
   return (
     <header
       aria-label="Cabeçalho do prontuário psicológico sigiloso"
@@ -187,8 +188,11 @@ export function PsychologyWorkspaceHeader(props: PsychologyWorkspaceHeaderProps)
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={props.onSaveDraft}
-                disabled={props.isLoadingData || props.isSaving || props.isSigning}
+                onClick={() => {
+                  if (!saveBlocked) props.onSaveDraft();
+                }}
+                // Not `disabled`: a disabled button drops the focus of whoever pressed it.
+                aria-disabled={saveBlocked || undefined}
               >
                 Salvar rascunho
               </Button>

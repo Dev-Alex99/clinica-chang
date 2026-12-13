@@ -285,6 +285,25 @@ export function parseOptionalSessionNumber(raw: string): number | null | "INVALI
   return parsed;
 }
 
+/** The fields of a draft save (POST or PATCH) for the on-screen form, trimmed. */
+export function draftSavePayload(form: SessionFormState, sessionNumber: number | null) {
+  const textOrNull = (text: string): string | null => (text.trim().length > 0 ? text.trim() : null);
+  return {
+    sessionNumber,
+    content: {
+      schemaVersion: 1 as const,
+      sessionNumber,
+      demandOrComplaint: form.demandOrComplaint.trim(),
+      sessionEvolution: form.sessionEvolution.trim(),
+      therapeuticPlan: textOrNull(form.therapeuticPlan),
+      interventions: textOrNull(form.interventions),
+      riskAssessment: textOrNull(form.riskAssessment),
+      nextSessionFocus: textOrNull(form.nextSessionFocus),
+    },
+    multidisciplinarySummary: textOrNull(form.multidisciplinarySummary),
+  };
+}
+
 /** `GET /api/v1/psychology-records/carry-over`: the focus planned in the last signed session. */
 export const psychologyCarryOverResponseSchema = z.object({
   data: z

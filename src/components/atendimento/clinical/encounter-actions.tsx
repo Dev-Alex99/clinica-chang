@@ -48,10 +48,13 @@ export function EncounterActions({
         <Button
           size="sm"
           variant="ghost"
-          disabled={isBusy}
+          // Not `disabled`: a disabled button drops the focus of the doctor who pressed it.
+          aria-disabled={isBusy || undefined}
           aria-keyshortcuts="Control+S"
           title="Ctrl+S"
-          onClick={onSave}
+          onClick={() => {
+            if (!isBusy) onSave();
+          }}
         >
           Salvar rascunho
         </Button>

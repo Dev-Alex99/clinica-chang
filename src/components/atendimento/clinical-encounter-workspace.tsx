@@ -31,6 +31,7 @@ import { EncounterHeader } from "./clinical/encounter-header";
 import { FeedbackMessage } from "./clinical/feedback-message";
 import { FormMismatchNotice } from "./clinical/form-mismatch-notice";
 import { usePromoteCode } from "./clinical/promote-code";
+import { RecordLoadError } from "./clinical/record-load-error";
 import { SignConfirmModal } from "./clinical/sign-confirm-modal";
 import {
   draftFollowUpDays,
@@ -51,6 +52,7 @@ import { useEncounterTransition } from "./clinical/use-encounter-transition";
 import { useQuickReturnSchedule } from "./clinical/use-quick-return-schedule";
 import { useWorkspaceFeedback } from "./clinical/use-workspace-feedback";
 import { useWorkspaceShortcuts } from "./clinical/workspace-shortcuts";
+import { DraftFieldErrorsProvider, useDraftFieldErrors } from "./draft-field-errors";
 import { ImmunotherapyPanel } from "./immunotherapy/immunotherapy-panel";
 
 interface ClinicalEncounterWorkspaceProps {
@@ -107,6 +109,12 @@ function EncounterWorkspace({
 
   const { feedbackError, feedbackSuccess, setFeedbackError, setFeedbackSuccess, showFeedback } =
     useWorkspaceFeedback();
+  const fieldErrors = useDraftFieldErrors({
+    onCorrected: () => {
+      setSaveProblem(null);
+      setFeedbackError(null);
+    },
+  });
 
   const [isSidebarCollapsed, setSidebarCollapsed] = usePersistedFlag(SIDEBAR_COLLAPSED_KEY);
   const sidebarRef = useRef<ContextSidebarHandle | null>(null);
@@ -249,6 +257,7 @@ function EncounterWorkspace({
       if (!response.ok) {
         const mismatch = specialtyFormMismatchResponseSchema.safeParse(json);
         if (mismatch.success) setFormMismatch(mismatch.data.error.message);
+        fieldErrors.report(json, isManual);
         return fail(
           extractApiErrorMessage(json, "Não foi possível salvar o rascunho."),
           outcomeForStatus(response.status),
@@ -268,6 +277,7 @@ function EncounterWorkspace({
       recordRef.current = saved;
       setRecord(saved);
       setSaveProblem(null);
+      fieldErrors.clear();
       if (isManual) {
         setFeedbackSuccess("Rascunho do prontuário salvo com sucesso.");
       }
@@ -405,202 +415,186 @@ function EncounterWorkspace({
   );
 
   return (
-    <div className="space-y-4">
-      <EncounterHeader
-        encounter={encounter}
-        encounterStatus={encounterStatus}
-        isSigned={isSigned}
-        summaryRefreshKey={summaryRefreshKey}
-        secondaryActions={
-          <EncounterFollowUpActions
-            encounter={encounter}
-            store={store}
-            onScheduleReturn={quickReturn.open}
-            onReferralSent={handleReferralSent}
-          />
-        }
-      >
-        <DraftAutosave
-          ref={autosaveRef}
-          store={store}
-          enabled={canEditDraft}
-          paused={
-            isSigning ||
-            showSignConfirmModal ||
-            closeEncounter.isClosing ||
-            closeEncounter.isDialogOpen
-          }
-          isSaving={isSaving}
-          problem={saveProblem}
-          showStatus={canEditDraft}
-          persist={persistDraft}
-        />
-        <EncounterActions
+    <DraftFieldErrorsProvider value={fieldErrors.errors}>
+      <div ref={fieldErrors.rootRef} className="space-y-4">
+        <EncounterHeader
+          encounter={encounter}
           encounterStatus={encounterStatus}
           isSigned={isSigned}
-          canEditDraft={canEditDraft}
-          isSaving={isSaving}
-          isSigning={isSigning || closeEncounter.isClosing}
-          isTransitioning={encounterTransition.isTransitioning}
-          onSave={() => {
-            void saveDraft("manual", true);
-          }}
-          onSign={() => {
-            setShowSignConfirmModal(true);
-          }}
-          onClose={() => {
-            void closeEncounter.request(true);
-          }}
-          onStart={() => {
-            void encounterTransition.transition("IN_PROGRESS");
-          }}
-          onFinish={() => {
-            void encounterTransition.transition("FINISHED");
-          }}
-        />
-      </EncounterHeader>
-
-      {/* Always mounted, so screen readers announce each new message. */}
-      <div aria-live="polite" className="space-y-4 empty:hidden">
-        {feedbackError !== null && (
-          <FeedbackMessage
-            tone="error"
-            message={feedbackError}
-            onClose={() => setFeedbackError(null)}
-          />
-        )}
-        {feedbackSuccess !== null && (
-          <FeedbackMessage
-            tone="success"
-            message={feedbackSuccess}
-            onClose={() => setFeedbackSuccess(null)}
-          />
-        )}
-      </div>
-
-      {formMismatch !== null && record !== null && !isSigned && (
-        <FormMismatchNotice
-          recordId={record.id}
-          formKey={formKey}
-          message={formMismatch}
-          onConverted={handleFormConverted}
-        />
-      )}
-
-      {isSidebarCollapsed && (
-        <ShowSidebarButton
-          sidebarId={CONTEXT_SIDEBAR_ID}
-          onShow={() => setSidebarCollapsed(false)}
-        />
-      )}
-
-      {/* From `lg` (tablet landscape) up: form 8/12 beside the sidebar; below it, the sidebar goes under. */}
-      <div className="grid items-start gap-4 lg:grid-cols-12">
-        <div
-          className={`min-w-0 space-y-4 ${isSidebarCollapsed ? "lg:col-span-12" : "lg:col-span-7 xl:col-span-8"}`}
+          summaryRefreshKey={summaryRefreshKey}
+          secondaryActions={
+            <EncounterFollowUpActions
+              encounter={encounter}
+              store={store}
+              onScheduleReturn={quickReturn.open}
+              onReferralSent={handleReferralSent}
+            />
+          }
         >
-          {isSigned && record !== null && <SignedRecordBanner record={record} />}
+          <DraftAutosave
+            ref={autosaveRef}
+            store={store}
+            enabled={canEditDraft}
+            paused={
+              isSigning ||
+              showSignConfirmModal ||
+              closeEncounter.isClosing ||
+              closeEncounter.isDialogOpen
+            }
+            isSaving={isSaving}
+            problem={saveProblem}
+            showStatus={canEditDraft}
+            persist={persistDraft}
+          />
+          <EncounterActions
+            encounterStatus={encounterStatus}
+            isSigned={isSigned}
+            canEditDraft={canEditDraft}
+            isSaving={isSaving}
+            isSigning={isSigning || closeEncounter.isClosing}
+            isTransitioning={encounterTransition.isTransitioning}
+            onSave={() => {
+              void saveDraft("manual", true);
+            }}
+            onSign={() => {
+              setShowSignConfirmModal(true);
+            }}
+            onClose={() => {
+              void closeEncounter.request(true);
+            }}
+            onStart={() => {
+              void encounterTransition.transition("IN_PROGRESS");
+            }}
+            onFinish={() => {
+              void encounterTransition.transition("FINISHED");
+            }}
+          />
+        </EncounterHeader>
 
-          {isLoadingRecord ? (
-            <div className="rounded-2xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-900/70">
-              Carregando prontuário do atendimento...
-            </div>
-          ) : recordLoadError !== null ? (
-            <div
-              role="alert"
-              className="rounded-2xl border border-danger-300 bg-danger-50 p-8 text-center text-sm text-danger-900"
-            >
-              <p className="font-bold">O prontuário não foi carregado</p>
-              <p className="mt-1">{recordLoadError}</p>
-              <p className="mt-1 text-xs">
-                A edição está bloqueada para não sobrescrever um registro existente.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  void loadCurrentRecord();
-                }}
-                className="mt-3 min-h-10 rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700"
-              >
-                Tentar novamente
-              </button>
-            </div>
-          ) : (
-            <>
-              <SoapEditor
-                store={store}
-                encounterId={encounter.id}
-                patientBirthDate={encounter.patient.birthDate}
-                patientSex={encounter.patient.biologicalSex}
-                isSigned={isSigned}
-                draftUpdatedAt={record !== null && !isSigned ? record.updatedAt : null}
-                onPromoteCode={promoteCode}
-                copySource={copySource}
-              />
-              <SpecialtyCopyForwardStrip
-                store={store}
-                formKey={formKey}
-                source={copySource}
-                disabled={isSigned}
-              />
-              <SpecialtySection
-                store={store}
-                patientId={encounter.patient.id}
-                patientBirthDate={encounter.patient.birthDate}
-                patientSex={encounter.patient.biologicalSex}
-                encounterId={encounter.id}
-                clinicalRecordId={record?.id ?? null}
-                disabled={isSigned}
-              />
-              {formKey === "ALERGOLOGIA" && (
-                <ImmunotherapyPanel
-                  patientId={encounter.patient.id}
-                  patientLabel={patientDisplayName(
-                    encounter.patient.fullName,
-                    encounter.patient.socialName,
-                  )}
-                  encounterId={encounter.id}
-                  canApply={encounterStatus === "IN_PROGRESS" || encounterStatus === "CALLED"}
-                />
-              )}
-              {isSigned && record !== null && (
-                <AddendumSection
-                  record={record}
-                  onFeedback={showFeedback}
-                  onAdded={loadCurrentRecord}
-                />
-              )}
-            </>
+        {/* Always mounted, so screen readers announce each new message. */}
+        <div aria-live="polite" className="space-y-4 empty:hidden">
+          {feedbackError !== null && (
+            <FeedbackMessage
+              tone="error"
+              message={feedbackError}
+              onClose={() => setFeedbackError(null)}
+            />
+          )}
+          {feedbackSuccess !== null && (
+            <FeedbackMessage
+              tone="success"
+              message={feedbackSuccess}
+              onClose={() => setFeedbackSuccess(null)}
+            />
           )}
         </div>
 
-        <ContextSidebar
-          ref={sidebarRef}
-          id={CONTEXT_SIDEBAR_ID}
-          store={store}
-          patientId={encounter.patient.id}
-          patientBirthDate={encounter.patient.birthDate}
-          patientSex={encounter.patient.biologicalSex}
-          encounterId={encounter.id}
-          clinicalRecordId={record?.id ?? null}
-          clinicalRecordStatus={record?.status ?? null}
-          collapsed={isSidebarCollapsed}
-          onCollapse={collapseSidebar}
-          canInsertToSoap={canEditDraft}
-          onInsertToSoap={handleInsertExamToSoap}
-        />
-      </div>
+        {formMismatch !== null && record !== null && !isSigned && (
+          <FormMismatchNotice
+            recordId={record.id}
+            formKey={formKey}
+            message={formMismatch}
+            onConverted={handleFormConverted}
+          />
+        )}
 
-      {showSignConfirmModal && (
-        <SignConfirmModal
-          isSigning={isSigning}
-          uneditedCopiedSections={uneditedCopiedSections(store.getSnapshot())}
-          onCancel={() => setShowSignConfirmModal(false)}
-          onConfirm={() => void handleConfirmSign()}
-        />
-      )}
-      {closeEncounter.dialog}
-      {quickReturn.modal}
-    </div>
+        {isSidebarCollapsed && (
+          <ShowSidebarButton
+            sidebarId={CONTEXT_SIDEBAR_ID}
+            onShow={() => setSidebarCollapsed(false)}
+          />
+        )}
+
+        {/* From `lg` (tablet landscape) up: form 8/12 beside the sidebar; below it, the sidebar goes under. */}
+        <div className="grid items-start gap-4 lg:grid-cols-12">
+          <div
+            className={`min-w-0 space-y-4 ${isSidebarCollapsed ? "lg:col-span-12" : "lg:col-span-7 xl:col-span-8"}`}
+          >
+            {isSigned && record !== null && <SignedRecordBanner record={record} />}
+
+            {isLoadingRecord ? (
+              <div className="rounded-2xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-900/70">
+                Carregando prontuário do atendimento...
+              </div>
+            ) : recordLoadError !== null ? (
+              <RecordLoadError message={recordLoadError} onRetry={() => void loadCurrentRecord()} />
+            ) : (
+              <>
+                <SoapEditor
+                  store={store}
+                  encounterId={encounter.id}
+                  patientBirthDate={encounter.patient.birthDate}
+                  patientSex={encounter.patient.biologicalSex}
+                  isSigned={isSigned}
+                  draftUpdatedAt={record !== null && !isSigned ? record.updatedAt : null}
+                  onPromoteCode={promoteCode}
+                  copySource={copySource}
+                />
+                <SpecialtyCopyForwardStrip
+                  store={store}
+                  formKey={formKey}
+                  source={copySource}
+                  disabled={isSigned}
+                />
+                <SpecialtySection
+                  store={store}
+                  patientId={encounter.patient.id}
+                  patientBirthDate={encounter.patient.birthDate}
+                  patientSex={encounter.patient.biologicalSex}
+                  encounterId={encounter.id}
+                  clinicalRecordId={record?.id ?? null}
+                  disabled={isSigned}
+                />
+                {formKey === "ALERGOLOGIA" && (
+                  <ImmunotherapyPanel
+                    patientId={encounter.patient.id}
+                    patientLabel={patientDisplayName(
+                      encounter.patient.fullName,
+                      encounter.patient.socialName,
+                    )}
+                    encounterId={encounter.id}
+                    canApply={encounterStatus === "IN_PROGRESS" || encounterStatus === "CALLED"}
+                  />
+                )}
+                {isSigned && record !== null && (
+                  <AddendumSection
+                    record={record}
+                    onFeedback={showFeedback}
+                    onAdded={loadCurrentRecord}
+                  />
+                )}
+              </>
+            )}
+          </div>
+
+          <ContextSidebar
+            ref={sidebarRef}
+            id={CONTEXT_SIDEBAR_ID}
+            store={store}
+            patientId={encounter.patient.id}
+            patientBirthDate={encounter.patient.birthDate}
+            patientSex={encounter.patient.biologicalSex}
+            encounterId={encounter.id}
+            clinicalRecordId={record?.id ?? null}
+            clinicalRecordStatus={record?.status ?? null}
+            collapsed={isSidebarCollapsed}
+            onCollapse={collapseSidebar}
+            canInsertToSoap={canEditDraft}
+            onInsertToSoap={handleInsertExamToSoap}
+          />
+        </div>
+
+        {showSignConfirmModal && (
+          <SignConfirmModal
+            isSigning={isSigning}
+            uneditedCopiedSections={uneditedCopiedSections(store.getSnapshot())}
+            onCancel={() => setShowSignConfirmModal(false)}
+            onConfirm={() => void handleConfirmSign()}
+          />
+        )}
+        {closeEncounter.dialog}
+        {quickReturn.modal}
+      </div>
+    </DraftFieldErrorsProvider>
   );
 }

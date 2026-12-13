@@ -11,6 +11,7 @@ import {
   VITAL_SIGN_DEFINITIONS,
 } from "@/lib/clinical/vital-sign-codes";
 import type { VitalSignCode, VitalsField } from "@/lib/clinical/vital-sign-codes";
+import { useDraftFieldError } from "../draft-field-errors";
 import { useDraftField } from "./draft-store";
 import type { DraftStore } from "./draft-store";
 import { formatVitalNumber } from "./latest-vital-signs-card";
@@ -106,8 +107,11 @@ interface VitalSignFieldProps {
 function VitalSignField({ code, value, disabled, onChange }: VitalSignFieldProps) {
   const definition = VITAL_SIGN_DEFINITIONS[code];
   const parse = definition.integer ? parseOptionalInt : parseOptionalFloat;
+  // The API path of the value, so a refused save marks this field (QA 08/02).
+  const name = `vitalSigns.${definition.field}`;
+  const error = useDraftFieldError(name);
   return (
-    <Field label={definition.labelPt}>
+    <Field label={definition.labelPt} name={name} error={error}>
       {(control) => (
         <input
           {...control}

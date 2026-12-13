@@ -8,6 +8,7 @@ import { Field } from "@/components/ui/field";
 import { useListedShortcuts } from "@/lib/client/shortcuts/bound-shortcuts";
 import { matchShortcut } from "@/lib/client/shortcuts/shortcut-map";
 import { isComposingKey, keyboardPlatform } from "@/lib/client/shortcuts/use-shortcuts";
+import { useDraftFieldError } from "../draft-field-errors";
 import { useDraftField } from "./draft-store";
 import type { DraftStore } from "./draft-store";
 import { SaveSnippetForm } from "./save-snippet-form";
@@ -62,6 +63,7 @@ export function SoapSnippetField({
   labelAccessory,
 }: SoapSnippetFieldProps) {
   const value = useDraftField(store, field);
+  const error = useDraftFieldError(field);
   const [hasFocus, setHasFocus] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const pendingCaretRef = useRef<number | null>(null);
@@ -138,7 +140,7 @@ export function SoapSnippetField({
         }
       }}
     >
-      <Field label={label}>
+      <Field label={label} name={field} error={error}>
         {(control) => (
           <textarea
             {...control}
