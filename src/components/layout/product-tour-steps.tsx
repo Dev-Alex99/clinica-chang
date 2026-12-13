@@ -23,8 +23,12 @@ function navEntry(label: string): Pick<ProductTourStep, "targets" | "targetNotes
   return { targets: [`[data-nav-label="${label}"]`, MENU], targetNotes: MENU_NOTE };
 }
 
-function receptionSection(href: string): readonly string[] {
-  return [`nav[aria-label="Seções da recepção"] a[href="${href}"]`];
+/**
+ * The bar entry of a reception section, by its page: the reception's patients read
+ * "Pacientes" or, beside a clinician's Meus pacientes, "Cadastro" (09/03).
+ */
+function navLink(href: string): Pick<ProductTourStep, "targets" | "targetNotes"> {
+  return { targets: [`[data-nav-label][href="${href}"]`, MENU], targetNotes: MENU_NOTE };
 }
 
 function adminSection(href: string): readonly string[] {
@@ -112,7 +116,7 @@ const SECRETARY_STEPS: readonly ProductTourStep[] = [
     id: "waiting-room",
     title: "Sala de espera",
     body: "Quem chegou, quem foi chamado e quem está em atendimento, atualizado ao vivo.",
-    targets: receptionSection("/recepcao"),
+    ...navLink("/recepcao"),
     route: "/recepcao",
   },
   {
@@ -126,15 +130,13 @@ const SECRETARY_STEPS: readonly ProductTourStep[] = [
     id: "agenda",
     title: "Agenda",
     body: "Os horários do dia e da semana de cada profissional, com encaixes e bloqueios.",
-    targets: receptionSection("/recepcao/agenda"),
-    route: "/recepcao",
+    ...navLink("/recepcao/agenda"),
   },
   {
     id: "registration",
     title: "Cadastro de pacientes",
     body: "Busque, cadastre um paciente novo ou envie o link de pré-cadastro para ele preencher no celular.",
-    targets: receptionSection("/recepcao/pacientes"),
-    route: "/recepcao",
+    ...navLink("/recepcao/pacientes"),
   },
   {
     id: "cash-desk",

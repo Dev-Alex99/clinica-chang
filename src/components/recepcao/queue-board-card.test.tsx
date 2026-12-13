@@ -35,6 +35,19 @@ const ENCOUNTER: EncounterQueueItemDto = {
 
 const NOW = Date.parse("2026-12-12T12:20:00.000Z");
 
+const NO_TRIAGE = {
+  offers: () => false,
+  open: vi.fn(),
+  rowKeyDown: () => vi.fn(),
+};
+
+/** The card's pills (insignias): rounded-full labels outside the buttons, read as their text. */
+function pillTexts(card: HTMLElement): string[] {
+  return Array.from(card.querySelectorAll<HTMLElement>("[class*='rounded-full']"))
+    .filter((element) => element.closest("button") === null)
+    .map((element) => (element.textContent ?? "").trim());
+}
+
 function CardWithTriage({
   onTransition,
 }: {
@@ -84,6 +97,77 @@ describe("QueueEncounterCard (spec 05, ticket 03)", () => {
     expect(primary.map((button) => button.textContent)).toEqual(["Encaminhar"]);
     expect(within(card).getByText("Aguardando")).toBeDefined();
     expect(within(card).getByText("há 20 min")).toBeDefined();
+  });
+
+  it("shows at most two pills, status and legal priority, and the rest of the visit as text (09/03)", () => {
+    render(
+      <QueueEncounterCard
+        encounter={{
+          ...ENCOUNTER,
+          priorityLevel: "PRIORITY_LEGAL",
+          appointmentType: "FOLLOW_UP",
+          receptionNote: "Trouxe exames.",
+          triage: { recorded: true, chiefComplaintPreview: "Febre há 2 dias", flags: ["FEVER"] },
+        }}
+        nowMs={NOW}
+        busy={false}
+        triage={NO_TRIAGE}
+        onForward={vi.fn()}
+        onTransition={vi.fn()}
+      />,
+    );
+    const card = screen.getByRole("article", { name: /Maria Souza/ });
+
+    expect(pillTexts(card)).toEqual(["Aguardando", "Prioritário (Lei)"]);
+    for (const fact of [
+      "Dr. Carlos Chang",
+      "Consultório 1",
+      "Chegada 09:00",
+      "38 anos",
+      "Retorno",
+      "Trouxe exames.",
+      "Triagem ✓",
+      "Febre há 2 dias",
+      "Febre",
+      "há 20 min",
+    ]) {
+      expect(within(card).getByText(fact)).toBeDefined();
+    }
+  });
+
+  it("does not show a pill for a normal priority", () => {
+    render(
+      <QueueEncounterCard
+        encounter={ENCOUNTER}
+        nowMs={NOW}
+        busy={false}
+        triage={NO_TRIAGE}
+        onForward={vi.fn()}
+        onTransition={vi.fn()}
+      />,
+    );
+    const card = screen.getByRole("article", { name: /Maria Souza/ });
+
+    expect(pillTexts(card)).toEqual(["Aguardando"]);
+    expect(within(card).queryByText("Normal")).toBeNull();
+    expect(within(card).getByText("Encaixe")).toBeDefined();
+  });
+
+  it("says a long wait in words, not only in colour", () => {
+    render(
+      <QueueEncounterCard
+        encounter={ENCOUNTER}
+        nowMs={Date.parse("2026-12-12T12:45:00.000Z")}
+        busy={false}
+        triage={NO_TRIAGE}
+        onForward={vi.fn()}
+        onTransition={vi.fn()}
+      />,
+    );
+    const card = screen.getByRole("article", { name: /Maria Souza/ });
+
+    expect(within(card).getByText(/espera longa/)).toBeDefined();
+    expect(within(card).getByText("há 45 min")).toBeDefined();
   });
 
   it("asks for confirmation before marking a no-show from the menu", async () => {

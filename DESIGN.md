@@ -280,6 +280,7 @@ Todas viven en `src/components/ui/` y se importan desde su fichero. Ninguna acep
 - **Do** escribir tamaños con la escala (`text-xs` a `text-2xl`) y radios con `rounded-md`, `rounded-lg` o `rounded-full`.
 - **Do** acompañar cada color de estado con icono y palabra.
 - **Do** mostrar alergias, valores críticos y prioridades siempre, también a 390 px y al hacer *scroll*.
+- **Do** dar a cada tarjeta o fila de la cola como mucho dos insignias, el estado y la prioridad legal (una prioridad normal no se muestra), con la espera a la derecha como texto con icono; profesional, sala, hora de llegada, edad, tipo de atención, nota y triagem van como texto secundario separado por `·` (`QueueCardHeading` y `QueueVisitFacts` en `src/components/shared/`, que comparten la recepción y "Próximos na fila").
 
 ### Don't:
 - **Don't** usar `text-[10px]`, `text-[11px]` ni otro tamaño por debajo de 12 px.
@@ -287,6 +288,7 @@ Todas viven en `src/components/ui/` y se importan desde su fichero. Ninguna acep
 - **Don't** usar `uppercase` o `capitalize` de CSS para dar forma al texto.
 - **Don't** anidar paneles ni poner una barra de color en un solo lado de una caja.
 - **Don't** usar `role="tab"` para navegar entre URLs (es `SubNav`), ni un `<div>` con `onClick` en lugar de un botón.
+- **Don't** repetir en la página, con un `SubNav`, las secciones que la barra de la aplicación ya lista: la recepción no tiene segundo menú.
 - **Don't** pasar `className` a las primitivas para cambiar su forma: si hace falta otra variante, se añade aquí y en el componente.
 
 ## Copy

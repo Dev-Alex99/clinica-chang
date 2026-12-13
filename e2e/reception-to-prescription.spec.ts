@@ -20,8 +20,9 @@ test("reception checks a patient in and the doctor records a SOAP note and issue
 }) => {
   await test.step("the secretary checks the patient in from today's agenda", async () => {
     const reception = await signIn(browser, SECRETARY);
-    // The reception's sections are routes: reloading keeps the agenda and "Back" returns.
-    const sections = reception.getByRole("navigation", { name: "Seções da recepção" });
+    // The reception's sections are routes of the app bar, its one navigation (09/03): reloading
+    // keeps the agenda and "Back" returns.
+    const sections = reception.getByRole("navigation", { name: "Principal" });
     await sections.getByRole("link", { name: "Agenda" }).click();
     await expect(reception).toHaveURL(/\/recepcao\/agenda$/);
     await reception.reload();

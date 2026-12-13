@@ -6,7 +6,6 @@ import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/button";
 import { TvIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
-import { SubNav } from "@/components/ui/sub-nav";
 
 // Pairing the waiting-room TVs is rare: its dialog loads when opened (spec 05, D3).
 const TvPairingModal = dynamic(
@@ -14,14 +13,17 @@ const TvPairingModal = dynamic(
   { ssr: false },
 );
 
-/** The reception's sections, each at its own URL (spec 05, ticket 03). */
+/**
+ * The reception's sections, each at its own URL (spec 05, ticket 03). The app bar is their one
+ * navigation (09/03): the page names the section as the bar does and adds no second menu.
+ */
 export type RecepcaoView = "queue" | "agenda" | "patients";
 
-const SECTIONS = [
-  { href: "/recepcao", label: "Sala de espera" },
-  { href: "/recepcao/agenda", label: "Agenda" },
-  { href: "/recepcao/pacientes", label: "Pacientes" },
-] as const;
+const TITLES: Readonly<Record<RecepcaoView, string>> = {
+  queue: "Recepção",
+  agenda: "Agenda",
+  patients: "Pacientes",
+};
 
 const DESCRIPTIONS: Readonly<Record<RecepcaoView, string>> = {
   queue: "Quem chegou, quem foi chamado e quem está em atendimento.",
@@ -39,14 +41,14 @@ export interface RecepcaoWorkspaceProps {
   readonly children: ReactNode;
 }
 
-/** The reception's header (title, sections, the TVs) around the section's view. */
+/** The reception's header (the section's title, the TVs) around the section's view. */
 export function RecepcaoWorkspace({ view, children }: RecepcaoWorkspaceProps) {
   const [isTvPairingOpen, setIsTvPairingOpen] = useState(false);
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Recepção"
+        title={TITLES[view]}
         description={DESCRIPTIONS[view]}
         actions={
           <Button
@@ -59,7 +61,6 @@ export function RecepcaoWorkspace({ view, children }: RecepcaoWorkspaceProps) {
             TVs da sala de espera
           </Button>
         }
-        subNav={<SubNav label="Seções da recepção" items={SECTIONS} />}
       />
 
       {children}

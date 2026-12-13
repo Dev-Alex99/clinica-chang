@@ -1,16 +1,10 @@
+import { QueueCardHeading } from "@/components/shared/queue-card-heading";
 import { QueueVisitFacts } from "@/components/shared/queue-visit-facts";
 import { Button } from "@/components/ui/button";
-import { ClockIcon } from "@/components/ui/icons";
 import { Panel } from "@/components/ui/panel";
 import { EmptyWaitingQueue } from "../called-encounter-focus";
 import type { EncounterQueueItemDto, EncounterStatus } from "../doctor-queue-schemas";
-import {
-  computeElapsedMinutes,
-  formatBahiaTime,
-  formatWaitDuration,
-  getWaitBadgeClass,
-  PriorityBadge,
-} from "./queue-presentation";
+import { computeElapsedMinutes, formatBahiaTime } from "./queue-presentation";
 
 export interface WaitingQueueListProps {
   readonly encounters: readonly EncounterQueueItemDto[];
@@ -46,7 +40,7 @@ export function WaitingQueueList({
         <div className="flex flex-col gap-2">
           <p className="text-xs text-neutral-600">Prioridade legal e ordem de chegada.</p>
           <ul className="divide-y divide-neutral-200">
-            {encounters.map((encounter, index) => {
+            {encounters.map((encounter) => {
               const waitMinutes = computeElapsedMinutes(encounter.checkedInAt, nowMs);
               const isHighlighted = highlightedIds.has(encounter.id);
               const isBusy = pendingActionId === encounter.id;
@@ -58,50 +52,29 @@ export function WaitingQueueList({
                     isHighlighted ? "bg-primary-50" : ""
                   }`}
                 >
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span className="inline-flex h-9 min-w-12 shrink-0 items-center justify-center rounded-md bg-neutral-100 px-1.5 font-mono text-xs font-semibold text-neutral-800">
-                      {encounter.queueNumber}
-                    </span>
-
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-semibold break-words text-neutral-900">
-                          {encounter.patientDisplayName}
-                        </span>
-                        <PriorityBadge priority={encounter.priorityLevel} />
-                        {index === 0 && (
-                          <span className="rounded-full border border-primary-200 bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-800">
-                            Próximo
-                          </span>
-                        )}
-                        {isHighlighted && (
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <QueueCardHeading
+                      queueNumber={encounter.queueNumber}
+                      patientName={encounter.patientDisplayName}
+                      nameAs="span"
+                      waitMinutes={waitMinutes}
+                      badge={
+                        isHighlighted ? (
                           <span className="rounded-full bg-primary-600 px-2 py-0.5 text-xs font-medium text-white">
                             Novo
                           </span>
-                        )}
-                      </div>
-
-                      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-600">
-                        <span>{encounter.specialtyName}</span>
-                        <span aria-hidden="true">•</span>
-                        <span>{encounter.roomName}</span>
-                        <span aria-hidden="true">•</span>
-                        <span className="tabular-nums">
-                          Check-in {formatBahiaTime(encounter.checkedInAt)}
-                        </span>
-                      </p>
-                      <QueueVisitFacts {...encounter} />
-                    </div>
+                        ) : undefined
+                      }
+                      priority={encounter.priorityLevel}
+                      destination={[encounter.specialtyName, encounter.roomName]}
+                    />
+                    <QueueVisitFacts
+                      lead={[`Check-in ${formatBahiaTime(encounter.checkedInAt)}`]}
+                      {...encounter}
+                    />
                   </div>
 
-                  <div className="flex shrink-0 items-center justify-between gap-2.5 sm:justify-end">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${getWaitBadgeClass(waitMinutes)}`}
-                    >
-                      <ClockIcon size="sm" />
-                      {formatWaitDuration(waitMinutes)}
-                    </span>
-
+                  <div className="flex shrink-0 justify-end">
                     <Button
                       size="sm"
                       disabled={pendingActionId !== null && !isBusy}

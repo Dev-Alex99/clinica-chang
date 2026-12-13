@@ -52,6 +52,8 @@ const RECEPTION_PATIENTS: NavEntry = {
   href: "/recepcao/pacientes",
   currentFor: "/recepcao/pacientes",
 };
+// The same page for an ADMIN who is also a DOCTOR, whose "Pacientes" is Meus pacientes (09/03).
+const RECEPTION_REGISTRY: NavEntry = { ...RECEPTION_PATIENTS, label: "Cadastro" };
 const CAIXA: NavEntry = {
   label: "Caixa",
   href: "/financeiro",
@@ -67,7 +69,9 @@ const ADMINISTRACAO: NavEntry = {
  * The app bar's navigation for a set of roles (spec 05, "Mapa de navegação proposto"). A
  * clinician gets Início · Pacientes · Modelos; reception gets Recepção · Agenda · Pacientes ·
  * Caixa; ADMIN adds Administração. The reception entries come with SECRETARY, or with ADMIN
- * alongside a DOCTOR (who runs the clinic too); an ADMIN alone sees only Administração.
+ * alongside a DOCTOR (who runs the clinic too; the reception's patients read "Cadastro" there,
+ * beside Meus pacientes); an ADMIN alone sees only Administração. The bar is the reception's
+ * only navigation: its pages carry no second menu (09/03).
  */
 export function appNavigation(roles: readonly Role[]): readonly NavGroup[] {
   const isClinician = roles.includes("DOCTOR") || roles.includes("PSYCHOLOGIST");
@@ -76,11 +80,7 @@ export function appNavigation(roles: readonly Role[]): readonly NavGroup[] {
 
   const clinic: NavEntry[] = [];
   if (runsReception) {
-    clinic.push(RECEPCAO, AGENDA);
-    if (!isClinician) {
-      clinic.push(RECEPTION_PATIENTS);
-    }
-    clinic.push(CAIXA);
+    clinic.push(RECEPCAO, AGENDA, isClinician ? RECEPTION_REGISTRY : RECEPTION_PATIENTS, CAIXA);
   }
   if (isAdmin) {
     clinic.push(ADMINISTRACAO);
