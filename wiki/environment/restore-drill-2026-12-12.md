@@ -22,3 +22,10 @@ On 2026-12-12 (ticket 10/02) the newest production backup was copied off the VPS
 3. No alert when a backup fails.
 4. `PSYCHOLOGY_ENCRYPTION_KEY` is not in `~/.config/curadesk/`; without it restored psychology notes cannot be read.
 5. Backups taken before `0068` reaches production need the rewrite until they age out (30 days).
+
+## 2026-12-13: réplica externa en Cloudflare R2
+
+- On 2026-12-13 Alejandro chose Cloudflare R2 (bucket `curadesk-backups`, prefix `clinica/`) for the off-site copy, knowing the LGPD art. 33 caveat in `docs/legal/00-nota-para-alejandro.md` (no Brazilian region; to be validated by a lawyer; moving to a São Paulo S3 bucket only means changing the `RCLONE_CONFIG_OFFSITE_*` variables).
+- The first upload failed with `403 CreateBucket`: the token is scoped to one bucket, and rclone checks or creates the bucket before every upload. `develop@a07feac` sets `RCLONE_CONFIG_OFFSITE_NO_CHECK_BUCKET=true` in `docker-compose.coolify.yml`. The next run logged `completed (local and off-site)`, and `/api/health` reported `backup.status: ok`.
+- Drill the same day: the newest `db-*.dump.gpg` was downloaded from R2, decrypted with `BACKUP_PASSPHRASE` and restored into a local throwaway database with a plain `pg_restore --single-transaction`. It showed 69 migrations and 42 tables with forced RLS, the same as production. The database and the files were deleted afterwards.
+- `BACKUP_PASSPHRASE` and `PSYCHOLOGY_ENCRYPTION_KEY` were copied the same day to `~/.config/curadesk/secrets.env` on Alejandro's machine (mode 600), to be moved into his password manager.

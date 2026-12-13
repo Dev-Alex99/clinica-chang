@@ -92,3 +92,8 @@
 - Hostinger, datacenter en Brasil: <https://www.hostinger.com/pt/tutoriais/novo-data-center-no-brasil/>, <https://support.hostinger.com/en/articles/1583267-where-are-your-servers-located>
 
 No verifiqué en fuente primaria el Enunciado CD/ANPD nº 1/2023 (datos de niños y adolescentes) ni el art. 10 de la Res. 15/2024 (registro por 5 años): que el abogado lo confirme.
+
+
+## Decisión registrada (2026-12-13)
+
+Alejandro eligió Cloudflare R2 para la réplica externa de las copias, conociendo la advertencia del art. 33 (sin región en Brasil). Las copias se cifran con GPG antes de salir del servidor. El abogado debe validar esta transferencia internacional (cláusulas estándar de la ANPD, Res. CD/ANPD 19/2024) o recomendar el traslado a un bucket en São Paulo. El traslado solo exige cambiar las variables `RCLONE_CONFIG_OFFSITE_*` en Coolify.
