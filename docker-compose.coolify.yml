@@ -109,6 +109,9 @@ services:
       RCLONE_CONFIG_OFFSITE_ENDPOINT: ${RCLONE_CONFIG_OFFSITE_ENDPOINT:-}
       RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID: ${RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID:-}
       RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY: ${RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY:-}
+      # The credentials are scoped to one existing bucket (no CreateBucket right): without this, rclone
+      # tries to create the bucket before every upload and the copy fails with 403 (2026-12-13).
+      RCLONE_CONFIG_OFFSITE_NO_CHECK_BUCKET: ${RCLONE_CONFIG_OFFSITE_NO_CHECK_BUCKET:-true}
     volumes:
       - clinica_chang_attachments:/data/attachments:ro
       - clinica_chang_documents:/data/documents:ro

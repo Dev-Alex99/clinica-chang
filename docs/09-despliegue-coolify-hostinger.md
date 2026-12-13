@@ -65,6 +65,7 @@ openssl rand -hex 32
 | `BACKUP_PASSPHRASE` | Con `BACKUP_REMOTE` | `<openssl rand -hex 32>` | Frase de cifrado de las copias externas; guardar fuera del VPS |
 | `RCLONE_CONFIG_OFFSITE_ENDPOINT` | Con R2/S3 | `https://<cuenta>.r2.cloudflarestorage.com` | Endpoint del almacenamiento |
 | `RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID` / `_SECRET_ACCESS_KEY` | Con R2/S3 | `<credenciales del bucket>` | Credenciales con permiso solo sobre ese bucket |
+| `RCLONE_CONFIG_OFFSITE_NO_CHECK_BUCKET` | Opcional | `true` (por defecto) | rclone no intenta crear el bucket antes de subir: las credenciales limitadas a un bucket no tienen ese permiso (sin esto, 403 en cada copia; visto el 2026-12-13) |
 | `CANONICAL_HOST` | Recomendada | `app.curadesk.com.br` | Único host en el que responde la plataforma (sin `https://`, puerto ni barra). Cualquier otro host que Coolify enrute al contenedor recibe un `308` al mismo path y query en `https://<CANONICAL_HOST>`, salvo `/api/health`. Vacío: no redirige (ver sección 4) |
 | `VOICE_DICTATION_ENABLED` | No | `false` | Activa el dictado por voz. En Chrome el audio se envía a Google: requiere decisión e información LGPD |
 | `TV_SHOW_FULL_NAMES` | No | `false` | Permite mostrar nombres completos en la TV de la sala (por defecto «Maria C.») |
