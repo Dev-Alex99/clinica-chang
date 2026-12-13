@@ -16,8 +16,11 @@ import {
 
 const MENU = '[data-tour="menu"]';
 
-function navEntry(label: string): readonly string[] {
-  return [`[data-nav-label="${label}"]`, MENU];
+/** Below 1024 px the bar entry gives way to the Menu button, and the step says so. */
+const MENU_NOTE: Readonly<Record<string, string>> = { [MENU]: "Acesse no menu ☰." };
+
+function navEntry(label: string): Pick<ProductTourStep, "targets" | "targetNotes"> {
+  return { targets: [`[data-nav-label="${label}"]`, MENU], targetNotes: MENU_NOTE };
 }
 
 function receptionSection(href: string): readonly string[] {
@@ -31,7 +34,7 @@ function adminSection(href: string): readonly string[] {
 const SEARCH: ProductTourStep = {
   id: "patient-search",
   title: "Buscar paciente",
-  body: "Encontre qualquer paciente por nome, CPF, CNS ou telefone, de qualquer tela. Atalho: Ctrl K.",
+  body: "Encontre qualquer paciente por nome, CPF, CNS ou telefone, de qualquer tela. Atalho: Ctrl+K.",
   targets: ['[data-tour="patient-search"]'],
 };
 
@@ -39,13 +42,13 @@ const HOME: ProductTourStep = {
   id: "home",
   title: "Início, o seu dia",
   body: "Sua fila, a agenda e o que está pendente para assinar ou revisar, tudo em uma tela.",
-  targets: navEntry("Início"),
+  ...navEntry("Início"),
 };
 
 const CALL_NEXT: ProductTourStep = {
   id: "call-next",
   title: "Chamar próximo",
-  body: "Chama o próximo paciente da sua fila e avisa na TV da sala de espera. Atalho: Alt C.",
+  body: "Chama o próximo paciente da sua fila e avisa na TV da sala de espera. Atalho: Alt+C.",
   targets: ['[data-tour="call-next"]'],
   route: "/atendimento",
 };
@@ -54,14 +57,14 @@ const MY_PATIENTS: ProductTourStep = {
   id: "my-patients",
   title: "Meus pacientes",
   body: "Quem você atendeu, do mais recente ao mais antigo, com o prontuário a um clique.",
-  targets: navEntry("Pacientes"),
+  ...navEntry("Pacientes"),
 };
 
 const TEMPLATES: ProductTourStep = {
   id: "templates",
   title: "Modelos",
   body: "Textos prontos para a evolução, a receita e os documentos que você mais repete.",
-  targets: navEntry("Modelos"),
+  ...navEntry("Modelos"),
 };
 
 const DOCTOR_STEPS: readonly ProductTourStep[] = [
@@ -137,7 +140,7 @@ const SECRETARY_STEPS: readonly ProductTourStep[] = [
     id: "cash-desk",
     title: "Caixa",
     body: "Os pagamentos do dia: registre um recebimento e emita o recibo em PDF.",
-    targets: navEntry("Caixa"),
+    ...navEntry("Caixa"),
   },
   {
     id: "tv",
@@ -154,7 +157,7 @@ const ADMIN_STEPS: readonly ProductTourStep[] = [
     id: "administration",
     title: "Administração",
     body: "Onde você cuida da equipe, dos dados da clínica e de como ela funciona.",
-    targets: navEntry("Administração"),
+    ...navEntry("Administração"),
   },
   {
     id: "team",

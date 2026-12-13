@@ -70,7 +70,8 @@ export async function getProductTourState(
 
 /**
  * Records that the acting account completed or skipped the current tour in the scope's clinic.
- * Idempotent: a second outcome (a review of the tour, another tab) replaces the first. The
+ * Idempotent: a second outcome (a review of the tour, another tab) replaces the first, except
+ * that skipping never replaces a completion of the current version (DESIGN.md, Tour). The
  * account's roles in the clinic are locked first, so removing the membership and writing the
  * outcome are ordered: a write after the removal is refused with a 409.
  */
@@ -92,7 +93,16 @@ export async function recordProductTourOutcome(
       .values({ userId: actor.userId, outcome, tourVersion: CURRENT_PRODUCT_TOUR_VERSION })
       .onConflictDoUpdate({
         target: [productTourProgress.clinicId, productTourProgress.userId],
-        set: { outcome, tourVersion: CURRENT_PRODUCT_TOUR_VERSION, updatedAt: sql`now()` },
+        set: {
+          // A skipped review (Esc, "Pular tour") of a tour completed in this version keeps it
+          // completed; decided in the row's own update, so racing writes agree.
+          outcome:
+            outcome === "DISMISSED"
+              ? sql`CASE WHEN ${productTourProgress.outcome} = 'COMPLETED' AND ${productTourProgress.tourVersion} = ${CURRENT_PRODUCT_TOUR_VERSION} THEN ${productTourProgress.outcome} ELSE ${outcome}::product_tour_outcome END`
+              : outcome,
+          tourVersion: CURRENT_PRODUCT_TOUR_VERSION,
+          updatedAt: sql`now()`,
+        },
       })
       .returning({
         outcome: productTourProgress.outcome,

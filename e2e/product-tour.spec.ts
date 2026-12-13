@@ -1,11 +1,16 @@
 import { expect, test, type Page } from "./support/test";
 import { expectNoSeriousAccessibilityViolations } from "./support/accessibility";
+import { resetStaffMfa } from "./support/reset-mfa";
 import { resetProductTour } from "./support/reset-product-tour";
 import { openAccountMenu, signIn } from "./support/staff-session";
 
 // Dev-only staff created by `src/db/seed.ts` in the disposable E2E database.
 const DOCTOR = { email: "medico.usg@clinicachang.local", password: "DevOnly!Doctor2026" };
 const SECRETARY = { email: "secretaria@clinicachang.local", password: "DevOnly!Secretary2026" };
+const ADMIN_DOCTOR = {
+  email: "admin.medico@clinicachang.local",
+  password: "DevOnly!AdminDoctor2026",
+};
 
 const OFFER = "Conhecer o CuraDesk";
 const DOCTOR_STEPS = [
@@ -27,12 +32,24 @@ const SECRETARY_STEPS = [
   "TVs da sala de espera",
   "Buscar paciente",
 ] as const;
+const ADMIN_DOCTOR_STEPS = [
+  ...DOCTOR_STEPS.slice(0, -1),
+  "Administração",
+  "Equipe e convites",
+  "Clínica",
+  "Consultórios e especialidades",
+  "Registro de atividades",
+  "Buscar paciente",
+] as const;
 
 function offer(page: Page) {
   return page.getByRole("complementary", { name: OFFER });
 }
 
-/** Walks every step with "Próximo", checking each title and its progress, and captures it. */
+/**
+ * Walks every step with "Próximo" (a click, or Enter on the focused button), checking each title,
+ * the tour's name, its progress and that "Próximo" holds the focus, and captures it.
+ */
 async function walkTour(
   page: Page,
   steps: readonly string[],
@@ -41,22 +58,28 @@ async function walkTour(
     readonly outputPath: (name: string) => string;
     readonly prefix: string;
   },
+  advance: "click" | "enter" = "click",
 ): Promise<void> {
   for (const [index, title] of steps.entries()) {
     const dialog = page.getByRole("dialog", { name: title });
     await expect(dialog).toBeVisible();
-    await expect(
-      dialog.getByText(`${index + 1} de ${steps.length}`, { exact: true }),
-    ).toBeVisible();
+    // The tour keeps its name on every page it opens.
+    await expect(dialog.getByText(`${OFFER} · ${index + 1} de ${steps.length}`)).toBeVisible();
+    const primary = dialog.getByRole("button", {
+      name: index < steps.length - 1 ? "Próximo" : "Concluir",
+    });
+    await expect(primary).toBeFocused();
     // Let the spotlight settle on its target before the capture.
     await page.waitForTimeout(400);
     await page.screenshot({
       path: capture.outputPath(`${capture.prefix}-${String(index + 1).padStart(2, "0")}.png`),
     });
+    const next = (): Promise<void> =>
+      advance === "enter" ? page.keyboard.press("Enter") : primary.click();
     if (index < steps.length - 1) {
-      await dialog.getByRole("button", { name: "Próximo" }).click();
+      await next();
     } else {
-      await finishTour(page, () => dialog.getByRole("button", { name: "Concluir" }).click());
+      await finishTour(page, next);
     }
   }
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -140,6 +163,62 @@ test.describe("first-run tour (spec 07, ticket 03)", () => {
       await page.waitForLoadState("networkidle");
       await expect(offer(page)).toHaveCount(0);
     });
+  });
+
+  test("an admin who is also a doctor walks the 13 steps with Enter, across pages", async ({
+    browser,
+  }, testInfo) => {
+    await resetProductTour([ADMIN_DOCTOR.email]);
+    // An earlier spec of the run may have enrolled this account with a key this one never saw.
+    await resetStaffMfa([ADMIN_DOCTOR.email]);
+    const page = await signIn(browser, ADMIN_DOCTOR, {
+      enrollsMfa: true,
+      landsOn: /\/atendimento$/,
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(offer(page).getByText(/Um passeio de 13 passos/)).toContainText(
+      "Leva cerca de 2 minutos.",
+    );
+    await offer(page).getByRole("button", { name: "Começar o tour" }).click();
+    await walkTour(
+      page,
+      ADMIN_DOCTOR_STEPS,
+      { outputPath: (name) => testInfo.outputPath(name), prefix: "admin-doctor-1440" },
+      "enter",
+    );
+    await page.context().close();
+    // The specs after this one enroll the account again.
+    await resetStaffMfa([ADMIN_DOCTOR.email]);
+  });
+
+  test("the spotlight clears the app bar on a scrolled page", async ({ browser }) => {
+    const page = await signIn(browser, DOCTOR, { landsOn: /\/atendimento$/ });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.mouse.wheel(0, 130);
+    const menu = await openAccountMenu(page);
+    await menu.getByRole("button", { name: "Rever o tour" }).click();
+    await page
+      .getByRole("dialog", { name: DOCTOR_STEPS[0] })
+      .getByRole("button", { name: "Próximo" })
+      .click();
+    const dialog = page.getByRole("dialog", { name: DOCTOR_STEPS[1] });
+    await expect(dialog).toBeVisible();
+    const target = page.locator('[data-tour="call-next"]');
+    const header = page.getByRole("banner");
+    // The page may glide: wait until the target rests below the bar.
+    await expect
+      .poll(async () => {
+        const [targetBox, headerBox] = await Promise.all([
+          target.boundingBox(),
+          header.boundingBox(),
+        ]);
+        return targetBox !== null && headerBox !== null
+          ? targetBox.y - (headerBox.y + headerBox.height)
+          : -1;
+      })
+      .toBeGreaterThanOrEqual(0);
+    await finishTour(page, () => page.keyboard.press("Escape"));
+    await page.context().close();
   });
 
   test("reception walks its own tour at 1440 and 390 px", async ({ browser }, testInfo) => {

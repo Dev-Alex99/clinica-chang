@@ -2,7 +2,17 @@
 
 import { useId } from "react";
 import { CuraDeskMark } from "@/components/brand/curadesk-logo";
+import { planFocusReturn, returnFocus } from "@/components/shared/focus-return";
 import { Button } from "@/components/ui/button";
+
+/** About how long a step takes to read and look at. */
+const SECONDS_PER_STEP = 10;
+
+/** "Leva cerca de um minuto.", or of N minutes, from the number of steps. */
+export function tourDurationText(stepCount: number): string {
+  const minutes = Math.max(1, Math.round((stepCount * SECONDS_PER_STEP) / 60));
+  return minutes === 1 ? "Leva cerca de um minuto." : `Leva cerca de ${minutes} minutos.`;
+}
 
 export interface ProductTourOfferProps {
   /** "Conhecer o CuraDesk". */
@@ -15,7 +25,8 @@ export interface ProductTourOfferProps {
 /**
  * The offer of the first-run tour: a card at the bottom right (a sheet at the bottom on a phone)
  * that waits beside the page without taking the focus or blocking anything (guide
- * `persistent-app-tours`). "Pular tour" is final; the account menu can still start it.
+ * `persistent-app-tours`). "Pular tour" is final; the account menu can still start it. The offer
+ * leaves with its buttons, so the focus goes to the page's `<main>`, never to `<body>`.
  */
 export function ProductTourOffer({ title, stepCount, onStart, onDismiss }: ProductTourOfferProps) {
   const titleId = useId();
@@ -31,7 +42,8 @@ export function ProductTourOffer({ title, stepCount, onStart, onDismiss }: Produ
             {title}
           </h2>
           <p className="text-sm text-neutral-700">
-            Um passeio de {stepCount} passos pelo que você mais vai usar. Leva cerca de um minuto.
+            Um passeio de {stepCount} passos pelo que você mais vai usar.{" "}
+            {tourDurationText(stepCount)}
           </p>
           <p className="text-xs text-neutral-600">
             Dá para rever quando quiser, no menu da sua conta.
@@ -39,7 +51,14 @@ export function ProductTourOffer({ title, stepCount, onStart, onDismiss }: Produ
         </div>
       </div>
       <div className="flex justify-end gap-2">
-        <Button onClick={onDismiss}>Pular tour</Button>
+        <Button
+          onClick={() => {
+            onDismiss();
+            returnFocus(planFocusReturn(null));
+          }}
+        >
+          Pular tour
+        </Button>
         <Button variant="primary" onClick={onStart}>
           Começar o tour
         </Button>

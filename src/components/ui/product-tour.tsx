@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, SyntheticEvent } from "react";
+import { APP_HEADER_HEIGHT_PROPERTY } from "@/components/layout/use-app-header-height";
 import { planFocusReturn, returnFocus } from "@/components/shared/focus-return";
 import type { ProductTourOutcome } from "@/lib/product-tour/product-tour-outcomes";
 import { Button } from "./button";
-import { findTourTarget, isOnRoute, placeTourCard } from "./product-tour-model";
+import { findTourTarget, isOnRoute, placeTourCard, tourStepBody } from "./product-tour-model";
 import type { Box, CardPlacement, ProductTourStep } from "./product-tour-model";
 
 export type { ProductTourStep } from "./product-tour-model";
@@ -53,7 +54,10 @@ const DEFAULT_TARGET_TIMEOUT_MS = 1500;
 
 function prefersReducedMotion(): boolean {
   // jsdom has no `matchMedia`; without it, motion is not reduced.
-  return "matchMedia" in window && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return (
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
 }
 
 function boxOf(element: Element): Box {
@@ -64,6 +68,40 @@ function boxOf(element: Element): Box {
     width: rect.width + SPOTLIGHT_PADDING_PX * 2,
     height: rect.height + SPOTLIGHT_PADDING_PX * 2,
   };
+}
+
+/** The height of the sticky app bar, published by the shell as `--app-header-h` (0 without it). */
+function appHeaderHeight(): number {
+  const value = Number.parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue(APP_HEADER_HEIGHT_PROPERTY),
+  );
+  return Number.isFinite(value) ? value : 0;
+}
+
+/**
+ * Scrolls `target` to the middle of the part of the viewport the sticky app bar leaves clear,
+ * when it is under the bar or low on the screen. The bar's height goes in as the target's
+ * `scroll-margin-top`, so the browser keeps it out from under the bar.
+ */
+function scrollIntoClearView(target: Element): void {
+  const header = appHeaderHeight();
+  const rect = target.getBoundingClientRect();
+  if (rect.top >= header && rect.bottom <= window.innerHeight * 0.6) {
+    return;
+  }
+  const style = target instanceof HTMLElement || target instanceof SVGElement ? target.style : null;
+  const previous = style?.scrollMarginTop ?? "";
+  if (style !== null) {
+    style.scrollMarginTop = `${header}px`;
+  }
+  target.scrollIntoView({
+    block: "center",
+    inline: "nearest",
+    behavior: prefersReducedMotion() ? "auto" : "smooth",
+  });
+  if (style !== null) {
+    style.scrollMarginTop = previous;
+  }
 }
 
 function isTypingInField(event: KeyboardEvent): boolean {
@@ -218,11 +256,22 @@ export function ProductTour({
   useEffect(() => {
     if (shownIndex !== null) {
       onStepChange?.(shownIndex);
-      cardRef.current
-        ?.querySelector<HTMLButtonElement>("[data-tour-primary]")
-        ?.focus({ preventScroll: true });
     }
   }, [shownIndex, onStepChange]);
+
+  // "Próximo" (or "Concluir") takes the focus once the card is placed: while it is measured it is
+  // under `visibility: hidden`, where `focus()` does nothing. Once per step, so a re-placement
+  // (the page scrolled) never pulls the focus back from "Anterior" or "Pular tour".
+  const focusedStepRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (shownIndex === null || placement === null || focusedStepRef.current === shownIndex) {
+      return;
+    }
+    focusedStepRef.current = shownIndex;
+    cardRef.current
+      ?.querySelector<HTMLButtonElement>("[data-tour-primary]")
+      ?.focus({ preventScroll: true });
+  }, [shownIndex, placement]);
 
   // Bring the target into view, then follow it while the page scrolls or resizes.
   useLayoutEffect(() => {
@@ -246,14 +295,7 @@ export function ProductTour({
       );
     };
     if (target !== null) {
-      const rect = target.getBoundingClientRect();
-      if (rect.top < 0 || rect.bottom > window.innerHeight * 0.6) {
-        target.scrollIntoView({
-          block: "center",
-          inline: "nearest",
-          behavior: prefersReducedMotion() ? "auto" : "smooth",
-        });
-      }
+      scrollIntoClearView(target);
     }
     measure();
     let frame = 0;
@@ -280,6 +322,10 @@ export function ProductTour({
     if (shownIndex === null) {
       return;
     }
+    // The card is replaced: hold the focus on the dialog until the next "Próximo" takes it,
+    // never on <body>.
+    dialogRef.current?.focus({ preventScroll: true });
+    focusedStepRef.current = null;
     setPlacement(null);
     setView({ kind: "resolving", index: shownIndex + direction, direction, from: shownIndex });
   };
@@ -314,7 +360,9 @@ export function ProductTour({
   return (
     <dialog
       ref={dialogRef}
-      className="ui-tour"
+      // Holds the focus between two steps only (never a tab stop), so it draws no ring.
+      tabIndex={-1}
+      className="ui-tour outline-none"
       aria-labelledby={step === undefined ? undefined : titleId}
       aria-label={step === undefined ? label : undefined}
       aria-describedby={step === undefined ? undefined : bodyId}
@@ -365,7 +413,7 @@ export function ProductTour({
               {step.title}
             </h2>
             <p id={bodyId} className="text-sm text-neutral-700">
-              {step.body}
+              {tourStepBody(step, target)}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 pt-1">

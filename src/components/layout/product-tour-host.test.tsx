@@ -95,6 +95,34 @@ describe("first-run tour in the app shell (spec 07, ticket 03)", () => {
 
     expect(screen.queryByRole("complementary", { name: "Conhecer o CuraDesk" })).toBeNull();
     expect(server.puts).toEqual([{ outcome: "DISMISSED" }]);
+    // The offer is gone with the button: the focus goes to the page, never to <body>.
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+  });
+
+  it("tells how long the tour takes from its number of steps", async () => {
+    stubServer({ shouldOffer: true, puts: [] });
+    renderShell({ ...DOCTOR, roles: ["ADMIN", "DOCTOR"] });
+
+    const offer = await screen.findByRole("complementary", { name: "Conhecer o CuraDesk" });
+    expect(within(offer).getByText(/Um passeio de 13 passos/).textContent).toContain(
+      "Leva cerca de 2 minutos.",
+    );
+  });
+
+  it("keeps the tour's name when it resumes on another page, before the server answers", async () => {
+    // The step that opened this page left the tour here, with the name it was showing.
+    window.sessionStorage.setItem(
+      `curadesk:product-tour:${DOCTOR.userId}:${CLINIC.clinicId}`,
+      JSON.stringify({ step: 2, arrivedFor: 2, platformName: "CuraDesk" }),
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(() => new Promise<Response>(() => undefined)),
+    );
+    renderShell();
+
+    const dialog = await screen.findByRole("dialog", { name: "O atendimento" });
+    expect(within(dialog).getByText(/Conhecer o CuraDesk/)).not.toBeNull();
   });
 
   it("does not offer the tour once the server has its outcome", async () => {
@@ -138,7 +166,7 @@ describe("first-run tour in the app shell (spec 07, ticket 03)", () => {
           `curadesk:product-tour:${DOCTOR.userId}:${CLINIC.clinicId}`,
         ) ?? "null",
       ),
-    ).toEqual({ step: 1, arrivedFor: 1 });
+    ).toEqual({ step: 1, arrivedFor: 1, platformName: "CuraDesk" });
   });
 
   it("reopens the tour from Rever o tour in the account menu, and skipping it saves the outcome", async () => {
@@ -186,6 +214,28 @@ describe("productTourSteps", () => {
       "templates",
       "patient-search",
     ]);
+  });
+
+  it("says a step is in the menu ☰ when it falls back to the Menu button", () => {
+    const menuSteps = productTourSteps(["DOCTOR", "SECRETARY", "ADMIN"]).filter((step) =>
+      step.targets?.includes('[data-tour="menu"]'),
+    );
+    expect(menuSteps.map((step) => step.id)).toEqual([
+      "home",
+      "my-patients",
+      "templates",
+      "cash-desk",
+      "administration",
+    ]);
+    for (const step of menuSteps) {
+      expect(step.targetNotes?.['[data-tour="menu"]'], step.id).toBe("Acesse no menu ☰.");
+    }
+  });
+
+  it("writes the shortcuts as the app does: Alt+C and Ctrl+K", () => {
+    const bodies = productTourSteps(["DOCTOR"]).map((step) => step.body);
+    expect(bodies.some((body) => body.includes("Atalho: Alt+C."))).toBe(true);
+    expect(bodies.some((body) => body.includes("Atalho: Ctrl+K."))).toBe(true);
   });
 
   it("combines the profiles of an account, each shared step once and search last", () => {

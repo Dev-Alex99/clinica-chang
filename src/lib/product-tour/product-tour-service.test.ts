@@ -68,6 +68,42 @@ describe("product tour progress (spec 07, ticket 03)", () => {
     expect(reviewed.shouldOffer).toBe(false);
   });
 
+  it("keeps a completed tour completed when a later review of it is skipped", async () => {
+    const userId = await clinicA.fixtures.user({ roles: ["SECRETARY"] });
+    const actor = secretaryActor(userId);
+    await recordProductTourOutcome(clinicA.scope, actor, { outcome: "COMPLETED" });
+
+    const skippedReview = await recordProductTourOutcome(clinicA.scope, actor, {
+      outcome: "DISMISSED",
+    });
+
+    expect(skippedReview).toEqual({
+      shouldOffer: false,
+      outcome: "COMPLETED",
+      version: CURRENT_PRODUCT_TOUR_VERSION,
+    });
+    expect(await getProductTourState(clinicA.scope, actor)).toEqual(skippedReview);
+  });
+
+  it("records a skip of a newer tour over an older version's completion", async () => {
+    const userId = await clinicA.fixtures.user({ roles: ["SECRETARY"] });
+    const actor = secretaryActor(userId);
+    await recordProductTourOutcome(clinicA.scope, actor, { outcome: "COMPLETED" });
+    await clinicA.scope.run((tx) =>
+      tx.execute(
+        sql`UPDATE product_tour_progress SET tour_version = ${CURRENT_PRODUCT_TOUR_VERSION - 1} WHERE user_id = ${userId}`,
+      ),
+    );
+
+    const skipped = await recordProductTourOutcome(clinicA.scope, actor, { outcome: "DISMISSED" });
+
+    expect(skipped).toEqual({
+      shouldOffer: false,
+      outcome: "DISMISSED",
+      version: CURRENT_PRODUCT_TOUR_VERSION,
+    });
+  });
+
   it("refuses an outcome it does not know", async () => {
     const userId = await clinicA.fixtures.user({ roles: ["SECRETARY"] });
 
@@ -114,6 +150,8 @@ describe("product tour progress (spec 07, ticket 03)", () => {
       ),
     );
     expect(rows.rows[0]).toEqual({ n: 1 });
+    // Whichever wrote last, a completion is never overwritten by a skip.
+    expect((await getProductTourState(clinicA.scope, actor)).outcome).toBe("COMPLETED");
   });
 
   it("answers a conflict when the membership is removed while the outcome is written", async () => {
