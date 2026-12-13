@@ -162,6 +162,54 @@ describe("ProductTour (spec 07, ticket 03)", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Rever o tour" }));
   });
 
+  it("gives the focus to <main>, never <body>, when the element that opened it is gone", async () => {
+    // The account menu closes when "Rever o tour" is chosen, and a step on another page
+    // replaces the page the tour was opened from.
+    function MenuHarness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <main>
+          <a id="home" href="#inicio">
+            Início
+          </a>
+          {!open && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(true);
+              }}
+            >
+              Rever o tour
+            </button>
+          )}
+          {open && (
+            <ProductTour
+              label="Conhecer o CuraDesk"
+              steps={STEPS.slice(0, 1)}
+              pathname="/atendimento"
+              targetTimeoutMs={0}
+              onNavigate={() => undefined}
+              onFinish={() => {
+                setOpen(false);
+              }}
+            />
+          )}
+        </main>
+      );
+    }
+    const user = userEvent.setup();
+    render(<MenuHarness />);
+    await user.click(screen.getByRole("button", { name: "Rever o tour" }));
+    await stepNamed("Início");
+
+    act(() => {
+      fireEvent(tourDialog(), new Event("cancel", { cancelable: true }));
+    });
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+  });
+
   it("is skipped with Pular tour or Escape", async () => {
     const onFinish = vi.fn();
     const user = await openTour({ onFinish });

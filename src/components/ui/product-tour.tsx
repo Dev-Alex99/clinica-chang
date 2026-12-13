@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, SyntheticEvent } from "react";
+import { planFocusReturn, returnFocus } from "@/components/shared/focus-return";
 import type { ProductTourOutcome } from "@/lib/product-tour/product-tour-outcomes";
 import { Button } from "./button";
 import { findTourTarget, isOnRoute, placeTourCard } from "./product-tour-model";
@@ -125,10 +126,16 @@ export function ProductTour({
     [onFinish],
   );
 
-  // Open as a modal: the page behind is inert while the tour talks about it.
+  // The way back, captured during the first render, before the dialog takes the focus.
+  const [focusPlan] = useState(() =>
+    planFocusReturn(typeof document === "undefined" ? null : document.activeElement),
+  );
+
+  // Open as a modal: the page behind is inert while the tour talks about it. On close the focus
+  // goes back to the opener or, when it is gone (the account menu closed, a step opened another
+  // page), to its nearest `data-focus-return` container or `<main>`: never to `<body>`.
   useEffect(() => {
     const dialog = dialogRef.current;
-    const opener = document.activeElement;
     if (dialog !== null && !dialog.open) {
       dialog.showModal();
     }
@@ -136,11 +143,9 @@ export function ProductTour({
       if (dialog?.open === true) {
         dialog.close();
       }
-      if (opener instanceof HTMLElement && opener.isConnected) {
-        opener.focus();
-      }
+      returnFocus(focusPlan);
     };
-  }, []);
+  }, [focusPlan]);
 
   // Resolve the requested step: open its page, wait for its target, or skip it.
   useEffect(() => {
