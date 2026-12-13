@@ -150,6 +150,8 @@ La normativa brasileña (**CFM Resolução nº 1.821/2007** y **Lei nº 13.787/2
 
 `docker-compose.coolify.yml` incluye un servicio `backup` que genera cada 24 h un `pg_dump` (formato custom) y un `tar.gz` de los adjuntos en el volumen `clinica_chang_backups`, con retención de `BACKUP_RETENTION_DAYS` (30 por defecto). **Estas copias viven en el mismo VPS: no protegen ante la pérdida del servidor.** La réplica off-site (sección B) es obligatoria antes de cargar pacientes reales.
 
+El procedimiento completo y probado (copia al equipo local, restauración con propietarios, comprobaciones y login) está en el [runbook de restauración](./13-runbook-restauracion-respaldos.md). Las copias anteriores a la migración `0068` no se restauran con `pg_restore` directo; el runbook explica la reescritura que necesitan.
+
 Restauración (probarla en una base vacía antes de salir a producción):
 
 ```bash

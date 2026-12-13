@@ -477,6 +477,13 @@
       "when": 1797114451014,
       "tag": "0067_product_tour_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797129893902,
+      "tag": "0068_qualify_cid10_search_fold",
+      "breakpoints": true
     }
   ]
 }
