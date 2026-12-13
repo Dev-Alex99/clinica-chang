@@ -38,7 +38,7 @@ function Card() {
   return (
     <article tabIndex={0} aria-label="CG-001 Maria Souza" data-queue-card="e1">
       {draft === null ? (
-        <button type="button" onClick={() => setDraft(DRAFT)}>
+        <button type="button" data-reassign-opener onClick={() => setDraft(DRAFT)}>
           Encaminhar
         </button>
       ) : (
@@ -56,7 +56,7 @@ function Card() {
 }
 
 describe("ReassignForm (Encaminhar on a queue card)", () => {
-  it("moves focus to its first field on open and back to the card on close", async () => {
+  it("moves focus to its first field on open and back to its button on close", async () => {
     const user = userEvent.setup();
     render(<Card />);
 
@@ -64,9 +64,18 @@ describe("ReassignForm (Encaminhar on a queue card)", () => {
     expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Profissional" }));
 
     await user.click(screen.getByRole("button", { name: "Voltar" }));
-    expect(document.activeElement).toBe(
-      screen.getByRole("article", { name: "CG-001 Maria Souza" }),
-    );
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Encaminhar" }));
+  });
+
+  it("closes on Escape and gives the focus back to its button (08/05, D18)", async () => {
+    const user = userEvent.setup();
+    render(<Card />);
+
+    await user.click(screen.getByRole("button", { name: "Encaminhar" }));
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("form", { name: "Encaminhar" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Encaminhar" }));
   });
 
   it("is the app's form, never validated by the browser", async () => {

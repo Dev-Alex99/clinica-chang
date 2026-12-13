@@ -106,7 +106,7 @@ describe("DialogFrame with data the user typed", () => {
     expect(screen.getByRole("dialog", { name: "Encaminhar paciente", hidden: true })).toBeTruthy();
   });
 
-  it("keeps the form on Escape and gives focus back to the button that asked", async () => {
+  it("keeps the form on Escape and gives focus back to the field being edited (08/05, D17)", async () => {
     await openAndType();
     const closeButton = screen.getByRole("button", { name: "Fechar" });
     await userEvent.click(closeButton);
@@ -115,7 +115,7 @@ describe("DialogFrame with data the user typed", () => {
 
     expect(screen.queryByRole("dialog", { name: DISCARD_TITLE, hidden: true })).toBeNull();
     expect(screen.getByLabelText<HTMLInputElement>("Motivo").value).toBe("Dor lombar");
-    expect(document.activeElement).toBe(closeButton);
+    expect(document.activeElement).toBe(screen.getByLabelText("Motivo"));
   });
 
   it("closes after the user chooses to discard, from Escape on the form", async () => {

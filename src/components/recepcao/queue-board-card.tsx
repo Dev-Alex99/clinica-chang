@@ -153,7 +153,13 @@ export function QueueEncounterCard({
                 onOpen={() => triage.open(encounter)}
               />
             )}
-            <Button variant="primary" size="sm" disabled={busy} onClick={onForward}>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={busy}
+              onClick={onForward}
+              data-reassign-opener
+            >
               Encaminhar
             </Button>
             <ActionMenu

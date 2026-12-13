@@ -222,6 +222,18 @@ describe("Click outside a dialog: one rule for all", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Observações").value).toBe("Retorno");
   });
 
+  it("gives the focus back to the field being edited on 'Continuar editando' (08/05, D17)", async () => {
+    render(<BookingHarness />);
+    await userEvent.click(screen.getByRole("button", { name: "Agendar" }));
+    await userEvent.type(screen.getByLabelText("Observações"), "Retorno");
+
+    // The click moves the focus off the field (in a browser, a backdrop click focuses the dialog).
+    await userEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Continuar editando" }));
+
+    expect(document.activeElement).toBe(screen.getByLabelText("Observações"));
+  });
+
   it("does not close on a press inside that is released on the backdrop", async () => {
     render(<BookingHarness />);
     await userEvent.click(screen.getByRole("button", { name: "Agendar" }));

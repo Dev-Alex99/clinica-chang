@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import {
@@ -96,6 +96,21 @@ export function LoginForm({ platformName, nextPath = null }: LoginFormProps) {
   const [secondFactor, setSecondFactor] = useState<SecondFactorValue | null>(null);
   /** "Lembrar este dispositivo por 30 dias": unchecked until the user asks for it. */
   const [rememberDevice, setRememberDevice] = useState(false);
+  const codeInputRef = useRef<HTMLInputElement | null>(null);
+  /**
+   * Set when the code must be retyped (missing or rejected). The field is disabled while the
+   * request runs, so the focus moves to it once it is enabled again, with a rejected code
+   * selected so that typing replaces it.
+   */
+  const [codeFocus, setCodeFocus] = useState<{ readonly select: boolean } | null>(null);
+
+  useEffect(() => {
+    if (codeFocus === null || isSubmitting) return;
+    const field = codeInputRef.current;
+    field?.focus();
+    if (codeFocus.select) field?.select();
+    setCodeFocus(null);
+  }, [codeFocus, isSubmitting]);
 
   function fail(message: string, rejected: boolean): void {
     setFormError(message);
@@ -124,6 +139,7 @@ export function LoginForm({ platformName, nextPath = null }: LoginFormProps) {
           ? "Digite o código de 6 dígitos do aplicativo autenticador."
           : "Digite o código de recuperação completo.",
       );
+      setCodeFocus({ select: secondFactor.code.length > 0 });
       return;
     }
 
@@ -153,8 +169,8 @@ export function LoginForm({ platformName, nextPath = null }: LoginFormProps) {
         const parsedError = loginErrorSchema.safeParse(rawBody);
         const code = parsedError.success ? parsedError.data.code : undefined;
         if (code === "MFA_INVALID" && parsedError.success && secondFactor !== null) {
-          setSecondFactor({ kind: secondFactor.kind, code: "" });
           setFormError(parsedError.data.error);
+          setCodeFocus({ select: true });
           return;
         }
         if (response.status === 401) {
@@ -218,6 +234,12 @@ export function LoginForm({ platformName, nextPath = null }: LoginFormProps) {
   return (
     <AuthPage platformName={platformName}>
       <AuthCard level={1} title="Entrar" description="Acesse o prontuário da sua clínica.">
+        {/* The fields stay disabled until React hydrates them, which never happens without JS. */}
+        <noscript>
+          <div className="mb-5">
+            <InlineAlert tone="warning">Ative o JavaScript para entrar.</InlineAlert>
+          </div>
+        </noscript>
         <form
           method="post"
           onSubmit={(event) => {
@@ -291,6 +313,7 @@ export function LoginForm({ platformName, nextPath = null }: LoginFormProps) {
                   value={secondFactor}
                   onChange={setSecondFactor}
                   disabled={isSubmitting}
+                  inputRef={codeInputRef}
                 />
                 <div>
                   <label className="flex items-center gap-2.5 text-sm text-neutral-900">

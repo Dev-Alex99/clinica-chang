@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -250,5 +251,83 @@ describe("LoginForm", () => {
     });
     expect(bodies[0]).not.toHaveProperty("rememberDevice");
     expect(bodies[1]).toMatchObject({ totpCode: "123456", rememberDevice: true });
+  });
+
+  describe("second-factor step (08/05, D15)", () => {
+    /** Signs in up to the code step; the server then answers the code with `codeAnswer`. */
+    async function reachCodeStep(codeAnswer: {
+      readonly status: number;
+      readonly body: unknown;
+    }): Promise<{ readonly user: ReturnType<typeof userEvent.setup>; readonly sent: unknown[] }> {
+      const user = userEvent.setup();
+      const sent: unknown[] = [];
+      vi.stubGlobal("fetch", async (_input: string, init?: RequestInit) => {
+        sent.push(JSON.parse(String(init?.body)));
+        return sent.length === 1
+          ? Response.json({ step: "MFA" }, { status: 200 })
+          : Response.json(codeAnswer.body, { status: codeAnswer.status });
+      });
+      render(<LoginForm platformName="CuraDesk" />);
+      await user.type(emailField(), "pessoa@clinica.com.br");
+      await user.type(passwordField(), "segredo-forte");
+      await user.click(screen.getByRole("button", { name: "Entrar" }));
+      await screen.findByRole("button", { name: "Verificar e entrar" });
+      return { user, sent };
+    }
+
+    function codeField(): HTMLInputElement {
+      return screen.getByLabelText<HTMLInputElement>(/Código de (verificação|recuperação)/);
+    }
+
+    it("keeps a wrong code in its field, focused and selected for retyping", async () => {
+      const { user } = await reachCodeStep({
+        status: 401,
+        body: { error: "Código de verificação inválido.", code: "MFA_INVALID" },
+      });
+
+      await user.type(codeField(), "654321");
+      await user.click(screen.getByRole("button", { name: "Verificar e entrar" }));
+
+      expect((await screen.findByRole("alert")).textContent).toContain(
+        "Código de verificação inválido.",
+      );
+      const field = codeField();
+      await waitFor(() => expect(document.activeElement).toBe(field));
+      expect(field.value).toBe("654321");
+      expect([field.selectionStart, field.selectionEnd]).toEqual([0, 6]);
+    });
+
+    it("focuses the empty code field instead of calling the server", async () => {
+      const { user, sent } = await reachCodeStep({ status: 200, body: SIGNED_IN });
+
+      await user.click(screen.getByRole("button", { name: "Verificar e entrar" }));
+
+      expect(document.activeElement).toBe(codeField());
+      expect(sent).toHaveLength(1);
+    });
+
+    it("takes only digits for the authenticator code", async () => {
+      const { user } = await reachCodeStep({ status: 200, body: SIGNED_IN });
+
+      await user.type(codeField(), "12a");
+      expect(codeField().value).toBe("12");
+    });
+
+    it("takes letters, digits and dashes for a recovery code", async () => {
+      const { user } = await reachCodeStep({ status: 200, body: SIGNED_IN });
+
+      await user.click(screen.getByRole("button", { name: "Usar um código de recuperação" }));
+      await user.type(codeField(), "7k2m-Q!x 4");
+      expect(codeField().value).toBe("7k2m-Qx4");
+    });
+  });
+
+  it("tells a browser without JavaScript to turn it on", () => {
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(<LoginForm platformName="CuraDesk" />);
+
+    expect(container.querySelector("noscript")?.innerHTML).toContain(
+      "Ative o JavaScript para entrar.",
+    );
   });
 });

@@ -48,7 +48,9 @@ const CONDITION_STATUS_LABELS: Readonly<Record<ConditionStatus, string>> = {
 export function ConditionsStrip({ patientId, problems, status, onChanged }: ConditionsStripProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const inlineFocus = useInlineFormFocus(showForm);
+  const inlineFocus = useInlineFormFocus(showForm, () => {
+    setShowForm(false);
+  });
   const [inactiveConditions, setInactiveConditions] = useState<
     readonly ConditionHistoryItem[] | null
   >(null);

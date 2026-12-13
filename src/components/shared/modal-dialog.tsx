@@ -53,6 +53,21 @@ export function ModalDialog({
   // A dismissal the user already confirmed, replayed on its own element.
   const confirmedDismissRef = useRef<Element | null>(null);
   const { confirm, confirmDialog } = useConfirm();
+  // The field typed into last: "Continuar editando" goes back to it.
+  const lastEditedRef = useRef<HTMLElement | null>(null);
+
+  /**
+   * Asks before discarding. The confirmation gives the focus back to what was focused when it
+   * opened, so the focus moves to the field being edited first (not the backdrop's <dialog> or
+   * the close button that asked).
+   */
+  function confirmDiscard(): Promise<boolean> {
+    const field = lastEditedRef.current;
+    if (field !== null && field.isConnected && document.activeElement !== field) {
+      field.focus({ preventScroll: true });
+    }
+    return confirm(DISCARD_REQUEST);
+  }
 
   function requestClose(): void {
     if (busy) {
@@ -62,7 +77,7 @@ export function ModalDialog({
       onClose();
       return;
     }
-    void confirm(DISCARD_REQUEST).then((confirmed) => {
+    void confirmDiscard().then((confirmed) => {
       if (confirmed) onClose();
     });
   }
@@ -76,6 +91,9 @@ export function ModalDialog({
         if (isFormData(event.target, event.currentTarget)) {
           isTouchedRef.current = true;
           setIsTouched(true);
+          if (event.target instanceof HTMLElement) {
+            lastEditedRef.current = event.target;
+          }
         }
       }}
       onClickCapture={(event) => {
@@ -96,7 +114,7 @@ export function ModalDialog({
         if (busy) {
           return;
         }
-        void confirm(DISCARD_REQUEST).then((confirmed) => {
+        void confirmDiscard().then((confirmed) => {
           if (confirmed && dismiss instanceof HTMLElement && dismiss.isConnected) {
             confirmedDismissRef.current = dismiss;
             dismiss.click();

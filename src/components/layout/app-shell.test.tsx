@@ -229,6 +229,7 @@ describe("AppShell account menu", () => {
   it("asks in the app before signing out over work it cannot save, and stays on Cancel", async () => {
     const unregister = registerUnsavedWork({
       hasUnsaved: () => true,
+      canFlush: () => false,
       flush: () => Promise.resolve(false),
     });
     try {

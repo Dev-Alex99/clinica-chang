@@ -1,5 +1,6 @@
 "use client";
 
+import type { Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 
@@ -24,17 +25,32 @@ export function isSecondFactorComplete(value: SecondFactorValue): boolean {
   return value.kind === "totp" ? /^\d{6}$/.test(value.code.trim()) : value.code.trim().length >= 16;
 }
 
+/**
+ * What the field keeps of a keystroke or a paste: digits for the authenticator code; letters,
+ * digits and the dashes printed between groups for a recovery code.
+ */
+function acceptedCharacters(kind: SecondFactorValue["kind"], typed: string): string {
+  return kind === "totp" ? typed.replace(/\D/g, "") : typed.replace(/[^A-Za-z0-9-]/g, "");
+}
+
 interface SecondFactorFieldProps {
   readonly value: SecondFactorValue;
   readonly onChange: (value: SecondFactorValue) => void;
   readonly disabled?: boolean;
+  /** The code input, for a form that returns focus to it after a rejected or missing code. */
+  readonly inputRef?: Ref<HTMLInputElement>;
 }
 
 /**
  * Code field for the second login step: one input (never one box per digit, which breaks
  * autofill and pasting) and a switch to a recovery code for a lost phone.
  */
-export function SecondFactorField({ value, onChange, disabled = false }: SecondFactorFieldProps) {
+export function SecondFactorField({
+  value,
+  onChange,
+  disabled = false,
+  inputRef,
+}: SecondFactorFieldProps) {
   const isTotp = value.kind === "totp";
 
   return (
@@ -51,6 +67,7 @@ export function SecondFactorField({ value, onChange, disabled = false }: SecondF
           <input
             {...control}
             key={value.kind}
+            ref={inputRef}
             className={`${control.className} font-mono text-base tracking-[0.2em]`}
             data-autofocus
             autoFocus
@@ -69,7 +86,10 @@ export function SecondFactorField({ value, onChange, disabled = false }: SecondF
             disabled={disabled}
             value={value.code}
             onChange={(event) => {
-              onChange({ kind: value.kind, code: event.target.value });
+              onChange({
+                kind: value.kind,
+                code: acceptedCharacters(value.kind, event.target.value),
+              });
             }}
           />
         )}

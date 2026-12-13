@@ -132,6 +132,9 @@ export function AutocompleteInput<T extends AutocompleteItem>({
     [items, value, maxResults, getSearchText, serverFiltered],
   );
 
+  const hasQuery = value.trim().length > 0;
+  const showDropdown = isOpen && !disabled && (filteredItems.length > 0 || hasQuery);
+
   // Keep activeIndex within bounds when filteredItems changes
   const safeActiveIndex = activeIndex >= 0 && activeIndex < filteredItems.length ? activeIndex : -1;
 
@@ -240,11 +243,13 @@ export function AutocompleteInput<T extends AutocompleteItem>({
       }
 
       if (event.key === "Escape") {
-        if (isOpen) {
+        // Claims the key only when there is a visible list to close, so that an Escape on a
+        // closed field reaches its form (an inline form closes on it).
+        if (showDropdown) {
           event.preventDefault();
-          setIsOpen(false);
-          setActiveIndex(-1);
         }
+        setIsOpen(false);
+        setActiveIndex(-1);
         return;
       }
 
@@ -253,7 +258,7 @@ export function AutocompleteInput<T extends AutocompleteItem>({
         setActiveIndex(-1);
       }
     },
-    [disabled, filteredItems, handleSelectItem, isOpen, onKeyDown, safeActiveIndex],
+    [disabled, filteredItems, handleSelectItem, isOpen, onKeyDown, safeActiveIndex, showDropdown],
   );
 
   const handleBlur = useCallback((event: FocusEvent<HTMLDivElement>) => {
@@ -278,9 +283,6 @@ export function AutocompleteInput<T extends AutocompleteItem>({
 
   const activeOptionId =
     isOpen && safeActiveIndex >= 0 ? `${listboxId}-option-${safeActiveIndex}` : undefined;
-
-  const hasQuery = value.trim().length > 0;
-  const showDropdown = isOpen && !disabled && (filteredItems.length > 0 || hasQuery);
 
   const inputBaseClasses =
     "w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 pr-9 text-sm text-neutral-900 placeholder:text-neutral-900/50 transition-colors focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-900/50";
