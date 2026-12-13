@@ -95,6 +95,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
+      # Its global setup keeps writing in a canary .claude/worktrees/e2e-write-canary/ for the whole
+      # run, as agent worktrees do in the main checkout, so a watcher that leaks out of src/ fails here.
       - run: pnpm test:e2e
       # Kept on success too: the report carries the typical-consult action count (spec 03).
       - uses: actions/upload-artifact@v4

@@ -25,6 +25,7 @@ import {
 } from "@/lib/client/screen-lock";
 import { notifySessionRestored, setScreenLockActive } from "@/lib/client/session-store";
 import { signInAgain } from "@/lib/client/sign-in-again";
+import { signOut } from "@/lib/client/sign-out";
 import { getActiveClinicId } from "@/lib/client/clinic-context";
 
 /** A full sign-in from a locked tab stays in the clinic the tab works in. */
@@ -359,18 +360,10 @@ export function InactivityLock({
     setIsLoggingOut(true);
     setErrorMessage(null);
 
-    try {
-      await fetch("/api/auth/logout", {
-        method: "POST",
-        credentials: "same-origin",
-      });
-    } catch {
-      // Proceed to login even if the network request fails.
-    } finally {
-      setPassword("");
-      router.push("/login");
-      router.refresh();
-    }
+    await signOut();
+    setPassword("");
+    router.push("/login");
+    router.refresh();
   }
 
   const trimmedEmail = actorEmail?.trim() ?? "";

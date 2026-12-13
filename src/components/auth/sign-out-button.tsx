@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { LogOutIcon } from "@/components/ui/icons";
+import { signOut } from "@/lib/client/sign-out";
 
 export interface SignOutButtonProps {
   /** Runs once the server ended the session, or the request failed: the user leaves either way. */
@@ -21,9 +22,7 @@ export function SignOutButton({ onSignedOut }: SignOutButtonProps) {
         loading={isSigningOut}
         onClick={() => {
           setIsSigningOut(true);
-          void fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).finally(
-            onSignedOut,
-          );
+          void signOut().finally(onSignedOut);
         }}
       >
         Sair da conta

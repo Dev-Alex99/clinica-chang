@@ -12,12 +12,3 @@ export const CONTROL_CLASS =
   "disabled:cursor-not-allowed disabled:bg-neutral-100";
 
 export const HINT_CLASS = "mt-1 text-xs text-neutral-600";
-
-/** Marks a required field next to its label; the control's `required` tells assistive tech. */
-export function RequiredMark() {
-  return (
-    <span aria-hidden="true" className="text-neutral-500">
-      {" *"}
-    </span>
-  );
-}
