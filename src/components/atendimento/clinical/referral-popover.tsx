@@ -9,6 +9,7 @@ import { Form } from "@/components/ui/form";
 import { CalendarIcon, ChevronRightIcon } from "@/components/ui/icons";
 import { Tabs } from "@/components/ui/tabs";
 import { extractApiErrorMessage } from "./types";
+import { RequiredMark } from "@/components/ui/field";
 
 type ReferralPopoverMode = "INTERNAL_REFERRAL" | "RETURN_SUGGESTION";
 
@@ -244,14 +245,14 @@ export function ReferralPopover({
         <div
           role="dialog"
           aria-label="Encaminhamento interno ou sugestão de retorno"
-          className="absolute right-0 top-full z-40 mt-2 w-80 rounded-2xl border border-neutral-200 bg-white p-3.5 shadow-lg sm:w-96"
+          className="absolute right-0 top-full z-40 mt-2 w-80 rounded-lg border border-neutral-200 bg-white p-3.5 shadow-lg sm:w-96"
         >
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-neutral-900">Notificar recepção</h3>
             <button
               type="button"
               onClick={close}
-              className="rounded px-1.5 py-0.5 text-xs font-semibold text-neutral-900/65 hover:bg-neutral-50 hover:text-neutral-900"
+              className="rounded-md px-1.5 py-0.5 text-xs font-semibold text-neutral-900/65 hover:bg-neutral-50 hover:text-neutral-900"
             >
               Fechar
             </button>
@@ -288,7 +289,8 @@ export function ReferralPopover({
                           htmlFor="referral-target-specialty"
                           className="mb-1 block text-sm font-medium text-neutral-800"
                         >
-                          Especialidade de destino *
+                          Especialidade de destino
+                          <RequiredMark />
                         </label>
                         <select
                           id="referral-target-specialty"
@@ -316,7 +318,8 @@ export function ReferralPopover({
                       <div className="space-y-2">
                         <div>
                           <span className="mb-1 block text-sm font-medium text-neutral-800">
-                            Prazo sugerido de retorno *
+                            Prazo sugerido de retorno
+                            <RequiredMark />
                           </span>
                           <div className="flex flex-wrap items-center gap-1.5">
                             {RETURN_DAY_PRESETS.map((days) => {
@@ -424,14 +427,14 @@ export function ReferralPopover({
                                 : specialtyId,
                             );
                           }}
-                          className="w-full rounded-xl bg-primary-600 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-700"
+                          className="w-full rounded-md bg-primary-600 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-700"
                         >
                           Ver disponibilidade e agendar
                         </button>
                         <button
                           type="submit"
                           disabled={isSubmittingReferral}
-                          className="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs font-semibold text-neutral-900 transition-colors hover:bg-primary-50 disabled:opacity-60"
+                          className="w-full rounded-md border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs font-semibold text-neutral-900 transition-colors hover:bg-primary-50 disabled:opacity-60"
                         >
                           {isSubmittingReferral ? "Avisando recepção..." : "Avisar recepção"}
                         </button>
@@ -440,7 +443,7 @@ export function ReferralPopover({
                       <button
                         type="submit"
                         disabled={isSubmittingReferral}
-                        className="w-full rounded-xl bg-primary-600 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-700 disabled:opacity-60"
+                        className="w-full rounded-md bg-primary-600 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-700 disabled:opacity-60"
                       >
                         {isSubmittingReferral
                           ? "Enviando à recepção..."

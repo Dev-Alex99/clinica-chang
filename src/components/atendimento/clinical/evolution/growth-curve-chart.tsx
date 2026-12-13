@@ -198,7 +198,7 @@ function CurveSvg({
 
 function CurveLegend() {
   const swatch = (colorClass: string) => (
-    <span aria-hidden="true" className={`inline-block h-2 w-4 rounded-xs ${colorClass}`} />
+    <span aria-hidden="true" className={`inline-block h-2 w-4 rounded-md ${colorClass}`} />
   );
   return (
     <ul

@@ -34,7 +34,7 @@ export function ConsentSignerRoleField({ value, onChange, disabled }: ConsentSig
             <label
               key={role}
               htmlFor={inputId}
-              className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-xl border border-neutral-200 bg-white p-3.5 transition-colors hover:bg-primary-50/60 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50/60"
+              className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-lg border border-neutral-200 bg-white p-3.5 transition-colors hover:bg-primary-50/60 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50/60"
             >
               <input
                 id={inputId}

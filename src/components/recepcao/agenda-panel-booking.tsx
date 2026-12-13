@@ -357,7 +357,7 @@ export function AgendaBookingDialog({
                     : draft.appointmentType,
               })
             }
-            className="mt-0.5 h-4 w-4 rounded border-neutral-300 accent-primary-600"
+            className="mt-0.5 h-4 w-4 rounded-md border-neutral-300 accent-primary-600"
           />
           <span>
             <span className="font-medium">Encaixe</span>: permite marcar por cima de um horário já

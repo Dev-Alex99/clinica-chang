@@ -324,7 +324,7 @@ export function LoginForm({ platformName, nextPath = null }: LoginFormProps) {
                       disabled={isSubmitting}
                       aria-describedby="login-remember-device-hint"
                       onChange={(event) => setRememberDevice(event.target.checked)}
-                      className="size-4 shrink-0 rounded border-neutral-400 accent-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
+                      className="size-4 shrink-0 rounded-md border-neutral-400 accent-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
                     />
                     Lembrar este dispositivo por 30 dias
                   </label>

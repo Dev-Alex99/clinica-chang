@@ -7,6 +7,7 @@ import { apiFetch } from "@/lib/client/api-fetch";
 import { useUnsavedWorkGuard } from "@/lib/client/use-unsaved-work-guard";
 import type { ClinicalRecordDto } from "./api-schemas";
 import { extractApiErrorMessage, formatDateTimeBahia } from "./types";
+import { RequiredMark } from "@/components/ui/field";
 
 interface SignedRecordBannerProps {
   readonly record: ClinicalRecordDto;
@@ -15,7 +16,7 @@ interface SignedRecordBannerProps {
 /** States who signed the prontuário and that it can no longer be edited. */
 export function SignedRecordBanner({ record }: SignedRecordBannerProps) {
   return (
-    <div className="rounded-2xl border border-success-300 bg-success-50 px-4 py-3 text-success-950">
+    <div className="rounded-lg border border-success-300 bg-success-50 px-4 py-3 text-success-950">
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex rounded-full bg-success-700 px-2 py-0.5 text-xs font-bold text-white">
           Assinado
@@ -86,7 +87,7 @@ export function AddendumSection({ record, onFeedback, onAdded }: AddendumSection
   }
 
   return (
-    <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xs">
+    <section className="rounded-lg border border-neutral-200 bg-white p-4 shadow-2xs">
       <h3 className="text-sm font-bold text-neutral-900">
         Adendos ao Prontuário ({record.addendums.length})
       </h3>
@@ -99,7 +100,7 @@ export function AddendumSection({ record, onFeedback, onAdded }: AddendumSection
           {record.addendums.map((addendum) => (
             <li
               key={addendum.id}
-              className="rounded-xl border border-warning-200 bg-warning-50/70 p-3"
+              className="rounded-lg border border-warning-200 bg-warning-50/70 p-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold text-warning-950">
@@ -124,7 +125,7 @@ export function AddendumSection({ record, onFeedback, onAdded }: AddendumSection
 
       <Form
         onSubmit={handleSubmit}
-        className="mt-3 space-y-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-3.5"
+        className="mt-3 space-y-2.5 rounded-lg border border-neutral-200 bg-neutral-50 p-3.5"
       >
         <h4 className="text-xs font-bold uppercase tracking-wide text-primary-700">
           Adicionar Adendo
@@ -135,7 +136,8 @@ export function AddendumSection({ record, onFeedback, onAdded }: AddendumSection
             htmlFor="addendum-reason"
             className="mb-1 block text-xs font-semibold text-neutral-900"
           >
-            Motivo do Adendo *
+            Motivo do Adendo
+            <RequiredMark />
           </label>
           <input
             id="addendum-reason"
@@ -157,7 +159,8 @@ export function AddendumSection({ record, onFeedback, onAdded }: AddendumSection
             htmlFor="addendum-content"
             className="mb-1 block text-xs font-semibold text-neutral-900"
           >
-            Conteúdo do Adendo *
+            Conteúdo do Adendo
+            <RequiredMark />
           </label>
           <textarea
             id="addendum-content"
@@ -169,7 +172,7 @@ export function AddendumSection({ record, onFeedback, onAdded }: AddendumSection
               setContent(event.target.value);
             }}
             placeholder="Descreva a informação complementar a ser anexada ao prontuário..."
-            className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900"
+            className="w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900"
           />
         </div>
 
@@ -177,7 +180,7 @@ export function AddendumSection({ record, onFeedback, onAdded }: AddendumSection
           <button
             type="submit"
             disabled={isSubmitting}
-            className="rounded-xl bg-primary-600 px-4 py-2 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60 lg:min-h-11"
+            className="rounded-md bg-primary-600 px-4 py-2 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60 lg:min-h-11"
           >
             {isSubmitting ? "Registrando Adendo..." : "Registrar Adendo"}
           </button>

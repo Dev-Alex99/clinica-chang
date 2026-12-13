@@ -9,6 +9,7 @@ import type { BrExamCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 import type { ExamResultEntryDto, ExamResultValuesPayload } from "./exam-result-entry-dto";
 import { fetchExamResultEntry, postExamResultValues } from "./exam-result-values-editor";
 import { ExamResultValuesTable } from "./exam-result-values-table";
+import { RequiredMark } from "@/components/ui/field";
 
 interface ExternalExamResultEditorProps {
   readonly patientId: string;
@@ -66,7 +67,7 @@ export function ExternalExamResultEditor({
 
   if (entry !== null) {
     return (
-      <div className="rounded-xl border border-neutral-200 bg-white p-2.5">
+      <div className="rounded-lg border border-neutral-200 bg-white p-2.5">
         <p className="text-xs font-bold text-neutral-900">Resultado externo — {examName.trim()}</p>
         <ExamResultValuesTable
           entry={entry}
@@ -82,7 +83,7 @@ export function ExternalExamResultEditor({
     <Form
       onSubmit={loadTable}
       aria-labelledby={`${idPrefix}-title`}
-      className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50 p-2.5"
+      className="space-y-2 rounded-lg border border-neutral-200 bg-neutral-50 p-2.5"
     >
       <h4 id={`${idPrefix}-title`} className="text-xs font-bold text-neutral-900">
         Registrar resultado externo
@@ -92,7 +93,8 @@ export function ExternalExamResultEditor({
           htmlFor={`${idPrefix}-exam`}
           className="mb-0.5 block text-sm font-medium text-neutral-800"
         >
-          Exame trazido pelo paciente *
+          Exame trazido pelo paciente
+          <RequiredMark />
         </label>
         <AutocompleteInput<BrExamCatalogItem>
           id={`${idPrefix}-exam`}

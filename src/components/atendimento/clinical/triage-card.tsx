@@ -96,7 +96,7 @@ export const TriageCard = memo(function TriageCard({
   return (
     <section
       aria-label="Triagem da recepção"
-      className="rounded-xl border border-primary-300 bg-primary-50/60 p-2.5"
+      className="rounded-lg border border-primary-300 bg-primary-50/60 p-2.5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-semibold text-neutral-900">

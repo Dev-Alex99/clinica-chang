@@ -253,7 +253,7 @@ export function ExamResultValuesTable({
     <Form
       onSubmit={handleSubmit}
       aria-labelledby={`${idPrefix}-title`}
-      className="mt-2.5 space-y-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-2.5"
+      className="mt-2.5 space-y-2.5 rounded-lg border border-neutral-200 bg-neutral-50 p-2.5"
     >
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
@@ -405,7 +405,7 @@ export function ExamResultValuesTable({
                             onChange={(event) => {
                               updateRow(code, { low: event.target.value });
                             }}
-                            className="w-14 rounded border border-neutral-200 bg-white px-1 py-0.5 text-right text-xs"
+                            className="w-14 rounded-md border border-neutral-200 bg-white px-1 py-0.5 text-right text-xs"
                           />
                           –
                           <input
@@ -416,7 +416,7 @@ export function ExamResultValuesTable({
                             onChange={(event) => {
                               updateRow(code, { high: event.target.value });
                             }}
-                            className="w-14 rounded border border-neutral-200 bg-white px-1 py-0.5 text-right text-xs"
+                            className="w-14 rounded-md border border-neutral-200 bg-white px-1 py-0.5 text-right text-xs"
                           />
                         </span>
                       ) : analyte.valueType === "QUANTITY" ? (

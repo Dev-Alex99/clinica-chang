@@ -10,6 +10,7 @@ import {
   ALLERGY_VERIFICATION_LABELS,
 } from "@/lib/clinical/allergy-labels";
 import type { BrAllergenCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
+import { RequiredMark } from "@/components/ui/field";
 
 export const CATEGORY_LABELS: Readonly<Record<AllergyCategory, string>> = ALLERGY_CATEGORY_LABELS;
 
@@ -102,7 +103,8 @@ export function AllergyFields({ draft, onChange, autoFocus = false }: AllergyFie
     <>
       <div className="lg:col-span-3">
         <label htmlFor={`${fieldId}-substance`} className={LABEL_CLASS}>
-          Substância *
+          Substância
+          <RequiredMark />
         </label>
         <AutocompleteInput<BrAllergenCatalogItem>
           id={`${fieldId}-substance`}
@@ -137,7 +139,7 @@ export function AllergyFields({ draft, onChange, autoFocus = false }: AllergyFie
             <div className="flex flex-col gap-0.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate text-xs font-semibold text-neutral-900">{item.name}</span>
-                <span className="shrink-0 rounded bg-primary-50 px-1.5 py-0.5 text-xs font-semibold text-primary-700">
+                <span className="shrink-0 rounded-md bg-primary-50 px-1.5 py-0.5 text-xs font-semibold text-primary-700">
                   {item.category}
                 </span>
               </div>

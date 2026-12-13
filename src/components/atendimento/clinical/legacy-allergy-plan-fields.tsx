@@ -3,6 +3,7 @@
 import { DateField } from "@/components/ui/date-field";
 import type { AlergologiaV1Payload } from "@/lib/clinical/clinical-schemas";
 import { parseOptionalInt } from "./vital-signs-section";
+import { RequiredMark } from "@/components/ui/field";
 
 /** The v1 fields that v2 replaced with immunotherapy courses and the anaphylaxis plan document. */
 type AllergyV1PlanFields = Pick<
@@ -50,7 +51,7 @@ export function LegacyAllergyPlanFields({
   return (
     <>
       {/* Immunotherapy */}
-      <div className="rounded-xl border border-neutral-200 bg-neutral-50/60 p-3.5">
+      <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-3.5">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h4 className="text-xs font-bold uppercase tracking-wide text-primary-700">
             Protocolo de Imunoterapia
@@ -74,7 +75,8 @@ export function LegacyAllergyPlanFields({
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="lg:col-span-2">
               <label className="mb-1 block text-xs font-semibold text-neutral-900">
-                Vacina / Extrato *
+                Vacina / Extrato
+                <RequiredMark />
               </label>
               <input
                 type="text"
@@ -95,7 +97,10 @@ export function LegacyAllergyPlanFields({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-neutral-900">Dose *</label>
+              <label className="mb-1 block text-xs font-semibold text-neutral-900">
+                Dose
+                <RequiredMark />
+              </label>
               <input
                 type="text"
                 disabled={disabled}
@@ -202,7 +207,7 @@ export function LegacyAllergyPlanFields({
             });
           }}
           placeholder="Orientações de emergência, uso de adrenalina autoinjetável, sinais de alarme e procura imediata de pronto-socorro..."
-          className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 disabled:bg-neutral-50"
+          className="w-full rounded-md border border-neutral-200 px-3 py-2 text-sm text-neutral-900 disabled:bg-neutral-50"
         />
       </div>
     </>

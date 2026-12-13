@@ -55,7 +55,7 @@ function EntryButton({
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-primary-600"
+      className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-primary-600"
     >
       <span className="min-w-0">
         <span className="block truncate text-xs font-semibold text-neutral-900">{entry.label}</span>

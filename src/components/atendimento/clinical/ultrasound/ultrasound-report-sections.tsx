@@ -209,7 +209,7 @@ export function GroupSection({
         return (
           <fieldset
             key={itemLabel}
-            className="space-y-2 rounded-xl border border-neutral-200 bg-white p-3"
+            className="space-y-2 rounded-lg border border-neutral-200 bg-white p-3"
           >
             <legend className="px-1 text-xs font-bold text-neutral-900">{itemLabel}</legend>
             <MeasurementGrid

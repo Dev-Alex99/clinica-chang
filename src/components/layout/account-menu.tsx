@@ -67,7 +67,7 @@ function MenuButton({
         {shortcut !== undefined && (
           <kbd
             aria-hidden="true"
-            className="ml-auto rounded-sm border border-neutral-200 bg-neutral-50 px-1.5 font-mono text-xs text-neutral-600"
+            className="ml-auto rounded-md border border-neutral-200 bg-neutral-50 px-1.5 font-mono text-xs text-neutral-600"
           >
             {shortcut}
           </kbd>

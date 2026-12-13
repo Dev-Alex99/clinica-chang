@@ -31,7 +31,7 @@ const GUARDIAN_RELATIONSHIP_SUGGESTIONS = [
   "Outro responsável",
 ] as const;
 
-const CHECKBOX_CLASS = "h-4 w-4 rounded border-neutral-300 accent-primary-600";
+const CHECKBOX_CLASS = "h-4 w-4 rounded-md border-neutral-300 accent-primary-600";
 
 function isBiologicalSex(value: string): value is BiologicalSex {
   return (BIOLOGICAL_SEXES as readonly string[]).includes(value);

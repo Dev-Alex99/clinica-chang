@@ -277,7 +277,7 @@ Todas viven en `src/components/ui/` y se importan desde su fichero. Ninguna acep
 ### Do:
 - **Do** usar una sola acción primaria (jade) por panel, diálogo o fila.
 - **Do** llevar las acciones secundarias y destructivas de filas y tarjetas a `ActionMenu`, y confirmar las destructivas en un `DialogFrame` con el foco en la acción segura.
-- **Do** escribir tamaños con la escala (`text-xs` a `text-2xl`) y radios con `rounded-md`, `rounded-lg` o `rounded-full`.
+- **Do** escribir tamaños con la escala (`text-xs` a `text-2xl`) y radios con `rounded-md`, `rounded-lg` o `rounded-full` (la regla de lint `radius-scale` rechaza los demás).
 - **Do** acompañar cada color de estado con icono y palabra.
 - **Do** mostrar alergias, valores críticos y prioridades siempre, también a 390 px y al hacer *scroll*.
 

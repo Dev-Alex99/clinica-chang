@@ -15,7 +15,7 @@ export function ShortcutsHelpDialog({ onClose }: { readonly onClose: () => void 
     <ModalDialog
       labelledBy={TITLE_ID}
       onClose={onClose}
-      className="max-w-xl rounded-2xl border-neutral-200 p-5"
+      className="max-w-xl rounded-lg border-neutral-200 p-5"
     >
       <div data-shortcuts-dialog="help">
         <div className="mb-3 flex items-center justify-between gap-3">
@@ -50,7 +50,7 @@ export function ShortcutsHelpDialog({ onClose }: { readonly onClose: () => void 
             {SHORTCUTS.filter((shortcut) => isShortcutBound(shortcut.id)).map((shortcut) => (
               <tr key={shortcut.id} className="border-b border-neutral-100 last:border-0">
                 <td className="py-1.5 pr-3">
-                  <kbd className="whitespace-nowrap rounded border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 font-mono text-xs">
+                  <kbd className="whitespace-nowrap rounded-md border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 font-mono text-xs">
                     {shortcut.keys}
                   </kbd>
                 </td>

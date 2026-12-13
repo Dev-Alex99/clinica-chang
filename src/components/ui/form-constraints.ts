@@ -83,8 +83,7 @@ function visibleText(element: Element): string {
   for (const hidden of Array.from(copy.querySelectorAll('[aria-hidden="true"]'))) {
     hidden.remove();
   }
-  // Some labels still spell the required mark as text ("Nome completo *").
-  return (copy.textContent ?? "").trim().replace(/\s*\*$/, "");
+  return (copy.textContent ?? "").trim();
 }
 
 /**

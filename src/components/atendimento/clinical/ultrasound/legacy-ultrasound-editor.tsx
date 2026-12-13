@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import type { SpecialtyPayload, UltrassonografiaPayload } from "@/lib/clinical/clinical-schemas";
+import { RequiredMark } from "@/components/ui/field";
 
 const INPUT_CLASS =
   "w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent";
@@ -97,7 +98,8 @@ export function LegacyUltrasoundEditor({ payload, onChange }: LegacyUltrasoundEd
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor={`${idPrefix}-exam-type`} className={LABEL_CLASS}>
-            Tipo de exame *
+            Tipo de exame
+            <RequiredMark />
           </label>
           <input
             id={`${idPrefix}-exam-type`}
@@ -123,7 +125,7 @@ export function LegacyUltrasoundEditor({ payload, onChange }: LegacyUltrasoundEd
           return (
             <div
               key={`finding-${String(index)}`}
-              className="grid gap-2 rounded-xl border border-neutral-200 bg-neutral-50/60 p-3 sm:grid-cols-12"
+              className="grid gap-2 rounded-lg border border-neutral-200 bg-neutral-50/60 p-3 sm:grid-cols-12"
             >
               <input
                 type="text"
@@ -159,7 +161,7 @@ export function LegacyUltrasoundEditor({ payload, onChange }: LegacyUltrasoundEd
             </div>
           );
         })}
-        <div className="grid gap-2 rounded-xl border border-dashed border-primary-300 bg-white p-3 sm:grid-cols-12">
+        <div className="grid gap-2 rounded-lg border border-dashed border-primary-300 bg-white p-3 sm:grid-cols-12">
           <input
             type="text"
             aria-label="Nova região"

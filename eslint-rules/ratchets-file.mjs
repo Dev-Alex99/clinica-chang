@@ -14,6 +14,7 @@ const ratchetsSchema = z
     rawDbImports: allowances.optional(),
     tinyText: allowances.optional(),
     nativeValidation: allowances.optional(),
+    offScaleRadius: allowances.optional(),
   })
   .strict();
 
@@ -41,7 +42,7 @@ export function parseRatchets(text, source = RATCHETS_PATH) {
       (issue) => `${issue.path.length > 0 ? issue.path.join(".") : "(root)"}: ${issue.message}`,
     );
     throw new Error(
-      `${source} must be { maxLines, apiJsonCasts, rawDbImports?, tinyText?, nativeValidation? } mapping file paths to integers >= 1. ${problems.join("; ")}`,
+      `${source} must be { maxLines, apiJsonCasts, rawDbImports?, tinyText?, nativeValidation?, offScaleRadius? } mapping file paths to integers >= 1. ${problems.join("; ")}`,
     );
   }
   return result.data;
@@ -73,6 +74,9 @@ export function formatRatchets(ratchets) {
     ...(ratchets.nativeValidation === undefined
       ? {}
       : { nativeValidation: sortedEntries(ratchets.nativeValidation) }),
+    ...(ratchets.offScaleRadius === undefined
+      ? {}
+      : { offScaleRadius: sortedEntries(ratchets.offScaleRadius) }),
   };
   return `${JSON.stringify(sorted, null, 2)}\n`;
 }

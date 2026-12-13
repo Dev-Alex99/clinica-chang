@@ -62,7 +62,7 @@ export function PediatricDoseCalculator({
   }
 
   return (
-    <div className="rounded-xl border border-neutral-200 bg-neutral-50/80">
+    <div className="rounded-lg border border-neutral-200 bg-neutral-50/80">
       <button
         type="button"
         onClick={() => {

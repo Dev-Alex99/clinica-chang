@@ -261,7 +261,7 @@ export function EvolutionChart({ entry, start }: EvolutionChartProps) {
           ))}
           {rangeText !== null && (
             <li className="flex items-center gap-1">
-              <span aria-hidden="true" className="inline-block h-2 w-4 rounded-xs bg-primary-100" />
+              <span aria-hidden="true" className="inline-block h-2 w-4 rounded-md bg-primary-100" />
               {`Faixa de referência: ${rangeText}`}
             </li>
           )}

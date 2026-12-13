@@ -92,7 +92,7 @@ export function UltrasoundPersonalTemplates({
   }
 
   return (
-    <div className="flex flex-wrap items-end gap-2 rounded-xl border border-neutral-200 bg-primary-50/60 px-3.5 py-2.5">
+    <div className="flex flex-wrap items-end gap-2 rounded-lg border border-neutral-200 bg-primary-50/60 px-3.5 py-2.5">
       <span className="text-xs font-bold text-neutral-900">Meus modelos deste exame:</span>
       {templates.length === 0 && <span className="text-xs text-neutral-900/70">nenhum ainda.</span>}
       {templates.map((template) => (
