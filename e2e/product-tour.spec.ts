@@ -62,6 +62,19 @@ async function walkTour(
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
+/**
+ * Reloads the page and waits until it has read the tour state, which decides whether the offer
+ * shows. Not `networkidle`: Início keeps its live queue stream open, so the network never idles.
+ */
+async function reloadAndReadTourState(page: Page): Promise<void> {
+  const read = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/product-tour") && response.request().method() === "GET",
+  );
+  await page.reload();
+  expect((await read).ok()).toBe(true);
+}
+
 /** Runs `action` and waits until the server has recorded how the tour ended. */
 async function finishTour(page: Page, action: () => Promise<void>): Promise<void> {
   const saved = page.waitForResponse(
@@ -100,9 +113,8 @@ test.describe("first-run tour (spec 07, ticket 03)", () => {
     });
 
     await test.step("completed, it is not offered again", async () => {
-      await page.reload();
+      await reloadAndReadTourState(page);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await page.waitForLoadState("networkidle");
       await expect(offer(page)).toHaveCount(0);
     });
 
@@ -135,9 +147,8 @@ test.describe("first-run tour (spec 07, ticket 03)", () => {
       await page.reload();
       await finishTour(page, () => offer(page).getByRole("button", { name: "Pular tour" }).click());
       await expect(offer(page)).toHaveCount(0);
-      await page.reload();
+      await reloadAndReadTourState(page);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await page.waitForLoadState("networkidle");
       await expect(offer(page)).toHaveCount(0);
     });
   });
