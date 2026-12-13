@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { z } from "zod";
 import { ProductTour } from "@/components/ui/product-tour";
@@ -33,9 +33,11 @@ const resumeSchema = z.object({
   step: z.number().int().min(0),
   /** The step the tour changed page for, so a redirect skips it instead of looping. */
   arrivedFor: z.number().int().min(0).nullable(),
+  /** The platform's name the tour was showing, so its title does not change with the page. */
+  platformName: z.string().min(1).nullable().default(null),
 });
 
-type Resume = z.infer<typeof resumeSchema>;
+type Resume = z.output<typeof resumeSchema>;
 
 type Phase =
   | { readonly kind: "idle" }
@@ -100,10 +102,14 @@ export function useProductTourHost(actor: AuthActor, clinicId: string): ProductT
   const steps = useMemo(() => productTourSteps(actor.roles), [actor.roles]);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [platformName, setPlatformName] = useState<string | null>(null);
+  // The same name, for the resume written on each step without re-creating the callbacks.
+  const platformNameRef = useRef<string | null>(null);
 
   useEffect(() => {
     const resumed = readResume(storageKey);
     if (resumed !== null) {
+      platformNameRef.current = resumed.platformName;
+      setPlatformName(resumed.platformName);
       setPhase({ kind: "touring", run: 0, resume: resumed });
     }
     let isCurrent = true;
@@ -117,6 +123,7 @@ export function useProductTourHost(actor: AuthActor, clinicId: string): ProductT
         if (!parsed.success || !isCurrent) {
           return;
         }
+        platformNameRef.current = parsed.data.data.platformName;
         setPlatformName(parsed.data.data.platformName);
         if (parsed.data.data.shouldOffer) {
           setPhase((current) => (current.kind === "idle" ? { kind: "offer" } : current));
@@ -131,7 +138,7 @@ export function useProductTourHost(actor: AuthActor, clinicId: string): ProductT
   }, [storageKey]);
 
   const start = useCallback((): void => {
-    const resume: Resume = { step: 0, arrivedFor: null };
+    const resume: Resume = { step: 0, arrivedFor: null, platformName: platformNameRef.current };
     writeResume(storageKey, resume);
     setPhase((current) => ({
       kind: "touring",
@@ -151,7 +158,11 @@ export function useProductTourHost(actor: AuthActor, clinicId: string): ProductT
 
   const onNavigate = useCallback(
     (route: string, index: number): void => {
-      writeResume(storageKey, { step: index, arrivedFor: index });
+      writeResume(storageKey, {
+        step: index,
+        arrivedFor: index,
+        platformName: platformNameRef.current,
+      });
       router.push(route);
     },
     [router, storageKey],
@@ -159,7 +170,11 @@ export function useProductTourHost(actor: AuthActor, clinicId: string): ProductT
 
   const onStepChange = useCallback(
     (index: number): void => {
-      writeResume(storageKey, { step: index, arrivedFor: null });
+      writeResume(storageKey, {
+        step: index,
+        arrivedFor: null,
+        platformName: platformNameRef.current,
+      });
     },
     [storageKey],
   );

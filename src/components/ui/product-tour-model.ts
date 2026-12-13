@@ -13,6 +13,11 @@ export interface ProductTourStep {
    * (the bar entry from 1024 px, the Menu button below). None: a centred step with no spotlight.
    */
   readonly targets?: readonly string[];
+  /**
+   * A sentence added to the body when the spotlight falls on the target matched by that selector
+   * (on a phone, "Acesse no menu ☰." when the bar entry gives way to the Menu button).
+   */
+  readonly targetNotes?: Readonly<Record<string, string>>;
   /** The page where the targets live; the tour goes there first when it is elsewhere. */
   readonly route?: string;
   /** A small illustration for a step without a target (never patient data). */
@@ -113,4 +118,13 @@ export function findTourTarget(root: ParentNode, selectors: readonly string[]): 
     }
   }
   return null;
+}
+
+/** The step's body, with the note of the selector its `target` matched, if it has one. */
+export function tourStepBody(step: ProductTourStep, target: Element | null): string {
+  if (target === null || step.targetNotes === undefined) {
+    return step.body;
+  }
+  const note = Object.entries(step.targetNotes).find(([selector]) => target.matches(selector));
+  return note === undefined ? step.body : `${step.body} ${note[1]}`;
 }
