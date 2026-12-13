@@ -10,6 +10,11 @@ export interface E2eEnvironment {
   appDatabaseUrl: string;
   port: number;
   baseUrl: string;
+  /**
+   * Absolute file that receives the app server's stdout and stderr (`E2E_SERVER_LOG`, relative
+   * paths resolve against the worktree), or `null` to keep the server's stdout quiet.
+   */
+  serverLogPath: string | null;
 }
 
 const TEST_SUFFIX = "_test";
@@ -69,5 +74,14 @@ export function resolveE2eEnvironment(context: TestDatabaseContext): E2eEnvironm
     appDatabaseUrl: appRoleDatabaseUrl(databaseUrl),
     port,
     baseUrl: `http://localhost:${port}`,
+    serverLogPath: resolveServerLogPath(context),
   };
+}
+
+function resolveServerLogPath(context: TestDatabaseContext): string | null {
+  const explicit = context.processEnv.E2E_SERVER_LOG;
+  if (explicit === undefined || explicit.length === 0) {
+    return null;
+  }
+  return resolve(context.worktreeRoot, explicit);
 }

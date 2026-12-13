@@ -1,9 +1,10 @@
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import type { Pool } from "pg";
 import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { createAppPool } from "./app-pool";
 import { parseRuntimeRole, RUNTIME_ROLE_QUERY, type RuntimeRole } from "./runtime-role";
 import * as schema from "./schema";
 
@@ -37,7 +38,8 @@ let dbInstance: PlatformDb | null = null;
 function getDbPool(): Pool {
   if (poolInstance === null) {
     const env = getServerEnv();
-    poolInstance = new Pool({
+    // Survives an event-loop stall longer than the connection timeout (ticket 10/01).
+    poolInstance = createAppPool({
       connectionString: env.DATABASE_URL,
       max: env.DATABASE_POOL_MAX,
       connectionTimeoutMillis: 5_000,
