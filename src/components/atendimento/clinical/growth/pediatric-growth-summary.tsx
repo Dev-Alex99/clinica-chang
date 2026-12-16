@@ -5,9 +5,9 @@ import type { FormPatientContext, FormValues } from "@/lib/clinical/forms/form-d
 import {
   assessPediatricGrowth,
   formatAgeDaysPtBr,
-  formatPercentilePtBr,
-  formatZScorePtBr,
   GROWTH_INDICATOR_LABELS,
+  growthPercentileTextPtBr,
+  growthZScoreTextPtBr,
   PRETERM_CURVES_ADVICE_PT_BR,
 } from "@/lib/clinical/pediatric-growth";
 import type {
@@ -195,14 +195,8 @@ function WhoGrowthTable({ age, rows }: WhoGrowthTableProps) {
                   <span className="text-xs text-neutral-900/80"> (ajustado pela posição)</span>
                 )}
               </td>
-              <td className="py-1 pr-2 tabular-nums">
-                {row.result.status === "OK"
-                  ? formatZScorePtBr(row.result.zScore)
-                  : "Fora da tabela"}
-              </td>
-              <td className="py-1 tabular-nums">
-                {row.result.status === "OK" ? formatPercentilePtBr(row.result.percentile) : "—"}
-              </td>
+              <td className="py-1 pr-2 tabular-nums">{growthZScoreTextPtBr(row.result)}</td>
+              <td className="py-1 tabular-nums">{growthPercentileTextPtBr(row.result)}</td>
             </tr>
           ))}
         </tbody>

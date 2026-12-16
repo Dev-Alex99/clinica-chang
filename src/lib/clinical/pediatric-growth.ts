@@ -132,9 +132,29 @@ export interface GrowthMeasurements {
   readonly headCircumferenceCm: number | null;
 }
 
+/** Which side of the WHO table a value beyond it lies on; `null` when the age is past the table. */
+export type OutOfTableSide = "BELOW" | "ABOVE" | null;
+
 export type GrowthRowResult =
   | { readonly status: "OK"; readonly zScore: number; readonly percentile: number }
-  | { readonly status: "OUT_OF_RANGE" };
+  | { readonly status: "OUT_OF_RANGE"; readonly side: OutOfTableSide };
+
+/**
+ * The reading of a WHO calculator result: a value beyond the table edge keeps the side it lies on
+ * (audit 2026-12-16, PD2), so a severe deficit never reads as a bare "Fora da tabela".
+ */
+export function growthRowResult(
+  result: ReturnType<WhoGrowthModule["assessGrowth"]>,
+  value: number,
+): GrowthRowResult {
+  if (result.status === "OK") {
+    return { status: "OK", zScore: result.value.zScore, percentile: result.value.percentile };
+  }
+  if (result.status === "OUT_OF_RANGE" && result.input === "value") {
+    return { status: "OUT_OF_RANGE", side: value < result.min ? "BELOW" : "ABOVE" };
+  }
+  return { status: "OUT_OF_RANGE", side: null };
+}
 
 export interface GrowthRow {
   readonly indicator: GrowthIndicator;
@@ -169,15 +189,7 @@ export function assessPediatricGrowth(
   const rows: GrowthRow[] = [];
   const add = (indicator: GrowthIndicator, value: number, adjusted: boolean): void => {
     const result = who.assessGrowth({ indicator, sex: input.sex, ageDays: age.ageDays, value });
-    rows.push({
-      indicator,
-      value,
-      adjusted,
-      result:
-        result.status === "OK"
-          ? { status: "OK", zScore: result.value.zScore, percentile: result.value.percentile }
-          : { status: "OUT_OF_RANGE" },
-    });
+    rows.push({ indicator, value, adjusted, result: growthRowResult(result, value) });
   };
   const lengthHeight =
     lengthHeightCm === null
@@ -232,6 +244,22 @@ export function formatPercentilePtBr(percentile: number): string {
   if (percentile > 99.9) return "> P99,9";
   const digits = percentile < 3 || percentile > 97 ? 1 : 0;
   return `P${percentile.toLocaleString("pt-BR", { maximumFractionDigits: digits })}`;
+}
+
+/** The z-score cell: "−1,23", "< −4 (abaixo da tabela)", "> +4 (acima da tabela)" or "Fora da tabela". */
+export function growthZScoreTextPtBr(result: GrowthRowResult): string {
+  if (result.status === "OK") return formatZScorePtBr(result.zScore);
+  if (result.side === "BELOW") return "< −4 (abaixo da tabela)";
+  if (result.side === "ABOVE") return "> +4 (acima da tabela)";
+  return "Fora da tabela";
+}
+
+/** The percentile cell: "P50", "< P0,1" below the table, "> P99,9" above it, "—" past its ages. */
+export function growthPercentileTextPtBr(result: GrowthRowResult): string {
+  if (result.status === "OK") return formatPercentilePtBr(result.percentile);
+  if (result.side === "BELOW") return "< P0,1";
+  if (result.side === "ABOVE") return "> P99,9";
+  return "—";
 }
 
 export const GROWTH_INDICATOR_LABELS: Readonly<Record<GrowthIndicator, string>> = {

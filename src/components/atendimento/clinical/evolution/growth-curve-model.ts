@@ -2,8 +2,12 @@ import type { BiologicalSex } from "@/db/schema/enums";
 import type { GrowthIndicator, PercentileCurvePoint } from "@/lib/clinical/calculators/who-growth";
 import { ageInDays } from "@/lib/clinical/forms/form-definition";
 import { BIRTH_HISTORY_CODES } from "@/lib/clinical/pediatric-observation-codes";
-import { growthAge, LAST_RECUMBENT_DAY } from "@/lib/clinical/pediatric-growth";
-import type { BirthGestationalAge, WhoGrowthModule } from "@/lib/clinical/pediatric-growth";
+import { growthAge, growthRowResult, LAST_RECUMBENT_DAY } from "@/lib/clinical/pediatric-growth";
+import type {
+  BirthGestationalAge,
+  GrowthRowResult,
+  WhoGrowthModule,
+} from "@/lib/clinical/pediatric-growth";
 import { chartPoints } from "./evolution-model";
 import type { EvolutionEntry, ObservationSeriesDto } from "./evolution-model";
 
@@ -81,6 +85,8 @@ export interface GrowthCurvePoint {
   readonly corrected: boolean;
   readonly zScore: number | null;
   readonly percentile: number | null;
+  /** The reading on the WHO table, with the side of a value beyond it (audit 2026-12-16, PD2). */
+  readonly result: GrowthRowResult;
 }
 
 export interface GrowthCurve {
@@ -129,6 +135,7 @@ export function growthCurve(
       corrected: age.corrected !== null,
       zScore: result.status === "OK" ? result.value.zScore : null,
       percentile: result.status === "OK" ? result.value.percentile : null,
+      result: growthRowResult(result, point.value),
     });
   }
   if (points.length === 0) {

@@ -5,6 +5,8 @@ import {
   formatAgeDaysPtBr,
   formatPercentilePtBr,
   formatZScorePtBr,
+  growthPercentileTextPtBr,
+  growthZScoreTextPtBr,
 } from "./pediatric-growth";
 import type { PediatricGrowthInput } from "./pediatric-growth";
 
@@ -186,7 +188,38 @@ describe("assessPediatricGrowth (spec 04, ticket 09; pending clinical validation
       who,
       input({ chronologicalAgeDays: 30, measurements: { ...NO_MEASUREMENTS, weightKg: 40 } }),
     );
-    expect(assessment.rows[0]?.result).toEqual({ status: "OUT_OF_RANGE" });
+    expect(assessment.rows[0]?.result).toEqual({ status: "OUT_OF_RANGE", side: "ABOVE" });
+  });
+
+  // Audit 2026-12-16 (PD2): a value beyond the table edge must still say on which side it lies. WHO
+  // Anthro reports z-scores down to -6 (weight-for-age) before flagging them (WHO, "Recommendations
+  // for data collection, analysis and reporting on anthropometric indicators in children under 5
+  // years old", 2019, https://www.who.int/publications/i/item/9789241515559); a WAZ below -3 is
+  // severe underweight, so a bare "Fora da tabela" hides the most severe malnutrition.
+  it("says on which side of the table a value beyond 4 SD lies", () => {
+    const assessment = assessPediatricGrowth(
+      who,
+      input({ chronologicalAgeDays: 30, measurements: { ...NO_MEASUREMENTS, weightKg: 1.5 } }),
+    );
+    expect(assessment.rows[0]?.result).toEqual({ status: "OUT_OF_RANGE", side: "BELOW" });
+    expect(growthZScoreTextPtBr({ status: "OUT_OF_RANGE", side: "BELOW" })).toBe(
+      "< −4 (abaixo da tabela)",
+    );
+    expect(growthZScoreTextPtBr({ status: "OUT_OF_RANGE", side: "ABOVE" })).toBe(
+      "> +4 (acima da tabela)",
+    );
+    expect(growthPercentileTextPtBr({ status: "OUT_OF_RANGE", side: "BELOW" })).toBe("< P0,1");
+    expect(growthPercentileTextPtBr({ status: "OUT_OF_RANGE", side: "ABOVE" })).toBe("> P99,9");
+  });
+
+  it("names no side when the age is past the table", () => {
+    const assessment = assessPediatricGrowth(
+      who,
+      input({ chronologicalAgeDays: 12 * 365, measurements: { ...NO_MEASUREMENTS, weightKg: 40 } }),
+    );
+    expect(assessment.rows[0]?.result).toEqual({ status: "OUT_OF_RANGE", side: null });
+    expect(growthZScoreTextPtBr({ status: "OUT_OF_RANGE", side: null })).toBe("Fora da tabela");
+    expect(growthPercentileTextPtBr({ status: "OUT_OF_RANGE", side: null })).toBe("—");
   });
 
   it.each([
