@@ -55,10 +55,37 @@ describe("critical (panic) lab values (ticket 21, L3)", () => {
     expect(interpret("POTASSIUM", 7.0, { low: null, high: null })).toBe("CRITICAL_HIGH");
   });
 
-  it("keeps the limit itself out of the critical band", () => {
-    const limits = labCriticalLimits("POTASSIUM");
+  it("reads a potassium of 6,0 mmol/L as critical (decided 2026-12-16, pending Dra. Adalfa)", () => {
+    expect(interpret("POTASSIUM", 6.0)).toBe("CRITICAL_HIGH");
+    expect(interpret("POTASSIUM", 5.9)).toBe("HIGH");
+  });
+
+  it.each([
+    ["POTASSIUM"],
+    ["SODIUM"],
+    ["GLUCOSE_FASTING"],
+    ["HEMOGLOBIN"],
+    ["PLATELETS"],
+    ["LEUKOCYTES"],
+    ["CREATININE"],
+    ["NEUTROPHILS"],
+    ["INR"],
+  ])("flags a %s value exactly on a panic limit as critical (inclusive limits)", (code) => {
+    const limits = labCriticalLimits(code);
     expect(limits).not.toBeNull();
-    expect(interpret("POTASSIUM", limits?.above ?? Number.NaN)).toBe("HIGH");
+    const below = limits?.below ?? null;
+    const above = limits?.above ?? null;
+    if (below !== null) {
+      expect(interpret(code, below)).toBe("CRITICAL_LOW");
+    }
+    if (above !== null) {
+      expect(interpret(code, above)).toBe("CRITICAL_HIGH");
+    }
+  });
+
+  it("reads sodium 120 and glucose 50 as critically low", () => {
+    expect(interpret("SODIUM", 120)).toBe("CRITICAL_LOW");
+    expect(interpret("GLUCOSE_FASTING", 50)).toBe("CRITICAL_LOW");
   });
 
   it("names a cited source for every limit, and has none for an analyte without panic values", () => {
