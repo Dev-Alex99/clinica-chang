@@ -6,7 +6,12 @@ import { z } from "zod";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { EncounterNotFoundError } from "@/lib/encounters/encounter-errors";
 import { logger } from "@/lib/logger";
-import { apiHandler, CONCURRENT_UPDATE_MESSAGE, INTERNAL_ERROR_MESSAGE } from "./api-handler";
+import {
+  apiHandler,
+  CONCURRENT_UPDATE_MESSAGE,
+  INTERNAL_ERROR_MESSAGE,
+  SERVICE_UNAVAILABLE_MESSAGE,
+} from "./api-handler";
 import { DUPLICATE_RECORD_CONFLICT } from "./unique-constraint-conflicts";
 
 const ROUTE = "POST /api/v1/example";
@@ -231,6 +236,41 @@ describe("apiHandler", () => {
       status: 409,
       code: "CONCURRENT_UPDATE",
       detail: CONCURRENT_UPDATE_MESSAGE,
+    });
+  });
+
+  it("answers 503 'temporarily unavailable' while the database cannot be reached, never 500", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const refused = Object.assign(new Error("connect ECONNREFUSED 10.0.0.5:5432"), {
+      code: "ECONNREFUSED",
+    });
+    const outages: readonly unknown[] = [
+      drizzleWrapped(new Error("timeout exceeded when trying to connect")),
+      new Error("Connection terminated due to connection timeout"),
+      drizzleWrapped(new Error("Connection terminated unexpectedly")),
+      refused,
+      new AggregateError([refused], "connect failed"),
+      drizzleWrapped(pgError("57P01")),
+      pgError("57P03"),
+      pgError("53300"),
+      drizzleWrapped(pgError("08006")),
+    ];
+
+    for (const outage of outages) {
+      const handler = apiHandler(ROUTE, async (): Promise<Response> => {
+        throw outage;
+      });
+      const response = await handler();
+      expect(response.status).toBe(503);
+      expect(response.headers.get("retry-after")).toBe("5");
+      expect(await response.json()).toEqual({
+        error: { code: "SERVICE_UNAVAILABLE", message: SERVICE_UNAVAILABLE_MESSAGE },
+      });
+    }
+    expect(warn).toHaveBeenCalledWith("Database unavailable in API route", {
+      route: ROUTE,
+      errorName: "Error",
+      pgCode: null,
     });
   });
 });
