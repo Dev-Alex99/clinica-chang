@@ -10,6 +10,7 @@ import { copyForwardProvenanceSchema } from "./copy-forward";
 import { GENERAL_MEDICINE_V2 } from "./forms/definitions/general-medicine-v2";
 import { GYNECOLOGY_OBSTETRICS_V1 } from "./forms/definitions/gynecology-obstetrics-v1";
 import { PEDIATRICS_V1 } from "./forms/definitions/pediatrics-v1";
+import { PEDIATRICS_V2 } from "./forms/definitions/pediatrics-v2";
 import { formPayloadSchema } from "./forms/form-payload-schema";
 import { prickTestSchema } from "./prick-test";
 import {
@@ -198,6 +199,8 @@ export const ultrassonografiaPayloadSchema = z.object({
 export const generalMedicineV2PayloadSchema = formPayloadSchema(GENERAL_MEDICINE_V2);
 /** Pediatria v1 (spec 04, D6): the form engine's envelope, compiled from its definition. */
 export const pediatricsV1PayloadSchema = formPayloadSchema(PEDIATRICS_V1);
+/** Pediatria v2 (T-PED-3): the milestones of the Caderneta da Criança, 6ª ed. */
+export const pediatricsV2PayloadSchema = formPayloadSchema(PEDIATRICS_V2);
 
 /** Ginecologia/Obstetrícia v1 (spec 04, D6), compiled from its definition. */
 export const gynecologyObstetricsV1PayloadSchema = formPayloadSchema(GYNECOLOGY_OBSTETRICS_V1);
@@ -221,6 +224,7 @@ export type GynecologyObstetricsV1Payload = z.infer<typeof gynecologyObstetricsV
 export type UltrassonografiaPayload = z.infer<typeof ultrassonografiaPayloadSchema>;
 export type UltrassonografiaV2Payload = z.infer<typeof ultrassonografiaV2PayloadSchema>;
 export type PediatricsV1Payload = z.infer<typeof pediatricsV1PayloadSchema>;
+export type PediatricsV2Payload = z.infer<typeof pediatricsV2PayloadSchema>;
 /** Every payload version a prontuário may carry, keyed by `(specialty, schemaVersion)`. */
 export type SpecialtyPayload =
   | ClinicaGeralPayload
@@ -229,10 +233,14 @@ export type SpecialtyPayload =
   | UltrassonografiaPayload
   | UltrassonografiaV2Payload
   | GynecologyObstetricsV1Payload
-  | PediatricsV1Payload;
+  | PediatricsV1Payload
+  | PediatricsV2Payload;
 /** A payload written by the form engine: `{ specialty, schemaVersion, values }`. */
 export type FormEnginePayload =
-  GeneralMedicineV2Payload | GynecologyObstetricsV1Payload | PediatricsV1Payload;
+  | GeneralMedicineV2Payload
+  | GynecologyObstetricsV1Payload
+  | PediatricsV1Payload
+  | PediatricsV2Payload;
 export type SpecialtyPayloadInput =
   | z.input<typeof clinicaGeralPayloadSchema>
   | z.input<typeof generalMedicineV2PayloadSchema>
@@ -241,7 +249,8 @@ export type SpecialtyPayloadInput =
   | z.input<typeof ultrassonografiaPayloadSchema>
   | z.input<typeof ultrassonografiaV2PayloadSchema>
   | z.input<typeof gynecologyObstetricsV1PayloadSchema>
-  | z.input<typeof pediatricsV1PayloadSchema>;
+  | z.input<typeof pediatricsV1PayloadSchema>
+  | z.input<typeof pediatricsV2PayloadSchema>;
 
 export const specialtyPayloadSchema = specialtyPayloadUnion<
   SpecialtyPayload,
@@ -255,6 +264,7 @@ export const specialtyPayloadSchema = specialtyPayloadUnion<
   payloadVariant(ultrassonografiaV2PayloadSchema),
   payloadVariant(gynecologyObstetricsV1PayloadSchema),
   payloadVariant(pediatricsV1PayloadSchema),
+  payloadVariant(pediatricsV2PayloadSchema),
 ]);
 
 export const createClinicalRecordSchema = z

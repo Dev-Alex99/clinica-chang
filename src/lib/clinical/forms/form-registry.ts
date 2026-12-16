@@ -2,6 +2,7 @@ import type { MedicalFormKey } from "../specialty-form-key";
 import { GENERAL_MEDICINE_V2 } from "./definitions/general-medicine-v2";
 import { GYNECOLOGY_OBSTETRICS_V1 } from "./definitions/gynecology-obstetrics-v1";
 import { PEDIATRICS_V1 } from "./definitions/pediatrics-v1";
+import { PEDIATRICS_V2 } from "./definitions/pediatrics-v2";
 import type { FormDefinition } from "./form-definition";
 
 /**
@@ -12,6 +13,7 @@ export const FORM_DEFINITIONS: readonly FormDefinition[] = [
   GENERAL_MEDICINE_V2,
   GYNECOLOGY_OBSTETRICS_V1,
   PEDIATRICS_V1,
+  PEDIATRICS_V2,
 ];
 
 /**
@@ -21,7 +23,7 @@ export const FORM_DEFINITIONS: readonly FormDefinition[] = [
 export const CURRENT_FORM_DEFINITIONS: Readonly<Partial<Record<MedicalFormKey, FormDefinition>>> = {
   CLINICA_GERAL: GENERAL_MEDICINE_V2,
   GINECOLOGIA_OBSTETRICIA: GYNECOLOGY_OBSTETRICS_V1,
-  PEDIATRIA: PEDIATRICS_V1,
+  PEDIATRIA: PEDIATRICS_V2,
 };
 
 /** The definition a payload version was written with, or `null` for one not written by the form engine. */
