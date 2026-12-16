@@ -14,18 +14,40 @@ const POLL_INTERVAL_MS = 30_000;
 const RECONNECT_DELAY_MS = 5_000;
 const UNSTABLE_AFTER_MS = 6_000;
 
+/** `live` while the stream is open; `reconnecting` from its first error until it opens again. */
+export type QueueStreamState = "connecting" | "live" | "reconnecting";
+
+export interface QueueStreamOptions {
+  /** `false` closes the stream and stops refreshing (e.g. a TV that is no longer paired). */
+  readonly enabled?: boolean;
+}
+
 /**
- * Live queue updates that cannot fail silently. `onRefresh` receives the raw event
- * data for pushed events and `null` for catch-up refreshes (open, poll, tab focus).
+ * Live queue updates that cannot fail silently: the only place that opens the queue's
+ * `EventSource` (lint `no-restricted-syntax`). A stream the server refused (401, a 502 during a
+ * deploy) is reopened every 5 s, every open refetches what was missed, and a 30 s poll covers the
+ * rest. `onRefresh` receives the raw event data for pushed events and `null` for catch-up
+ * refreshes (open, poll, tab focus).
  */
-export function useQueueStream(onRefresh: (eventData: string | null) => void): {
+export function useQueueStream(
+  onRefresh: (eventData: string | null) => void,
+  options: QueueStreamOptions = {},
+): {
   readonly isUnstable: boolean;
+  readonly connectionState: QueueStreamState;
 } {
+  const enabled = options.enabled ?? true;
   const [isUnstable, setIsUnstable] = useState(false);
+  const [connectionState, setConnectionState] = useState<QueueStreamState>("connecting");
   const onRefreshRef = useRef(onRefresh);
   onRefreshRef.current = onRefresh;
 
   useEffect(() => {
+    if (!enabled) {
+      setConnectionState("connecting");
+      setIsUnstable(false);
+      return undefined;
+    }
     let source: EventSource | null = null;
     let reconnectTimer: number | null = null;
     let unstableTimer: number | null = null;
@@ -59,9 +81,11 @@ export function useQueueStream(onRefresh: (eventData: string | null) => void): {
       next.onopen = () => {
         unstableTimer = clearTimer(unstableTimer);
         setIsUnstable(false);
+        setConnectionState("live");
         onRefreshRef.current(null);
       };
       next.onerror = () => {
+        setConnectionState("reconnecting");
         markUnstableSoon();
         // CONNECTING retries natively; CLOSED (e.g. 401 or 502) never recovers by itself.
         if (next.readyState === EventSource.CLOSED) {
@@ -119,7 +143,7 @@ export function useQueueStream(onRefresh: (eventData: string | null) => void): {
     unsubscribeSignOut = subscribeSignOut(stop);
 
     return stop;
-  }, []);
+  }, [enabled]);
 
-  return { isUnstable };
+  return { isUnstable, connectionState };
 }
