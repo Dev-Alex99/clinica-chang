@@ -7,7 +7,6 @@
     "src/lib/clinical/clinical-service.ts": 613,
     "src/lib/clinical/exam-result-values-service.test.ts": 705,
     "src/lib/clinical/lab-observation-codes.ts": 636,
-    "src/lib/clinical/prescription-safety.ts": 641,
     "src/lib/clinical/report-images/report-images-service.test.ts": 615,
     "src/lib/clinical/report-images/report-images-service.ts": 601,
     "src/lib/consents/consent-pdf.ts": 853,
