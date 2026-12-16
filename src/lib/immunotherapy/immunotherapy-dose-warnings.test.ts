@@ -45,7 +45,11 @@ const COURSE: ImmunotherapyCourseView = {
 };
 
 const ON_TIME = new Date("2026-12-11T13:00:00.000Z");
-const SYSTEMIC = { grade: "SYSTEMIC", detail: "Urticária", recordedAt: DOSE.observationEndsAt };
+const SYSTEMIC: ImmunotherapyDoseView["reaction"] = {
+  grade: "SYSTEMIC",
+  detail: "Urticária",
+  recordedAt: DOSE.observationEndsAt,
+};
 
 describe("immunotherapyCourseWarningsPt", () => {
   it("warns nothing for a dose on time after a dose without systemic reaction", () => {
@@ -53,22 +57,28 @@ describe("immunotherapyCourseWarningsPt", () => {
   });
 
   it("warns to reassess the dose after a systemic reaction at the end of the observation", () => {
-    const course = { ...COURSE, doses: [{ ...DOSE, reaction: SYSTEMIC }] } as const;
+    const course: ImmunotherapyCourseView = { ...COURSE, doses: [{ ...DOSE, reaction: SYSTEMIC }] };
     expect(immunotherapyCourseWarningsPt(course, ON_TIME)).toEqual([
       "A última aplicação teve reação sistêmica: reavalie o tratamento e ajuste (reduza) a dose antes da próxima aplicação.",
     ]);
   });
 
   it("warns the same after a late systemic reaction", () => {
-    const course = { ...COURSE, doses: [{ ...DOSE, lateReaction: SYSTEMIC }] } as const;
+    const course: ImmunotherapyCourseView = {
+      ...COURSE,
+      doses: [{ ...DOSE, lateReaction: SYSTEMIC }],
+    };
     expect(immunotherapyCourseWarningsPt(course, ON_TIME)).toHaveLength(1);
   });
 
   it("only looks at the last dose", () => {
-    const course = {
+    const course: ImmunotherapyCourseView = {
       ...COURSE,
-      doses: [{ ...DOSE, reaction: SYSTEMIC }, { ...DOSE, doseNumber: 2 }],
-    } as const;
+      doses: [
+        { ...DOSE, reaction: SYSTEMIC },
+        { ...DOSE, doseNumber: 2 },
+      ],
+    };
     expect(immunotherapyCourseWarningsPt(course, ON_TIME)).toEqual([]);
   });
 
@@ -79,9 +89,7 @@ describe("immunotherapyCourseWarningsPt", () => {
   });
 
   it("warns no delay for a course that is not active", () => {
-    const course = { ...COURSE, status: "PAUSED", nextDoseDate: null } as const;
-    expect(immunotherapyCourseWarningsPt(course, new Date("2027-02-01T13:00:00.000Z"))).toEqual(
-      [],
-    );
+    const course: ImmunotherapyCourseView = { ...COURSE, status: "PAUSED", nextDoseDate: null };
+    expect(immunotherapyCourseWarningsPt(course, new Date("2027-02-01T13:00:00.000Z"))).toEqual([]);
   });
 });
