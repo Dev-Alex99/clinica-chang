@@ -60,12 +60,14 @@ La nota de 10/01 vio 43 copias de `src/db/index.ts` en `next dev`: cada ruta com
 
 ## Verificación
 
-- `pnpm verify` en verde. Los tests nuevos son:
+- `pnpm verify` en verde: 396 archivos, 3844 tests. Los tests nuevos son:
   - `payment-idempotency.test.ts`: reintento, carrera, clave reutilizada y clave obligatoria;
   - el reintento con la misma clave en `financeiro-client.test.tsx`;
   - la reconexión de la TV en `tv-panel-client.test.tsx`;
   - `enabled` en `use-queue-stream.test.tsx`;
   - `route-error-screen.test.tsx`;
   - el 503 en `api-handler.test.ts`.
-- `pnpm test:e2e` en verde, porque cambian la TV, la caja y las pantallas de error.
+- `pnpm test:e2e` (cambian la TV, la caja y las pantallas de error):
+  - Ejecución completa: 27 de 28 pasaron. Falló `ui-responsive.spec.ts:227` (ADMIN+DOCTOR): en `/recepcao` a 1440 px, `GET /api/v1/encounters` no respondió en 20 s. Las solicitudes de los consultorios sí cargaron, y no apareció ningún error. Es el bloqueo intermitente de `next dev` bajo carga descrito en `wiki/environment/intermittent-500s-and-clinic-day.md`.
+  - Repetición de ese *spec* con el log del servidor: 6 de 6 pasaron, sin ninguna línea "Unhandled error" ni "Database unavailable".
 - No se tocó producción.
