@@ -1,14 +1,16 @@
 import type { ObservationInterpretation } from "./observation-codes";
 
 /**
- * Critical (panic) limits of the lab analytes (ticket 21, L3): a value strictly beyond one reads
+ * Critical (panic) limits of the lab analytes (ticket 21, L3): a value on or beyond one reads
  * `CRITICAL_LOW` / `CRITICAL_HIGH` ("Crítico"), whatever range the lab printed, and the order stands
  * out in the inbox and the patient summary. No server dependencies: the result table imports it.
  *
  * PENDENTE DE VALIDAÇÃO CLÍNICA (Dra. Adalfa, checklist L3). Conservative adult limits: each is the
  * mean limit reported by US medical centers (Kost GJ. Critical limits for urgent clinician
  * notification at US medical centers. JAMA 1990;263:704-7), rounded towards alerting earlier where
- * the mean is not a round number. INR and neutrophils, absent from Kost, follow the critical value
+ * the mean is not a round number. The limits are inclusive (≤ below, ≥ above), as Mayo Clinic
+ * Laboratories writes them, and potassium alerts from 6,0 mmol/L (Mayo, Brown Health) rather than
+ * Kost's 6,2: decided 2026-12-16 towards more alerts, revisable by Dra. Adalfa. INR and neutrophils, absent from Kost, follow the critical value
  * lists reviewed by Dighe AS et al. (Analysis of laboratory critical value reporting at a large
  * academic medical center. Am J Clin Pathol 2006;125:758-64). They apply at every age, because a
  * missed panic value costs more than a needless alert; paediatric limits differ (a neonate's
@@ -16,9 +18,9 @@ import type { ObservationInterpretation } from "./observation-codes";
  */
 
 export interface LabCriticalLimits {
-  /** A value strictly below this is `CRITICAL_LOW`; `null` without a low panic value. */
+  /** A value at or below this is `CRITICAL_LOW`; `null` without a low panic value. */
   readonly below: number | null;
-  /** A value strictly above this is `CRITICAL_HIGH`; `null` without a high panic value. */
+  /** A value at or above this is `CRITICAL_HIGH`; `null` without a high panic value. */
   readonly above: number | null;
   readonly source: string;
 }
@@ -26,10 +28,12 @@ export interface LabCriticalLimits {
 const KOST_1990 =
   "Kost GJ, JAMA 1990;263:704-7 (média dos centros, arredondada para alertar antes)";
 const DIGHE_2006 = "Dighe AS et al., Am J Clin Pathol 2006;125:758-64";
+const POTASSIUM_2026 =
+  "Kost GJ, JAMA 1990;263:704-7 (2,8); Mayo Clinic Laboratories e Brown Health (≥ 6,0), decidido em 16/12/2026";
 
 const LIMITS: Readonly<Record<string, LabCriticalLimits>> = {
-  // Kost: 2,8 e 6,2 mmol/L.
-  POTASSIUM: { below: 2.8, above: 6.2, source: KOST_1990 },
+  // Kost: 2,8 e 6,2 mmol/L; acima, ≥ 6,0 (Mayo, Brown Health), decidido em 16/12/2026.
+  POTASSIUM: { below: 2.8, above: 6.0, source: POTASSIUM_2026 },
   // Kost: 120 e 160 mmol/L.
   SODIUM: { below: 120, above: 160, source: KOST_1990 },
   // Kost: 46 e 484 mg/dL.
@@ -53,7 +57,7 @@ export function labCriticalLimits(code: string): LabCriticalLimits | null {
   return LIMITS[code] ?? null;
 }
 
-/** `CRITICAL_LOW` / `CRITICAL_HIGH` for a value beyond a panic limit, otherwise `null`. */
+/** `CRITICAL_LOW` / `CRITICAL_HIGH` for a value on or beyond a panic limit, otherwise `null`. */
 export function criticalInterpretation(
   value: number,
   limits: LabCriticalLimits | null,
@@ -61,10 +65,10 @@ export function criticalInterpretation(
   if (limits === null) {
     return null;
   }
-  if (limits.below !== null && value < limits.below) {
+  if (limits.below !== null && value <= limits.below) {
     return "CRITICAL_LOW";
   }
-  if (limits.above !== null && value > limits.above) {
+  if (limits.above !== null && value >= limits.above) {
     return "CRITICAL_HIGH";
   }
   return null;

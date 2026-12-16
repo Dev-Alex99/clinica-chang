@@ -256,11 +256,11 @@ describe("prontuário specialty payload must match the encounter's clinical form
       doctorActor,
       {
         encounterId: await startEncounter(pediatria.id),
-        specialtyPayload: { specialty: "PEDIATRIA", schemaVersion: 1, values: {} },
+        specialtyPayload: { specialty: "PEDIATRIA", schemaVersion: 2, values: {} },
       },
       CLIENT_META,
     );
-    expect(record.schemaVersion).toBe("pediatrics_v1");
+    expect(record.schemaVersion).toBe("pediatrics_v2");
   });
 
   it("no longer accepts a specialtyId that would override the encounter's specialty", async () => {

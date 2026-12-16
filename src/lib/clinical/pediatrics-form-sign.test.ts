@@ -1,7 +1,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { lockEncounter, lockPatient } from "@/db/row-locks";
-import { encounters, observations, patients, specialties } from "@/db/schema";
+import { clinicalRecords, encounters, observations, patients, specialties } from "@/db/schema";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { fulfilledValue, inScope, raceBehindLock, rejectionReason } from "@/test/concurrency";
@@ -9,7 +9,13 @@ import { grantTestChartAccess } from "@/test/chart-access";
 import { doctorActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
-import { createClinicalRecord, signClinicalRecord } from "./clinical-service";
+import { generateUuidV7 } from "@/db/uuid";
+import {
+  createClinicalRecord,
+  getClinicalRecordById,
+  signClinicalRecord,
+  updateClinicalRecord,
+} from "./clinical-service";
 import type { CreateClinicalRecordInput } from "./clinical-schemas";
 import type { FormValues } from "./forms/form-definition";
 
@@ -32,7 +38,7 @@ function daysAgo(days: number): string {
   return new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 }
 
-describe("Pediatria v1 (spec 04, ticket 09)", () => {
+describe("Pediatria v2 (spec 04, ticket 09; T-PED-3)", () => {
   let databases: TestDatabases;
   let clinic: TestClinic;
   let graph: EncounterGraph;
@@ -64,7 +70,7 @@ describe("Pediatria v1 (spec 04, ticket 09)", () => {
       {
         encounterId,
         ...(vitalSigns === undefined ? {} : { vitalSigns }),
-        specialtyPayload: { specialty: "PEDIATRIA", schemaVersion: 1, values },
+        specialtyPayload: { specialty: "PEDIATRIA", schemaVersion: 2, values },
       },
       CLIENT_META,
     );
@@ -126,7 +132,7 @@ describe("Pediatria v1 (spec 04, ticket 09)", () => {
     const second = await newRecord(patientId, {}, { weightKg: 7.6, heightCm: 67.5 });
     expect(second.specialtyPayload).toEqual({
       specialty: "PEDIATRIA",
-      schemaVersion: 1,
+      schemaVersion: 2,
       values: BIRTH_HISTORY,
     });
     await signClinicalRecord(clinic.scope, doctor, second.id, CLIENT_META);
@@ -142,7 +148,7 @@ describe("Pediatria v1 (spec 04, ticket 09)", () => {
     const toddler = await newPatient(daysAgo(700));
     const underTwo = await newRecord(
       toddler,
-      { milestones18to24m: ["usesSpoon"] },
+      { milestones15to18m: ["usesSpoon"], milestones18to24m: ["kicksBall"] },
       { headCircumferenceCm: 47 },
     );
     await signClinicalRecord(clinic.scope, doctor, underTwo.id, CLIENT_META);
@@ -158,9 +164,9 @@ describe("Pediatria v1 (spec 04, ticket 09)", () => {
     });
     expect(await codesOf(withHead.id)).toEqual([]);
 
-    await expect(newRecord(child, { milestones18to24m: ["usesSpoon"] })).rejects.toMatchObject({
+    await expect(newRecord(child, { milestones15to18m: ["usesSpoon"] })).rejects.toMatchObject({
       statusCode: 422,
-      userMessagePtBr: "Campo não se aplica a este paciente. (campo: milestones18to24m)",
+      userMessagePtBr: "Campo não se aplica a este paciente. (campo: milestones15to18m)",
     });
     const older = await newPatient(daysAgo(6 * 365));
     await expect(newRecord(older, { lengthPosition: "STANDING" })).rejects.toMatchObject({
@@ -225,5 +231,59 @@ describe("Pediatria v1 (spec 04, ticket 09)", () => {
       signClinicalRecord(clinic.scope, doctor, record.id, CLIENT_META),
     ).resolves.toMatchObject({ status: "SIGNED" });
     expect(await codesOf(record.id)).toEqual(["HEAD_CIRCUMFERENCE"]);
+  });
+  it("still saves and signs a Pediatria v1 draft with its own milestones, and refuses a new v1 prontuário", async () => {
+    const patientId = await newPatient(daysAgo(700));
+    const encounterId = await clinic.fixtures.encounter({
+      patientId,
+      professionalId: graph.professionalId,
+      specialtyId: graph.specialtyId,
+      roomId: graph.roomId,
+    });
+    const id = generateUuidV7();
+    await clinic.scope.run((tx) =>
+      tx.insert(clinicalRecords).values({
+        id,
+        encounterId,
+        patientId,
+        professionalId: graph.professionalId,
+        specialtyId: graph.specialtyId,
+        schemaVersion: "pediatrics_v1",
+        specialtyPayload: { specialty: "PEDIATRIA", schemaVersion: 1, values: {} },
+      }),
+    );
+    const v1Values = { milestones18to24m: ["usesSpoon", "tower2Cubes"] };
+    await updateClinicalRecord(
+      clinic.scope,
+      doctor,
+      id,
+      { specialtyPayload: { specialty: "PEDIATRIA", schemaVersion: 1, values: v1Values } },
+      CLIENT_META,
+    );
+    await signClinicalRecord(clinic.scope, doctor, id, CLIENT_META);
+    const signed = await getClinicalRecordById(clinic.scope, doctor, id, CLIENT_META);
+    expect(signed).toMatchObject({
+      status: "SIGNED",
+      schemaVersion: "pediatrics_v1",
+      specialtyPayload: { specialty: "PEDIATRIA", schemaVersion: 1, values: v1Values },
+    });
+
+    const encounterV1 = await clinic.fixtures.encounter({
+      patientId,
+      professionalId: graph.professionalId,
+      specialtyId: graph.specialtyId,
+      roomId: graph.roomId,
+    });
+    await expect(
+      createClinicalRecord(
+        clinic.scope,
+        doctor,
+        {
+          encounterId: encounterV1,
+          specialtyPayload: { specialty: "PEDIATRIA", schemaVersion: 1, values: {} },
+        },
+        CLIENT_META,
+      ),
+    ).rejects.toMatchObject({ statusCode: 422, code: "SPECIALTY_FORM_VERSION_MISMATCH" });
   });
 });

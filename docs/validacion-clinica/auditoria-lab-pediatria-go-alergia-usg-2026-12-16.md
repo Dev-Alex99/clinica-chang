@@ -20,7 +20,7 @@ Ninguna corrección sustituye la validación médica: todas las reglas siguen pe
 |---|---|
 | CORRECTO | 69 |
 | DEBATIBLE | 26 |
-| INCORRECTO-INSEGURO | 2 (PD2 corregido; Anexo C, marcos desde 12 meses, no corregido) |
+| INCORRECTO-INSEGURO | 2 (PD2 corregido; Anexo C corregido el 2026-12-16 en `pediatrics_v2`) |
 | Total | 97 (4 reglas + 44 analitos + 9 críticos de laboratorio; 4 PD + Anexo C; 9 GO; 14 alergología; 12 USG) |
 
 Para el checklist, el código coincide con la descripción en todos los ítems revisados. Única salvedad: en G1, el texto "após os dois primeiros com intervalo de 1 ano" solo se muestra; el sistema aplica 3 años desde el último preventivo, incluso cuando solo hay uno.
@@ -40,7 +40,7 @@ Cambios en el código (rama de esta auditoría):
 | Nº | Veredicto | Fuente | Acción |
 |---|---|---|---|
 | L2 | DEBATIBLE | Unidades de los laboratorios locales. Una PCR en mg/dL tecleada sin convertir no se distingue de una en mg/L. | Doctora: confirmar las unidades de los laboratorios que usa la clínica. Ticket T-LAB-3. |
-| L3 | CORRECTO (comportamiento) / DEBATIBLE (comparación estricta) | Kost, JAMA 1990;263:704-7. Mayo Clinic Laboratories escribe sus límites como ≤/≥ (https://www.mayocliniclabs.com/it-mmfiles/DLMP_Critical_Values_-_Critical_Results_List.pdf). | El valor crítico prevalece sobre cualquier rango: correcto. Con la comparación estricta, un valor exactamente en el límite (Na 120, glucemia 50) no se marca. Doctora: ¿usar ≤/≥? |
+| L3 | CORRECTO (comportamiento) / DEBATIBLE (comparación estricta) | Kost, JAMA 1990;263:704-7. Mayo Clinic Laboratories escribe sus límites como ≤/≥ (https://www.mayocliniclabs.com/it-mmfiles/DLMP_Critical_Values_-_Critical_Results_List.pdf). | El valor crítico prevalece sobre cualquier rango: correcto. **Decidido 2026-12-16, revisable por la doctora:** comparación inclusiva (≤ / ≥) en todos los valores críticos; Na 120 y glucemia 50 ya se marcan críticos. |
 | L10 | CORRECTO | Factores derivados de la masa molar (Tietz). La urea tiene factor 6,0; el BUN tendría 2,8. | Ninguna. Vigilar que ningún laudo traiga BUN en lugar de urea. |
 | L11 | DEBATIBLE | Thomas, EJIFCC 2003 (https://pmc.ncbi.nlm.nih.gov/articles/PMC6178782/). Mayo: Hb neonatal ≥ 24, glucemia < 4 semanas ≤ 40. | Los límites de adulto alertan de más en el neonato (Hb > 20), nunca de menos en Hb, K y glucemia. Ticket T-LAB-2: límites neonatales y pediátricos. |
 
@@ -66,7 +66,7 @@ Fuentes:
 
 | Nº | Veredicto | Fuente | Acción |
 |---|---|---|---|
-| L-VC01 Potasio < 2,8 / > 6,2 | DEBATIBLE | Kost 2,8 / 6,2 confirmado. Listas actuales más estrictas por arriba: Mayo ≥ 6,0; Brown Health > 6,0 (https://www.brownhealth.org/centers-services/laboratories/health-care-provider-resources/critical-values-list); HC-UFTM/EBSERH > 6,1. Univ. of Iowa usa > 6,2 (https://www.healthcare.uiowa.edu/path_handbook/Appendix/Common/UN_CRIT_LAB_VAL.html). | **Prioridad para la doctora:** se recomienda ≥ 6,0. No se cambió porque hay fuentes vigentes que usan 6,2. |
+| L-VC01 Potasio ≤ 2,8 / ≥ 6,0 (antes < 2,8 / > 6,2) | DEBATIBLE → **corregido** | Kost 2,8 / 6,2 confirmado. Listas actuales más estrictas por arriba: Mayo ≥ 6,0; Brown Health > 6,0 (https://www.brownhealth.org/centers-services/laboratories/health-care-provider-resources/critical-values-list); HC-UFTM/EBSERH > 6,1. Univ. of Iowa usa > 6,2 (https://www.healthcare.uiowa.edu/path_handbook/Appendix/Common/UN_CRIT_LAB_VAL.html). | **Decidido 2026-12-16, revisable por la doctora:** crítico desde ≥ 6,0 mmol/L (Mayo, Brown Health), hacia más alertas. |
 | L-VC02 Sodio < 120 / > 160 | CORRECTO | Kost; Mayo ≤ 120 / ≥ 160 | Ninguna |
 | L-VC03 Glucemia < 50 / > 400 | CORRECTO | Kost 46 / 484; Mayo ≤ 50 / ≥ 400 | Ninguna |
 | L-VC04 Hemoglobina < 7 / > 20 | CORRECTO | Kost 6,6 / 19,9; Brown y Mount Sinai < 7,0 | Ninguna |
@@ -92,7 +92,7 @@ Fuentes:
 | PD2 | INCORRECTO-INSEGURO → **corregido** | WHO Anthro calcula el Z hasta −6/+5 (peso), ±6 (talla) y ±5 (IMC, PC), y solo marca como implausible lo que queda fuera. Un WAZ < −3 es bajo peso grave. "Fora da tabela" sin dirección ocultaba la desnutrición más grave. | Ahora se muestra la dirección ("< −4 (abaixo da tabela)"). DEBATIBLE: mostrar el valor numérico de ±4 a −6/+5 (ticket T-PED-1). |
 | PD3 | DEBATIBLE | Caderneta 6.ª ed.: corregir "até 2 anos de idade cronológica; até 3 anos, se IG < 28 semanas". El sistema corrige hasta 2 años para todos. | Con IG < 28 semanas, entre 2 y 3 años el Z sale más bajo: alerta de más, no de menos. Doctora; ticket T-PED-2. |
 | PD4 | CORRECTO | Fenton 2013; INTERGROWTH-21st (este se usa hasta 64 semanas posconcepcionales) | Ninguna |
-| Anexo C (marcos, PD7) | 0–12 m: DEBATIBLE. **≥ 12 m: INCORRECTO-INSEGURO, no corregido.** | Caderneta 6.ª ed. (2023/2024) | Ver abajo |
+| Anexo C (marcos, PD7) | 0–12 m: DEBATIBLE. **≥ 12 m: INCORRECTO-INSEGURO → corregido (2026-12-16, `pediatrics_v2`).** | Caderneta 6.ª ed. (2024), págs. 81–85 | Ver abajo |
 
 Anexo C, detalle:
 - 0–12 meses: falta el grupo "sorri quando estimulado, abre as mãos…" y el sorriso social está desplazado a 2–4 meses.
@@ -102,10 +102,13 @@ Anexo C, detalle:
   - "Brinca com outras crianças" corresponde a ≈ 30–36 m; el sistema lo pone en 4–6 años.
   - "Torre de 8 cubos" no existe en la edición actual.
   - "Reconhece cores" es "emparelha cores" en la Caderneta.
-- No se corrigió:
-  - Las sub-bandas en meses del instrumento de la Caderneta se extraen de un gráfico, sin texto, y hay que confirmarlas a la vista (págs. 81–85).
-  - Cambiar los marcos exige una versión nueva del formulario (`pediatrics-v2`), para no alterar los registros firmados.
-- Ticket T-PED-3 (prioridad alta).
+- **Corregido el 2026-12-16 (T-PED-3):** las bandas se confirmaron a la vista en el PDF oficial (https://bvsms.saude.gov.br/bvs/publicacoes/caderneta_crianca_menino_6ed.pdf, págs. impresas 81–85, columnas coloreadas de "Idade em meses"):
+  - Pág. 81: 0–1, 1–2, 2–4 y 4–6 meses. Pág. 82: 6–9, 9–12, 12–15 y 15–18 meses. Pág. 83: 18–24, 24–30, 30–36 y 36–42 meses. Pág. 84: 42–48, 48–54 y 54–60 meses. Pág. 85: 60–66 y 66–72 meses.
+  - Cuatro marcos por banda, con el texto de la Caderneta.
+  - Versión nueva del formulario, `pediatrics_v2` (`src/lib/clinical/forms/definitions/pediatrics-v2.ts`). Los prontuários de `pediatrics_v1`, firmados o en borrador, siguen con sus marcos; los nuevos se crean en v2.
+  - Cada banda se muestra desde su inicio hasta el final de la banda siguiente: la Caderneta (pág. 79) manda revisar la "faixa etária anterior" cuando falta un marco.
+  - La edad es la cronológica; la corrección por prematuridad (pág. 79) queda al médico.
+  - Pendiente de validación por la doctora, como el resto.
 
 ## 5. Ginecología y obstetricia
 
@@ -193,10 +196,10 @@ Anexo B (frases): sin hallazgos inseguros. Observaciones para la doctora:
 | T-LAB-3 | Unidad seleccionable por analito (al menos la PCR en mg/dL o mg/L) con conversión | PCR mal interpretada (L2) |
 | T-LAB-4 | Rango objetivo del INR cuando hay un anticoagulante en "Medicações em uso" | Falsa alarma o normalización |
 | T-LAB-5 | Regla delta (creatinina, Hb) frente al resultado anterior | Deterioro agudo no detectado |
-| T-LAB-6 | Acuse de recibo obligatorio y auditado de los valores críticos en la bandeja | Crítico visto sin acción |
+| T-LAB-6 | Acuse de recibo obligatorio y auditado de los valores críticos en la bandeja (ticket: `tickets/T-LAB-6-acuse-valores-criticos.md`) | Crítico visto sin acción |
 | T-PED-1 | Mostrar el Z numérico hasta los límites de la OMS (−6/+5, ±6, ±5) y marcar como implausible lo que queda fuera | Precisión en la desnutrición grave |
 | T-PED-2 | Edad corregida hasta 3 años si la IG es < 28 semanas (Caderneta) | Lectura del prematuro extremo |
-| T-PED-3 | **Alta:** marcos del desarrollo según la Caderneta 6.ª ed., en `pediatrics-v2` | Retraso del desarrollo detectado tarde |
+| T-PED-3 | **Hecho (2026-12-16):** marcos del desarrollo según la Caderneta 6.ª ed., en `pediatrics_v2` | Retraso del desarrollo detectado tarde |
 | T-PED-4 | Alerta de cruce de canales: caída de más de 2 líneas de Z entre consultas, y de PC fuera de ±2 Z (micro- o macrocefalia) | Fallo de crecimiento o microcefalia |
 | T-GO-1 | Rastreo por DNA-HPV (Portaria 13/2025): tipo de examen, intervalo de 5 años y regla de fin a partir de 60 años | Recordatorios incorrectos |
 | T-GO-2 | Registrar el historial de preventivos (no solo el último) para aplicar "dos anuales antes de trienal" | Segundo preventivo olvidado |
@@ -210,8 +213,8 @@ Anexo B (frases): sin hallazgos inseguros. Observaciones para la doctora:
 
 ## Prioridades para la Dra. Adalfa
 
-1. Potasio crítico: ¿≥ 6,0 en vez de > 6,2? Y ¿comparación inclusiva (≤ / ≥) en todos los valores críticos?
-2. Marcos del desarrollo (Anexo C) desde los 12 meses: confirmar las bandas de la Caderneta 6.ª ed.
+1. Potasio crítico ≥ 6,0 y comparación inclusiva (≤ / ≥) en todos los valores críticos: decidido el 2026-12-16 hacia más alertas; confirmar o revisar.
+2. Marcos del desarrollo (Anexo C): revisar `pediatrics_v2`, ya con las bandas de la Caderneta 6.ª ed. (págs. 81–85).
 3. Rastreo del cuello uterino: pasar al DNA-HPV (Portaria 13/2025) y a la nueva regla de fin.
 4. Imunoterapia: tabla de ajuste por atraso y el máximo de 120 días.
 5. Carótida: placa ≥ 50 % y suboclusión.

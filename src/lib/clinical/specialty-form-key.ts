@@ -3,7 +3,7 @@ import type { RecordDomain } from "@/db/schema/enums";
 import type { SpecialtyPayload } from "./clinical-schemas";
 import { GENERAL_MEDICINE_V2 } from "./forms/definitions/general-medicine-v2";
 import { GYNECOLOGY_OBSTETRICS_V1 } from "./forms/definitions/gynecology-obstetrics-v1";
-import { PEDIATRICS_V1 } from "./forms/definitions/pediatrics-v1";
+import { PEDIATRICS_V2 } from "./forms/definitions/pediatrics-v2";
 import { DEFAULT_ULTRASOUND_EXAM_DEFINITION } from "./ultrasound/exam-catalog";
 import { newUltrasoundReportValues } from "./ultrasound/report-payload";
 
@@ -97,7 +97,7 @@ export function createDefaultSpecialtyPayload(formKey: MedicalFormKey): Specialt
         values: {},
       };
     case "PEDIATRIA":
-      return { specialty: "PEDIATRIA", schemaVersion: PEDIATRICS_V1.version, values: {} };
+      return { specialty: "PEDIATRIA", schemaVersion: PEDIATRICS_V2.version, values: {} };
   }
 }
 
