@@ -25,3 +25,11 @@ Review requested by Alejandro. Nothing on the server was changed.
 - **fail2ban.** Installed with an `sshd` jail in `/etc/fail2ban/jail.local`: ban 1 h, increasing for repeat offenders, after 5 failures in 10 min. Ubuntu 24.04 names the unit `ssh.service`, while the default journal filter looks for `sshd.service` and so matched nothing. The jail now sets `journalmatch = _SYSTEMD_UNIT=ssh.service + _COMM=sshd`. `fail2ban-regex` matched 893 attack lines in the existing journal, and a deliberately failed login was counted.
 - **Maintenance window.** Package upgrade and reboot scheduled for 22:07 Bahia the same day.
 - **Coolify over HTTPS.** Blocked: no DNS record for `coolify.curadesk.com.br` exists yet.
+
+## Coolify over HTTPS, 2026-12-16 (~15:30 Bahia)
+
+- **Domain.** Alejandro created the DNS record `A coolify` at Hostinger and set the Coolify instance domain to `https://coolify.curadesk.com.br`. Traefik serves it with a Let's Encrypt certificate and routes `/app/` and `/terminal/ws` to `coolify:6001` and `coolify:6002` over the Docker network.
+- **Ports closed.** The published ports 8000, 6001 and 6002 are no longer reachable from the internet. The rules are `DOCKER-USER` drops on `eth0`, matched with `conntrack --ctorigdstport`, in a `BEGIN/END CURADESK COOLIFY PORTS` block of `/etc/ufw/after.rules` and `after6.rules`, so they survive reboots. Backups of both files are in `/root/*.bak-20261216`. The `ufw allow 8000/tcp` rule was removed.
+- **Checks.** The three ports time out from outside. The HTTPS panel, the API and app health all work.
+- **API helper.** `~/.config/curadesk/coolify.env` now points at the HTTPS URL; the previous file is `coolify.env.bak-20261216`. The helper lives durably in `research/tools/coolify_lib.py`, outside the repo, in Claude's project notes.
+- **Next steps.** Rotate the API token, since it travelled over plain HTTP. After tonight's reboot, check that the `DOCKER-USER` rules are still in place.
