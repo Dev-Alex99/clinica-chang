@@ -24,6 +24,7 @@ import type {
 } from "@/lib/immunotherapy/immunotherapy-vocabulary";
 import { formatClinicDate, formatClinicTime, recordDose, updateCourse } from "./immunotherapy-api";
 import { FIELD_CLASS, LABEL_CLASS, PRIMARY_BUTTON } from "./new-course-form";
+import { immunotherapyCourseWarningsPt } from "@/lib/immunotherapy/immunotherapy-dose-warnings";
 import { ReactionControls } from "./reaction-controls";
 
 const SECONDARY_BUTTON =
@@ -153,6 +154,16 @@ export function CourseCard({
           {IMMUNOTHERAPY_COURSE_STATUS_LABELS[course.status]}
         </span>
       </header>
+
+      {!closed &&
+        immunotherapyCourseWarningsPt(course, new Date(now)).map((warning) => (
+          <p
+            key={warning}
+            className="rounded-lg bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-900 ring-1 ring-inset ring-amber-200"
+          >
+            {warning}
+          </p>
+        ))}
 
       {!closed && (
         <div className="flex flex-wrap gap-2">
