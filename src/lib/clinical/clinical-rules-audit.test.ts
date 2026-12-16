@@ -64,12 +64,15 @@ describe("serotonin reuptake inhibitors and bleeding (checklist I8)", () => {
     ["Sertralina 50 mg", "Varfarina 5 mg"],
     ["Duloxetina 30 mg", "Rivaroxabana 20 mg"],
     ["Escitalopram 10 mg", "Enoxaparina 40 mg"],
-  ])("flags %s with the anticoagulant %s as a bleeding warning", (antidepressant, anticoagulant) => {
-    expect(interactionsOf([antidepressant], [anticoagulant])).toContainEqual({
-      severity: "WARNING",
-      title: "Interação medicamentosa: Risco aumentado de sangramento",
-    });
-  });
+  ])(
+    "flags %s with the anticoagulant %s as a bleeding warning",
+    (antidepressant, anticoagulant) => {
+      expect(interactionsOf([antidepressant], [anticoagulant])).toContainEqual({
+        severity: "WARNING",
+        title: "Interação medicamentosa: Risco aumentado de sangramento",
+      });
+    },
+  );
 });
 
 describe("QT prolongation (checklist I9)", () => {

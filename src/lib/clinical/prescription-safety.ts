@@ -1,6 +1,9 @@
 import { normalizeSearchText } from "../catalogs/br-clinical-catalogs";
 import { ALLERGY_GROUPS } from "./allergy-cross-reactivity-groups";
-import type { AllergyCrossReactivityGroup, AllergyGroupId } from "./allergy-cross-reactivity-groups";
+import type {
+  AllergyCrossReactivityGroup,
+  AllergyGroupId,
+} from "./allergy-cross-reactivity-groups";
 import { DRUG_INTERACTION_RULES } from "./drug-interaction-rules";
 
 export type SafetyAlertSeverity = "CRITICAL" | "WARNING";
