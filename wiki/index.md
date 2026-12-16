@@ -19,6 +19,7 @@ On 2026-11-28, this historical project wiki was initialized to record dated proj
 
 - [First Production Deploy Runbook](../docs/12-runbook-primer-despliegue-develop.md) — On 2026-12-11, the first deploy of `develop` over production (`b9551a9`, migrations `0000`–`0006`) was rehearsed locally with Docker (old stack, realistic data, stop-then-start, migrations `0007`–`0062`, bootstrap, PDF backfill, MFA login, new consult, lab value, rollback by restore) and written up in Spanish as `docs/12`: backups and restore check, new secrets, owner-role adoption, Coolify branch `main` → `production`, post-deploy checks, and what the rollback can and cannot undo.
 - [Production Restore Drill](./environment/restore-drill-2026-12-12.md) — On 2026-12-12 the newest production backup was restored locally: plain `pg_restore` failed on `cid10_codes` (an unqualified function call under pg_dump's empty `search_path`), fixed by migration `0068`; counts, RLS and migrations matched live. Runbook in Spanish as `docs/13`; gaps: no off-site copy, no encryption at rest, no failure alert, psychology key not stored off the VPS.
+- [VPS review 2026-12-16](environment/vps-review-2026-12-16.md) — pending reboot and upgrades, Coolify over plain HTTP, SSH with password
 
 ## Environment
 
