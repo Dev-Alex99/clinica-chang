@@ -5,9 +5,10 @@ import type { ImmunotherapyCourseView, ImmunotherapyDoseView } from "./immunothe
 /**
  * Clinical audit 2026-12-16 (A11, A12): the next dose is still the last one plus the interval, but
  * the course now warns before it when the last dose caused a systemic reaction or the dose is
- * late. Source: Cox L et al., "Allergen immunotherapy: a practice parameter third update",
- * J Allergy Clin Immunol 2011;127(1 Suppl):S1-55 (https://doi.org/10.1016/j.jaci.2010.09.034):
- * the dose is adjusted after a systemic reaction and after a longer interval than scheduled.
+ * late. Source:
+ * AAAAI/ACAAI, "Allergen Immunotherapy Practice Parameter Update" (2026), Tables 10 and 12
+ * (https://college.acaai.org/wp-content/uploads/2026/08/2026-Allergen-Immunotherapy-Practice-Parameter-Update.pdf):
+ * doses are modified after a systemic reaction and after a longer interval than scheduled.
  */
 
 const DOSE: ImmunotherapyDoseView = {

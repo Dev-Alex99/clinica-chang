@@ -1,3 +1,8 @@
+import {
+  CERVICAL_SCREENING_RESULT_ANSWERS,
+  MAMMOGRAPHY_BIRADS_ANSWERS,
+} from "@/lib/clinical/gynecology-history-codes";
+import type { ObservationCodeAnswer } from "@/lib/clinical/observation-codes";
 import type { FormPatientContext, FormValues } from "./form-definition";
 
 /**
@@ -17,6 +22,10 @@ interface ScreeningRule {
   readonly lastPt: string;
   /** The form field holding the date of the last exam. */
   readonly lastDateField: string;
+  /** The form field holding the result of the last exam, its answers and the routine ones. */
+  readonly lastResultField: string;
+  readonly resultAnswers: readonly ObservationCodeAnswer[];
+  readonly routineResults: readonly string[];
   /** Inclusive ages, in whole years. */
   readonly minAgeYears: number;
   readonly maxAgeYears: number;
@@ -34,6 +43,9 @@ export const GYNECOLOGY_SCREENING_RULES: readonly ScreeningRule[] = [
     overduePt: "vencido",
     lastPt: "último",
     lastDateField: "lastCervicalScreeningDate",
+    lastResultField: "lastCervicalScreeningResult",
+    resultAnswers: CERVICAL_SCREENING_RESULT_ANSWERS,
+    routineResults: ["NILM"],
     minAgeYears: 25,
     maxAgeYears: 64,
     intervalYears: 3,
@@ -50,6 +62,9 @@ export const GYNECOLOGY_SCREENING_RULES: readonly ScreeningRule[] = [
     overduePt: "vencida",
     lastPt: "última",
     lastDateField: "lastMammographyDate",
+    lastResultField: "lastMammographyBirads",
+    resultAnswers: MAMMOGRAPHY_BIRADS_ANSWERS,
+    routineResults: ["BIRADS_1", "BIRADS_2"],
     minAgeYears: 50,
     maxAgeYears: 74,
     intervalYears: 2,
@@ -61,8 +76,11 @@ export const GYNECOLOGY_SCREENING_RULES: readonly ScreeningRule[] = [
 
 export interface ScreeningReminder {
   readonly screening: ScreeningKind;
-  /** `NEVER`: no last exam recorded; `OVERDUE`: the interval since the last one has passed. */
-  readonly reason: "NEVER" | "OVERDUE";
+  /**
+   * `NEVER`: no last exam recorded; `OVERDUE`: the interval since the last one has passed;
+   * `ABNORMAL`: the last result leaves routine screening (audit 2026-12-16), at any age.
+   */
+  readonly reason: "NEVER" | "OVERDUE" | "ABNORMAL";
   readonly messagePt: string;
 }
 
@@ -87,6 +105,26 @@ function wholeYearsBetween(from: Date, to: Date): number {
 }
 
 /**
+ * A last result outside routine screening (an altered cytology, BI-RADS 0 or 3–6): it has its own
+ * management (INCA 2016 and Portaria Conjunta SAES/SECTICS nº 13/2025; ACR BI-RADS v2025), so
+ * the routine interval no longer applies. `null` for a routine or missing result.
+ */
+function abnormalResultReminder(rule: ScreeningRule, values: FormValues): ScreeningReminder | null {
+  const result = values[rule.lastResultField];
+  if (typeof result !== "string" || rule.routineResults.includes(result)) {
+    return null;
+  }
+  const label = rule.resultAnswers.find((answer) => answer.code === result)?.labelPt ?? result;
+  const last = values[rule.lastDateField];
+  const when = typeof last === "string" ? ` em ${isoDatePtBr(last)}` : "";
+  return {
+    screening: rule.screening,
+    reason: "ABNORMAL",
+    messagePt: `${rule.namePt}: último resultado alterado (${label})${when}. O intervalo de rastreamento de rotina não se aplica: seguir a conduta específica para o resultado.`,
+  };
+}
+
+/**
  * The screenings due on `referenceDate` (`AAAA-MM-DD`): within the age band, with no last exam or
  * with the interval since it reached. Never for a male patient.
  */
@@ -102,6 +140,10 @@ export function overdueScreenings(
   const birth = new Date(today.getTime() - patient.ageDays * MS_PER_DAY);
   const ageYears = wholeYearsBetween(birth, today);
   return GYNECOLOGY_SCREENING_RULES.flatMap((rule): ScreeningReminder[] => {
+    const abnormal = abnormalResultReminder(rule, values);
+    if (abnormal !== null) {
+      return [abnormal];
+    }
     if (ageYears < rule.minAgeYears || ageYears > rule.maxAgeYears) {
       return [];
     }

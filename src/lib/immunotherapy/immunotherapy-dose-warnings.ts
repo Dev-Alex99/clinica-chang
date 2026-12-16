@@ -3,10 +3,10 @@ import type { ImmunotherapyCourseView } from "./immunotherapy-schemas";
 
 /**
  * Warnings a course shows before its next application (clinical audit 2026-12-16, A11/A12). The
- * next date stays the last dose plus the interval; these only alert, never block. Source: Cox L et
- * al., "Allergen immunotherapy: a practice parameter third update", J Allergy Clin Immunol
- * 2011;127(1 Suppl):S1-55: the dose is adjusted after a systemic reaction and after an interval
- * longer than scheduled. Pending clinical validation (Dra. Adalfa).
+ * next date stays the last dose plus the interval; these only alert, never block. Source:
+ * AAAAI/ACAAI, "Allergen Immunotherapy Practice Parameter Update" (2026), Tables 10 and 12
+ * (https://college.acaai.org/wp-content/uploads/2026/08/2026-Allergen-Immunotherapy-Practice-Parameter-Update.pdf):
+ * doses are modified after a systemic reaction and after an interval longer than scheduled. Pending clinical validation (Dra. Adalfa).
  */
 
 const SYSTEMIC_REACTION_PT =

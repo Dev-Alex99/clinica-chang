@@ -159,7 +159,7 @@ export function CourseCard({
         immunotherapyCourseWarningsPt(course, new Date(now)).map((warning) => (
           <p
             key={warning}
-            className="rounded-lg bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-900 ring-1 ring-inset ring-amber-200"
+            className="rounded-lg border border-warning-300 bg-warning-50 px-2 py-1 text-xs font-semibold text-warning-900"
           >
             {warning}
           </p>

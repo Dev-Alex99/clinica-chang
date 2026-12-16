@@ -5,7 +5,7 @@ import { CourseCard } from "./course-card";
 
 /**
  * Clinical audit 2026-12-16 (A11/A12): the card warns before the next application after a systemic
- * reaction (Cox L et al., J Allergy Clin Immunol 2011;127(1 Suppl):S1-55).
+ * reaction (AAAAI/ACAAI Allergen Immunotherapy Practice Parameter Update 2026, Table 10).
  */
 const COURSE: ImmunotherapyCourseView = {
   id: "0193b7a0-0000-7000-8000-000000000001",
