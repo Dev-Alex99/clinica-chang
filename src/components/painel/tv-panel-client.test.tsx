@@ -7,16 +7,29 @@ import { TvPanelClient } from "./tv-panel-client";
 const NOW = new Date("2026-12-12T14:00:00.000Z");
 
 class FakeEventSource {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSED = 2;
   static last: FakeEventSource | null = null;
+  static opened = 0;
+  readyState = FakeEventSource.CONNECTING;
   onopen: (() => void) | null = null;
   onerror: (() => void) | null = null;
   onmessage: (() => void) | null = null;
   constructor(readonly url: string) {
     FakeEventSource.last = this;
+    FakeEventSource.opened += 1;
   }
   addEventListener(): void {}
   removeEventListener(): void {}
-  close(): void {}
+  close(): void {
+    this.readyState = FakeEventSource.CLOSED;
+  }
+  /** A reconnect the server answered with a non-200 (a 502 mid-deploy): the browser gives up. */
+  refuse(): void {
+    this.readyState = FakeEventSource.CLOSED;
+    this.onerror?.();
+  }
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -75,6 +88,8 @@ function renderLive(): void {
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date", "setInterval", "setTimeout"] });
   vi.setSystemTime(NOW);
+  FakeEventSource.last = null;
+  FakeEventSource.opened = 0;
   vi.stubGlobal("EventSource", FakeEventSource);
 });
 
@@ -191,6 +206,34 @@ describe("TV panel on air", () => {
 
     act(() => FakeEventSource.last?.onerror?.());
     expect(screen.getByText("Reconectando")).toBeTruthy();
+  });
+
+  it("reopens the live feed the server refused during a deploy and catches up on the missed calls", async () => {
+    let callsRequests = 0;
+    stubFetch({
+      "/api/v1/painel/calls": () => {
+        callsRequests += 1;
+        return jsonResponse(callsPayload(false));
+      },
+    });
+    renderLive();
+    await screen.findByRole("heading", { level: 1, name: "Maria das G. S." });
+    const refused = FakeEventSource.last;
+    act(() => refused?.onopen?.());
+
+    act(() => refused?.refuse());
+    expect(screen.getByText("Reconectando")).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+
+    const reopened = FakeEventSource.last;
+    expect(FakeEventSource.opened).toBe(2);
+    expect(reopened).not.toBe(refused);
+    const requestsBeforeOpen = callsRequests;
+    act(() => reopened?.onopen?.());
+    expect(screen.getByText("Ao vivo")).toBeTruthy();
+    expect(callsRequests).toBe(requestsBeforeOpen + 1);
   });
 
   it("welcomes the waiting room when nobody is being called", async () => {

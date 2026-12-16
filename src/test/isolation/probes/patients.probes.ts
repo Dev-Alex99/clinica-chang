@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { generateUuidV7 } from "@/db/uuid";
 import { psychologyRecords } from "@/db/schema";
 import {
   cancelPayment,
@@ -218,6 +219,7 @@ export const PATIENT_PROBES: readonly ServiceProbe[] = [
         w.scope,
         w.actors.secretary,
         {
+          idempotencyKey: generateUuidV7(),
           patientId: w.target.patientId,
           serviceName: "Consulta Sonda",
           amountCents: 100,
@@ -235,6 +237,7 @@ export const PATIENT_PROBES: readonly ServiceProbe[] = [
         w.scope,
         w.actors.secretary,
         {
+          idempotencyKey: generateUuidV7(),
           patientId: w.own.patientId,
           appointmentId: w.target.appointmentId,
           encounterId: w.target.encounterId,

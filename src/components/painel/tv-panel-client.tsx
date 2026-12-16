@@ -5,7 +5,6 @@ import { cancelSpeech, playWarmHarmonicChime, speakPatientCall } from "./tv-audi
 import { TvControlDock } from "./tv-control-dock";
 import { formatTvClock, remainingSecondsUntil } from "./tv-format";
 import { TvLiveDisplay } from "./tv-live-display";
-import type { StreamConnectionState } from "./tv-live-display";
 import {
   apiErrorMessage,
   painelCallsResponseSchema,
@@ -15,6 +14,7 @@ import {
 } from "./tv-panel-api";
 import type { PainelCallItem, PainelCalls } from "./tv-panel-api";
 import { TvPairingScreen } from "./tv-pairing-screen";
+import { useQueueStream } from "@/lib/client/use-queue-stream";
 
 export interface TvPanelClientProps {
   readonly initialPaired: boolean;
@@ -26,7 +26,6 @@ export interface TvPanelClientProps {
 }
 
 const PAIR_STATUS_POLL_INTERVAL_MS = 3_000;
-const FALLBACK_POLL_INTERVAL_MS = 30_000;
 const CALL_HIGHLIGHT_DURATION_MS = 3_200;
 const DOCK_AUTO_HIDE_MS = 5_000;
 const VOICE_DELAY_AFTER_CHIME_MS = 720;
@@ -52,7 +51,6 @@ export function TvPanelClient({
   const [calls, setCalls] = useState<PainelCalls | null>(null);
   const [loadingCalls, setLoadingCalls] = useState(initialPaired);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [connectionState, setConnectionState] = useState<StreamConnectionState>("connecting");
   const [callAnimationKey, setCallAnimationKey] = useState(0);
   const [highlightCall, setHighlightCall] = useState(false);
 
@@ -226,7 +224,6 @@ export function TvPanelClient({
     lastCallKeyRef.current = null;
     setCalls(null);
     setLoadError(null);
-    setConnectionState("connecting");
     setDeviceLabel(null);
     setPairingCode(null);
     setPairingExpiresAt(null);
@@ -307,44 +304,16 @@ export function TvPanelClient({
     }
   }, [handleRevokedSession, announceCall]);
 
-  // Live SSE + fallback polling when paired
-  useEffect(() => {
-    if (!paired) {
-      return;
-    }
-
+  // Live SSE with reconnect, catch-up on open and a 30 s poll, while paired.
+  const refreshCalls = useCallback((): void => {
     void fetchCalls();
+  }, [fetchCalls]);
+  const { connectionState } = useQueueStream(refreshCalls, { enabled: paired });
 
-    const eventSource = new EventSource("/api/v1/encounters/stream");
-
-    const handleQueueEvent = (): void => {
+  useEffect(() => {
+    if (paired) {
       void fetchCalls();
-    };
-
-    eventSource.onopen = () => {
-      setConnectionState("live");
-    };
-
-    eventSource.onerror = () => {
-      setConnectionState("reconnecting");
-    };
-
-    eventSource.addEventListener("ENCOUNTER_CREATED", handleQueueEvent);
-    eventSource.addEventListener("ENCOUNTER_UPDATED", handleQueueEvent);
-    eventSource.addEventListener("ENCOUNTER_REASSIGNED", handleQueueEvent);
-    eventSource.onmessage = handleQueueEvent;
-
-    const fallbackInterval = setInterval(() => {
-      void fetchCalls();
-    }, FALLBACK_POLL_INTERVAL_MS);
-
-    return () => {
-      eventSource.removeEventListener("ENCOUNTER_CREATED", handleQueueEvent);
-      eventSource.removeEventListener("ENCOUNTER_UPDATED", handleQueueEvent);
-      eventSource.removeEventListener("ENCOUNTER_REASSIGNED", handleQueueEvent);
-      eventSource.close();
-      clearInterval(fallbackInterval);
-    };
+    }
   }, [paired, fetchCalls]);
 
   // Fullscreen toggle + sync + keyboard shortcut `F`

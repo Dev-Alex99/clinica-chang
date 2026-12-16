@@ -66,4 +66,25 @@ describe("useQueueStream", () => {
     expect(onRefresh).not.toHaveBeenCalled();
     unmount();
   });
+
+  it("opens no stream while disabled and closes it when disabled later", () => {
+    const onRefresh = vi.fn();
+    const { rerender, unmount } = renderHook(
+      ({ enabled }: { enabled: boolean }) => useQueueStream(onRefresh, { enabled }),
+      { initialProps: { enabled: false } },
+    );
+    expect(FakeEventSource.opened).toHaveLength(0);
+
+    rerender({ enabled: true });
+    const stream = FakeEventSource.opened[0];
+    expect(stream?.readyState).toBe(FakeEventSource.CONNECTING);
+
+    rerender({ enabled: false });
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(stream?.readyState).toBe(FakeEventSource.CLOSED);
+    expect(FakeEventSource.opened).toHaveLength(1);
+    unmount();
+  });
 });

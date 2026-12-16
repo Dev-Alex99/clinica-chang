@@ -5,6 +5,7 @@ import { extractPgConstraint } from "@/db/pg-error";
 import { logger } from "@/lib/logger";
 // Installs the pt-BR Zod error map before any route parses a body (qa 06/05).
 import "@/lib/validation/zod-pt-br";
+import { isDatabaseUnavailable } from "./database-outage";
 import { uniqueConflictFor } from "./unique-constraint-conflicts";
 
 /**
@@ -22,7 +23,9 @@ import { uniqueConflictFor } from "./unique-constraint-conflicts";
  *    and is logged by name (a constraint name carries no values), so a missing service check shows;
  * 5. a serialization failure, deadlock or lock timeout (40001, 40P01, 55P03) answers 409 "reload
  *    and try again": two writers raced, nothing was saved;
- * 6. anything else is logged without PII (route, error class, SQLSTATE) and answers 500.
+ * 6. a lost database (unreachable, restarting, out of connections) answers 503 "wait and try
+ *    again" with `Retry-After` (`database-outage.ts`), logged as a warning;
+ * 7. anything else is logged without PII (route, error class, SQLSTATE) and answers 500.
  *
  * Next's control-flow errors (`redirect()`, `notFound()`) are rethrown for Next to handle, and a
  * `mapError` that throws falls back to the defaults.
@@ -38,6 +41,10 @@ const CONFLICT_SQLSTATES = new Set(["40001", "40P01", "55P03"]);
 export const CONCURRENT_UPDATE_MESSAGE =
   "Outro usuário alterou este registro. Recarregue e tente novamente.";
 export const INTERNAL_ERROR_MESSAGE = "Erro interno ao processar a solicitação.";
+export const SERVICE_UNAVAILABLE_MESSAGE =
+  "O sistema está temporariamente indisponível. Aguarde alguns segundos e tente novamente.";
+/** Seconds a client should wait before retrying a 503. */
+const RETRY_AFTER_SECONDS = "5";
 const DEFAULT_VALIDATION_MESSAGE = "Dados inválidos.";
 
 /** The shape every domain error shares: a stable code, a safe pt-BR message and its HTTP status. */
@@ -111,6 +118,7 @@ const PROBLEM_TITLES: Readonly<Record<number, string>> = {
   422: "Unprocessable Entity",
   429: "Too Many Requests",
   500: "Internal Server Error",
+  503: "Service Unavailable",
 };
 
 interface ErrorBody {
@@ -123,7 +131,9 @@ function errorResponse(
   format: ApiHandlerOptions["format"],
   status: number,
   body: ErrorBody,
+  extraHeaders: Readonly<Record<string, string>> = {},
 ): NextResponse {
+  const headers = { ...NO_STORE_HEADERS, ...extraHeaders };
   if (format === "problem") {
     const problem = {
       type: "about:blank",
@@ -133,9 +143,9 @@ function errorResponse(
       detail: body.message,
       ...(body.details === undefined ? {} : { errors: body.details }),
     };
-    return NextResponse.json(problem, { status, headers: NO_STORE_HEADERS });
+    return NextResponse.json(problem, { status, headers });
   }
-  return NextResponse.json({ error: body }, { status, headers: NO_STORE_HEADERS });
+  return NextResponse.json({ error: body }, { status, headers });
 }
 
 /** The default response for an error the route did not map itself. */
@@ -179,6 +189,19 @@ function defaultErrorResponse(
       code: "CONCURRENT_UPDATE",
       message: CONCURRENT_UPDATE_MESSAGE,
     });
+  }
+  if (isDatabaseUnavailable(error)) {
+    logger.warn("Database unavailable in API route", {
+      route,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      pgCode: pgCode ?? null,
+    });
+    return errorResponse(
+      format,
+      503,
+      { code: "SERVICE_UNAVAILABLE", message: SERVICE_UNAVAILABLE_MESSAGE },
+      { "Retry-After": RETRY_AFTER_SECONDS },
+    );
   }
   // Only the route, the error's class and its SQLSTATE: messages and details can carry patient data.
   logger.error("Unhandled error in API route", {

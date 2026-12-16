@@ -80,6 +80,8 @@ interface ApiOptions {
   readonly failPayments?: boolean;
   /** Holds every POST until the test releases it. */
   readonly holdPosts?: Promise<void>;
+  /** The first POST is recorded but its response never arrives (the connection drops). */
+  readonly dropFirstPost?: boolean;
 }
 
 /** An in-memory fake of the cashier's API: daily payments, prices, patients and the writes. */
@@ -105,6 +107,10 @@ function stubCashierApi(options: ApiOptions = {}): { readonly calls: Call[] } {
     }
     if (input === "/api/v1/finance/payments" && method === "POST") {
       await options.holdPosts;
+      const posts = calls.filter((call) => call.method === "POST").length;
+      if (options.dropFirstPost === true && posts === 1) {
+        throw new TypeError("Failed to fetch");
+      }
       const created = { ...PAID, id: `new-${calls.length}`, receiptNumber: "REC-20261212-NEW1" };
       payments = [created, ...payments];
       return Response.json({ data: created }, { status: 201 });
@@ -211,6 +217,7 @@ describe("FinanceiroClient (Caixa)", () => {
     ).toMatch(/^\/api\/v1\/finance\/payments\/new-\d+\/receipt$/);
     const post = api.calls.find((call) => call.method === "POST");
     expect(post?.body).toEqual({
+      idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/),
       patientId: PATIENT.id,
       serviceName: "Consulta clínica geral",
       amountCents: 25000,
@@ -218,6 +225,36 @@ describe("FinanceiroClient (Caixa)", () => {
       notes: null,
     });
     expect(await screen.findByRole("table")).toBeTruthy();
+  });
+
+  it("retries a payment whose answer was lost with the same key, so it is not charged twice", async () => {
+    const api = stubCashierApi({ payments: [], dropFirstPost: true });
+    const user = userEvent.setup();
+    render(<FinanceiroClient isAdmin={false} />);
+    await screen.findByText("Nenhum pagamento nesta data");
+
+    await user.click(screen.getByRole("button", { name: "Registrar pagamento" }));
+    const dialog = await screen.findByRole("dialog", { name: "Registrar pagamento" });
+    await user.type(within(dialog).getByLabelText(/^Paciente/), "Maria");
+    await user.click(
+      await within(dialog).findByRole("button", { name: /Maria Clara Souza Santos/ }),
+    );
+    await user.click(within(dialog).getByRole("button", { name: /Consulta clínica geral/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Confirmar pagamento" }));
+    await within(dialog).findByText("Falha de conexão ao registrar o pagamento. Tente novamente.");
+    await user.click(within(dialog).getByRole("button", { name: "Confirmar pagamento" }));
+
+    await screen.findByText("Pagamento REC-20261212-NEW1 registrado (R$ 250,00).");
+    const keys = api.calls
+      .filter((call) => call.method === "POST")
+      .map((call) =>
+        typeof call.body === "object" && call.body !== null && "idempotencyKey" in call.body
+          ? call.body.idempotencyKey
+          : undefined,
+      );
+    expect(keys).toHaveLength(2);
+    expect(typeof keys[0]).toBe("string");
+    expect(keys[1]).toBe(keys[0]);
   });
 
   it("does not send the payment without a patient, and says what is missing", async () => {

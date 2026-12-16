@@ -163,6 +163,7 @@ describe("Finance (Caixa Particular) service integration tests", () => {
       scope,
       secretaryActor,
       {
+        idempotencyKey: generateUuidV7(),
         patientId,
         serviceName: "Consulta Clínica Geral",
         amountCents: 25000,
@@ -182,6 +183,7 @@ describe("Finance (Caixa Particular) service integration tests", () => {
       scope,
       secretaryActor,
       {
+        idempotencyKey: generateUuidV7(),
         patientId,
         serviceName: "Ultrassonografia Abdominal Total",
         amountCents: 18050,
@@ -196,6 +198,7 @@ describe("Finance (Caixa Particular) service integration tests", () => {
       scope,
       secretaryActor,
       {
+        idempotencyKey: generateUuidV7(),
         patientId,
         serviceName: "Retorno Particular",
         amountCents: 10000,
@@ -377,6 +380,7 @@ describe("Finance (Caixa Particular) service integration tests", () => {
           scope,
           restrictedActor,
           {
+            idempotencyKey: generateUuidV7(),
             patientId,
             serviceName: "Bloqueado",
             amountCents: 10000,

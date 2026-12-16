@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { generateUuidV7 } from "@/db/uuid";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { extractPgErrorCode } from "@/db/pg-error";
 import { payments } from "@/db/schema";
@@ -75,6 +76,7 @@ describe("private cashier (caixa particular) of two clinics", () => {
       site.clinic.scope,
       site.secretary,
       {
+        idempotencyKey: generateUuidV7(),
         patientId: site.patientId,
         serviceName: "Consulta Particular",
         amountCents,
@@ -158,6 +160,7 @@ describe("private cashier (caixa particular) of two clinics", () => {
         scopeB,
         siteB.secretary,
         {
+          idempotencyKey: generateUuidV7(),
           patientId: siteA.patientId,
           serviceName: "Consulta",
           amountCents: 1000,

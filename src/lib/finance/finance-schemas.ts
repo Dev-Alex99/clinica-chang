@@ -85,6 +85,8 @@ export const dailyPaymentsFilterSchema = z.object({
 export type DailyPaymentsFilterInput = z.input<typeof dailyPaymentsFilterSchema>;
 
 export const createPaymentSchema = z.object({
+  /** One per "Registrar pagamento" dialog: a retry after a lost response replays the payment. */
+  idempotencyKey: z.string().uuid("Chave de idempotência inválida. Recarregue a página."),
   patientId: z.string().uuid("Identificador de paciente inválido."),
   appointmentId: z.string().uuid("Identificador de agendamento inválido.").nullable().optional(),
   encounterId: z.string().uuid("Identificador de atendimento inválido.").nullable().optional(),

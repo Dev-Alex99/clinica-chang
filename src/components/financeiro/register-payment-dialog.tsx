@@ -53,6 +53,8 @@ export function RegisterPaymentDialog({
   const [notes, setNotes] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // One payment per dialog: a retry after a lost answer replays it instead of charging twice.
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -70,6 +72,7 @@ export function RegisterPaymentDialog({
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          idempotencyKey,
           patientId: patient.id,
           serviceName: serviceName.trim(),
           amountCents,
