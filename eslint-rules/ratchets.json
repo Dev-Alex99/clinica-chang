@@ -17,7 +17,7 @@
     "src/lib/documents/share-service.test.ts": 602,
     "src/lib/encounters/encounter-service.test.ts": 601,
     "src/lib/encounters/encounter-service.ts": 741,
-    "src/lib/finance/finance-service.ts": 758,
+    "src/lib/finance/finance-service.ts": 734,
     "src/lib/finance/receipt-pdf.ts": 746,
     "src/lib/patients/prontuario-export.ts": 1772,
     "src/lib/psychology/psychology-service.ts": 833,

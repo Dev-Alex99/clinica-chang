@@ -20,6 +20,7 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { getClinicBranding, toClinicContactBlock } from "@/lib/clinic/clinic-branding";
 import { formatDailyCashflowCsv } from "./cashflow-csv";
+import { recordPaymentOnce, toPaymentDto } from "./payment-idempotency";
 import { renderPaymentReceiptPdf } from "./receipt-pdf";
 import {
   cancelPaymentSchema,
@@ -461,64 +462,54 @@ export async function createPayment(
     const receiptNumber = generateReceiptNumber(now);
     try {
       return await scope.run(async (tx) => {
-        const [created] = await tx
-          .insert(payments)
-          .values({
-            id: generateUuidV7(),
-            receiptNumber,
-            patientId: parsed.patientId,
-            appointmentId,
-            encounterId,
-            serviceName: parsed.serviceName,
-            amountCents: parsed.amountCents,
-            paymentMethod: parsed.paymentMethod,
-            status: "PAID",
-            notes,
-            receivedByUserId: actor.userId,
-            paidAt: now,
-            createdAt: now,
-          })
-          .returning();
-
-        if (created === undefined) {
-          throw new Error("Payment insert returned no row");
-        }
-
-        await recordAuditEvent(tx, {
-          actorId: actor.userId,
-          actorRole: resolveActorRole(actor),
-          action: "PAYMENT_RECORDED",
-          resourceType: "payments",
-          resourceId: created.id,
-          patientId: created.patientId,
-          ipAddress: clientMeta.ipAddress,
-          userAgent: clientMeta.userAgent,
-          metadata: {
-            receiptNumber: created.receiptNumber,
-            amountCents: created.amountCents,
-            paymentMethod: created.paymentMethod,
-          },
+        const request = {
+          idempotencyKey: parsed.idempotencyKey,
+          patientId: parsed.patientId,
+          appointmentId,
+          encounterId,
+          serviceName: parsed.serviceName,
+          amountCents: parsed.amountCents,
+          paymentMethod: parsed.paymentMethod,
+          notes,
+          receivedByUserId: actor.userId,
+        };
+        const recorded = await recordPaymentOnce(tx, request, async () => {
+          const [created] = await tx
+            .insert(payments)
+            .values({
+              ...request,
+              id: generateUuidV7(),
+              receiptNumber,
+              status: "PAID",
+              paidAt: now,
+              createdAt: now,
+            })
+            .returning();
+          if (created === undefined) {
+            throw new Error("Payment insert returned no row");
+          }
+          await recordAuditEvent(tx, {
+            actorId: actor.userId,
+            actorRole: resolveActorRole(actor),
+            action: "PAYMENT_RECORDED",
+            resourceType: "payments",
+            resourceId: created.id,
+            patientId: created.patientId,
+            ipAddress: clientMeta.ipAddress,
+            userAgent: clientMeta.userAgent,
+            metadata: {
+              receiptNumber: created.receiptNumber,
+              amountCents: created.amountCents,
+              paymentMethod: created.paymentMethod,
+            },
+          });
+          return created;
         });
 
-        return {
-          id: created.id,
-          receiptNumber: created.receiptNumber,
-          patientId: created.patientId,
+        return toPaymentDto(recorded, {
           patientDisplayName: resolvePatientDisplayName(patientRow.fullName, patientRow.socialName),
-          appointmentId: created.appointmentId,
-          encounterId: created.encounterId,
-          serviceName: created.serviceName,
-          amountCents: created.amountCents,
-          paymentMethod: created.paymentMethod,
-          status: created.status,
-          notes: created.notes,
-          receivedByUserId: created.receivedByUserId,
           receivedByName: receiverRow.fullName,
-          paidAt: created.paidAt,
-          cancelledAt: created.cancelledAt,
-          cancellationReason: created.cancellationReason,
-          createdAt: created.createdAt,
-        };
+        });
       });
     } catch (error: unknown) {
       if (isPgUniqueViolation(error) && attempt < maxAttempts) {
@@ -605,28 +596,13 @@ export async function cancelPayment(
       },
     });
 
-    return {
-      id: updated.id,
-      receiptNumber: updated.receiptNumber,
-      patientId: updated.patientId,
+    return toPaymentDto(updated, {
       patientDisplayName: resolvePatientDisplayName(
         existing.patientFullName,
         existing.patientSocialName,
       ),
-      appointmentId: updated.appointmentId,
-      encounterId: updated.encounterId,
-      serviceName: updated.serviceName,
-      amountCents: updated.amountCents,
-      paymentMethod: updated.paymentMethod,
-      status: updated.status,
-      notes: updated.notes,
-      receivedByUserId: updated.receivedByUserId,
       receivedByName: existing.receivedByName,
-      paidAt: updated.paidAt,
-      cancelledAt: updated.cancelledAt,
-      cancellationReason: updated.cancellationReason,
-      createdAt: updated.createdAt,
-    };
+    });
   });
 }
 

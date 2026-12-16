@@ -412,6 +412,9 @@ export const payments = pgTable(
     cancelledAt: timestamp("cancelled_at", { withTimezone: true, mode: "date" }),
     cancellationReason: text("cancellation_reason"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    // The cashier's dialog key: a retry after a lost response replays this payment instead of
+    // recording a second one (uq_payments_clinic_idempotency_key). Null on older rows.
+    idempotencyKey: uuid("idempotency_key"),
   },
   (table) => [
     foreignKey({
@@ -431,6 +434,7 @@ export const payments = pgTable(
     }),
     check("chk_payments_amount_positive", sql`${table.amountCents} > 0`),
     uniqueIndex("uq_payments_clinic_receipt_number").on(table.clinicId, table.receiptNumber),
+    uniqueIndex("uq_payments_clinic_idempotency_key").on(table.clinicId, table.idempotencyKey),
     // The daily cashier lists one clinic's payments by `paid_at` range (RLS adds the clinic).
     index("idx_payments_clinic_paid_at").on(table.clinicId, table.paidAt),
     index("idx_payments_patient").on(table.patientId),
