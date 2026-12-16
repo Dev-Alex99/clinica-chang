@@ -24,7 +24,12 @@ import {
   withoutFreeTextDuplicates,
 } from "./prescription-free-text";
 import type { PrescriptionItemPrintedText } from "./prescription-free-text";
-import { classifyPrescriptionItem, isBlockedClassification } from "./prescription-grouping";
+import {
+  c1SubstancesOf,
+  classifyPrescriptionItem,
+  isBlockedClassification,
+  MAX_C1_SUBSTANCES_PER_PRESCRIPTION,
+} from "./prescription-grouping";
 import type { ClassifiedGroupableItem } from "./prescription-grouping";
 
 /**
@@ -183,7 +188,8 @@ export type PrescriptionIssuanceRejection =
       readonly message: string;
       readonly missing: readonly ControlledPrescriptionMissingField[];
     }
-  | { readonly code: "CONTROLLED_TREATMENT_LIMIT_EXCEEDED"; readonly message: string };
+  | { readonly code: "CONTROLLED_TREATMENT_LIMIT_EXCEEDED"; readonly message: string }
+  | { readonly code: "CONTROLLED_C1_SUBSTANCE_LIMIT_EXCEEDED"; readonly message: string };
 
 /** 422: the prescription breaks a Portaria 344 / RDC 471 rule; carries the pt-BR reason. */
 export class PrescriptionIssuanceRejectedError extends Error {
@@ -357,6 +363,14 @@ function checkRceCompleteness(
   }
   if (missing.length > 0) {
     return incompleteRejection(missing);
+  }
+
+  const c1Substances = new Set(items.flatMap((item) => [...c1SubstancesOf(item)]));
+  if (c1Substances.size > MAX_C1_SUBSTANCES_PER_PRESCRIPTION) {
+    return {
+      code: "CONTROLLED_C1_SUBSTANCE_LIMIT_EXCEEDED",
+      message: `Cada Receita de Controle Especial pode conter no máximo ${MAX_C1_SUBSTANCES_PER_PRESCRIPTION} substâncias da lista C1 (${PORTARIA_344}, art. 57). Esta receita tem ${c1Substances.size}: ${joinPtBr([...c1Substances])}.`,
+    };
   }
 
   const overLimit = items.filter(
