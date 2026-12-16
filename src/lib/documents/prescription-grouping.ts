@@ -1,6 +1,9 @@
 import { isPrintableControlledForm } from "@/lib/catalogs/controlled-substances";
 import type { ControlledClassification } from "@/lib/catalogs/controlled-substances";
-import { classifyPrescribedMedication } from "@/lib/catalogs/medication-classification";
+import {
+  classifyPrescribedMedication,
+  findControlledSubstances,
+} from "@/lib/catalogs/medication-classification";
 import { freeTextNamesAntimicrobial, printedFreeTextOf } from "./prescription-free-text";
 import type { PrescriptionItemPrintedText } from "./prescription-free-text";
 import type { BlockedControlledItem, PrescriptionCategory } from "./prescription-issuance-policy";
@@ -40,6 +43,49 @@ export function isBlockedClassification(
   return controlled !== null && !isPrintableControlledForm(controlled.requiredForm);
 }
 
+/** Portaria 344, Art. 57: a prescription may carry at most 3 substances of list C1. */
+export const MAX_C1_SUBSTANCES_PER_PRESCRIPTION = 3;
+
+/** The list C1 substances (DCB) an item names, from its catalog entry and its text. */
+export function c1SubstancesOf(item: GroupablePrescriptionItem): ReadonlySet<string> {
+  const { controlled } = classifyPrescriptionItem(item);
+  return new Set(
+    [controlled, ...findControlledSubstances(item.medication)]
+      .filter((found) => found?.list === "C1")
+      .flatMap((found) => (found === null ? [] : [found.substanceDcb])),
+  );
+}
+
+/**
+ * Splits the RCE items, in order, so that no Receita de Controle Especial names more than
+ * {@link MAX_C1_SUBSTANCES_PER_PRESCRIPTION} distinct C1 substances. C5 items stay where they fall.
+ */
+function splitByC1Limit(
+  items: readonly GroupablePrescriptionItem[],
+  indexes: readonly number[],
+): number[][] {
+  const chunks: number[][] = [];
+  let current: number[] = [];
+  let substances = new Set<string>();
+  for (const index of indexes) {
+    const item = items[index];
+    const itemSubstances = item === undefined ? new Set<string>() : c1SubstancesOf(item);
+    const merged = new Set([...substances, ...itemSubstances]);
+    if (current.length > 0 && merged.size > MAX_C1_SUBSTANCES_PER_PRESCRIPTION) {
+      chunks.push(current);
+      current = [];
+      substances = new Set(itemSubstances);
+    } else {
+      substances = merged;
+    }
+    current.push(index);
+  }
+  if (current.length > 0) {
+    chunks.push(current);
+  }
+  return chunks;
+}
+
 export interface PrescriptionGroup {
   readonly category: PrescriptionCategory;
   /** Indexes in the items given to `groupPrescriptionItems`. */
@@ -64,7 +110,7 @@ export interface PrescriptionGroupingOptions {
 
 /**
  * Pending clinical validation (docs/02 §3.1.1): C1/C5 items go on their own Receita de
- * Controle Especial; every other item shares one prescription, antimicrobial (RDC 471) when
+ * Controle Especial, split so each names at most 3 C1 substances (Portaria 344, Art. 57); every other item shares one prescription, antimicrobial (RDC 471) when
  * any of them, its printed details or the instructions it carries name an antimicrobial.
  * The general instructions go on that prescription, or on the RCE when it is the only one.
  */
@@ -107,12 +153,12 @@ export function groupPrescriptionItems(
       carriesBody: true,
     });
   }
-  if (controlledIndexes.length > 0) {
+  splitByC1Limit(items, controlledIndexes).forEach((itemIndexes, chunk) => {
     groups.push({
       category: "CONTROLLED_SPECIAL",
-      itemIndexes: controlledIndexes,
-      carriesBody: !othersCarryBody,
+      itemIndexes,
+      carriesBody: !othersCarryBody && chunk === 0,
     });
-  }
+  });
   return { groups, blocked };
 }

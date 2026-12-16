@@ -84,6 +84,7 @@ function inRequestIndexes(
     case "PRESCRIPTION_CATEGORY_MISMATCH":
     case "CONTROLLED_PRESCRIPTION_INCOMPLETE":
     case "CONTROLLED_TREATMENT_LIMIT_EXCEEDED":
+    case "CONTROLLED_C1_SUBSTANCE_LIMIT_EXCEEDED":
       return rejection;
   }
 }

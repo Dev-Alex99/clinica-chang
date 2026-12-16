@@ -1,4 +1,9 @@
 import { normalizeSearchText } from "../catalogs/br-clinical-catalogs";
+import { ALLERGY_GROUPS } from "./allergy-cross-reactivity-groups";
+import type {
+  AllergyCrossReactivityGroup,
+  AllergyGroupId,
+} from "./allergy-cross-reactivity-groups";
 import { DRUG_INTERACTION_RULES } from "./drug-interaction-rules";
 
 export type SafetyAlertSeverity = "CRITICAL" | "WARNING";
@@ -26,142 +31,6 @@ export interface EvaluatePrescriptionSafetyInput {
   readonly activeAllergies: readonly ActiveAllergyInput[];
   readonly activeMedications: readonly string[];
 }
-
-type AllergyGroupId =
-  | "BETA_LACTAM_PENICILLIN"
-  | "BETA_LACTAM_CEPHALOSPORIN"
-  | "NSAID_AINE"
-  | "DIPIRONA"
-  | "SULFONAMIDE"
-  | "MACROLIDE"
-  | "FLUOROQUINOLONE"
-  | "IODINE_CONTRAST";
-
-interface AllergyCrossReactivityGroup {
-  readonly id: AllergyGroupId;
-  readonly labelPt: string;
-  readonly terms: readonly string[];
-  readonly crossReactiveGroups?: readonly {
-    readonly targetGroupId: AllergyGroupId;
-    readonly severity: SafetyAlertSeverity;
-    readonly titlePt: string;
-    readonly messagePt: string;
-  }[];
-}
-
-const ALLERGY_GROUPS: readonly AllergyCrossReactivityGroup[] = [
-  {
-    id: "BETA_LACTAM_PENICILLIN",
-    labelPt: "Beta-lactâmicos (Penicilinas)",
-    terms: [
-      "penicilina",
-      "penicilinas",
-      "beta-lactamicos",
-      "betalactamicos",
-      "amoxicilina",
-      "ampicilina",
-      "benzilpenicilina",
-      "piperacilina",
-    ],
-    crossReactiveGroups: [
-      {
-        targetGroupId: "BETA_LACTAM_CEPHALOSPORIN",
-        severity: "WARNING",
-        titlePt: "Reatividade cruzada: Penicilina × Cefalosporina",
-        messagePt:
-          "Paciente com alergia a penicilina/beta-lactâmico. Cefalosporinas podem apresentar reatividade cruzada; avaliar gravidade da reação prévia antes de prescrever.",
-      },
-    ],
-  },
-  {
-    id: "BETA_LACTAM_CEPHALOSPORIN",
-    labelPt: "Beta-lactâmicos (Cefalosporinas)",
-    terms: [
-      "cefalosporina",
-      "cefalosporinas",
-      "cefalexina",
-      "cefadroxila",
-      "ceftriaxona",
-      "cefuroxima",
-      "axetilcefuroxima",
-    ],
-    crossReactiveGroups: [
-      {
-        targetGroupId: "BETA_LACTAM_PENICILLIN",
-        severity: "WARNING",
-        titlePt: "Reatividade cruzada: Cefalosporina × Penicilina",
-        messagePt:
-          "Paciente com alergia a cefalosporina. Penicilinas podem apresentar reatividade cruzada entre beta-lactâmicos; avaliar histórico alérgico.",
-      },
-    ],
-  },
-  {
-    id: "NSAID_AINE",
-    labelPt: "Anti-inflamatórios Não Esteroidais (AINEs)",
-    terms: [
-      "aines",
-      "aine",
-      "anti-inflamatorio",
-      "anti-inflamatorios",
-      "antiinflamatorio",
-      "antiinflamatorios",
-      "acido acetilsalicilico",
-      "aas",
-      "aspirina",
-      "ibuprofeno",
-      "diclofenaco",
-      "nimesulida",
-      "cetoprofeno",
-      "naproxeno",
-      "meloxicam",
-      "piroxicam",
-      "celecoxibe",
-    ],
-  },
-  {
-    id: "DIPIRONA",
-    labelPt: "Derivados Pirazolônicos (Dipirona)",
-    terms: ["dipirona", "metamizol", "buscopan composto", "dorflex", "neosaldina"],
-  },
-  {
-    id: "SULFONAMIDE",
-    labelPt: "Sulfonamidas (Sulfa)",
-    terms: [
-      "sulfa",
-      "sulfas",
-      "sulfonamida",
-      "sulfonamidas",
-      "sulfametoxazol",
-      "trimetoprima",
-      "bactrim",
-      "sulfadiazina",
-    ],
-  },
-  {
-    id: "MACROLIDE",
-    labelPt: "Macrolídeos",
-    terms: ["macrolideo", "macrolideos", "azitromicina", "claritromicina", "eritromicina"],
-  },
-  {
-    id: "FLUOROQUINOLONE",
-    labelPt: "Fluoroquinolonas",
-    terms: [
-      "fluoroquinolona",
-      "fluoroquinolonas",
-      "quinolona",
-      "quinolonas",
-      "ciprofloxacino",
-      "levofloxacino",
-      "norfloxacino",
-      "moxifloxacino",
-    ],
-  },
-  {
-    id: "IODINE_CONTRAST",
-    labelPt: "Iodo e Compostos Iodados",
-    terms: ["iodo", "contraste iodado", "amiodarona"],
-  },
-];
 
 const NOISE_TOKENS = new Set<string>([
   "de",

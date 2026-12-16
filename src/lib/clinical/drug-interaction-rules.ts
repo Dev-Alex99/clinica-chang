@@ -25,7 +25,11 @@ export interface DrugInteractionRule {
   readonly messagePt: string;
 }
 
-const NSAID_TERMS: readonly string[] = [
+/**
+ * NSAIDs and aspirin, shared with the allergy classes. Audit 2026-12-16: cetorolaco, etoricoxibe,
+ * indometacina, tenoxicam and ácido mefenâmico (NSAIDs sold in Brazil, bulas ANVISA) were missing.
+ */
+export const NSAID_TERMS: readonly string[] = [
   "acido acetilsalicilico",
   "aas",
   "aspirina",
@@ -36,7 +40,12 @@ const NSAID_TERMS: readonly string[] = [
   "naproxeno",
   "meloxicam",
   "piroxicam",
+  "tenoxicam",
   "celecoxibe",
+  "etoricoxibe",
+  "cetorolaco",
+  "indometacina",
+  "acido mefenamico",
 ];
 
 /** Vitamin K antagonist and direct oral anticoagulants. */
@@ -106,6 +115,52 @@ const SYSTEMIC_CORTICOSTEROID_TERMS: readonly string[] = [
 const BENZODIAZEPINE_TERMS: readonly string[] = ["clonazepam", "diazepam", "alprazolam"];
 
 const OPIOID_TERMS: readonly string[] = ["tramadol", "codeina"];
+
+/**
+ * Strong CYP3A4 inhibitors named by the simvastatin and domperidone bulas. Ketoconazole is left
+ * out on purpose: the catalog's ketoconazole is a cream, and the name alone cannot tell the
+ * cream from the (restricted) oral tablet, so it would raise a CRITICAL alert for nothing.
+ */
+const STRONG_CYP3A4_INHIBITOR_TERMS: readonly string[] = [
+  "claritromicina",
+  "eritromicina",
+  "itraconazol",
+  "posaconazol",
+  "voriconazol",
+];
+
+/**
+ * Contraindicated with simvastatin by its Brazilian bula (ANVISA Bulário Eletrônico,
+ * "Contraindicações"): strong CYP3A4 inhibitors, gemfibrozil, ciclosporin and danazol.
+ */
+const SIMVASTATIN_CONTRAINDICATED_TERMS: readonly string[] = [
+  ...STRONG_CYP3A4_INHIBITOR_TERMS,
+  "genfibrozila",
+  "ciclosporina",
+  "danazol",
+];
+
+/**
+ * CredibleMeds QTdrugs list, "Known Risk of TdP" (https://crediblemeds.org): drugs that prolong the
+ * QT interval and are clearly associated with torsades de pointes. Any two of them together warn.
+ */
+const KNOWN_QT_RISK_TERMS: readonly string[] = [
+  "azitromicina",
+  "claritromicina",
+  "eritromicina",
+  "ciprofloxacino",
+  "levofloxacino",
+  "moxifloxacino",
+  "amiodarona",
+  "sotalol",
+  "ondansetrona",
+  "domperidona",
+  "haloperidol",
+  "clorpromazina",
+  "citalopram",
+  "escitalopram",
+  "metadona",
+];
 
 const SEROTONIN_SYNDROME_TITLE = "Interação crítica: Risco de síndrome serotoninérgica";
 const BLEEDING_TITLE = "Interação crítica: Risco aumentado de sangramento";
@@ -184,13 +239,24 @@ export const DRUG_INTERACTION_RULES: readonly DrugInteractionRule[] = [
       "AINEs podem reduzir o efeito anti-hipertensivo de IECA/BRA e aumentar o risco de lesão renal aguda.",
   },
   {
+    // Audit 2026-12-16 (I8): the SNRI labels carry the same bleeding warning as the SSRIs.
     id: "ssri-nsaid",
     severity: "WARNING",
-    groupATerms: SSRI_TERMS,
+    groupATerms: [...SSRI_TERMS, ...SNRI_TERMS],
     groupBTerms: NSAID_TERMS,
     titlePt: "Interação medicamentosa: Risco de sangramento gastrointestinal",
     messagePt:
-      "Uso concomitante de ISRS e AINE aumenta o risco de sangramento gastrointestinal. Avaliar gastroproteção ou alternativa analgésica.",
+      "Uso concomitante de ISRS ou IRSN e AINE aumenta o risco de sangramento gastrointestinal. Avaliar gastroproteção ou alternativa analgésica.",
+  },
+  {
+    // Audit 2026-12-16 (I8): SSRI/SNRI labels, "Increased Risk of Bleeding", name anticoagulants.
+    id: "ssri-snri-anticoagulant",
+    severity: "WARNING",
+    groupATerms: [...SSRI_TERMS, ...SNRI_TERMS],
+    groupBTerms: [...ORAL_ANTICOAGULANT_TERMS, ...PARENTERAL_ANTICOAGULANT_TERMS],
+    titlePt: "Interação medicamentosa: Risco aumentado de sangramento",
+    messagePt:
+      "ISRS e IRSN reduzem a agregação plaquetária; associados a anticoagulante aumentam o risco de sangramento. Monitorar sinais de sangramento (e o INR, se varfarina).",
   },
   {
     id: "corticosteroid-nsaid",
@@ -202,19 +268,41 @@ export const DRUG_INTERACTION_RULES: readonly DrugInteractionRule[] = [
       "Associação de corticoide sistêmico com AINE aumenta o risco de úlcera péptica e sangramento gastrointestinal.",
   },
   {
+    // Audit 2026-12-16 (I9): any two drugs of known TdP risk, not only an antibiotic with two of them.
     id: "qt-prolongation",
     severity: "WARNING",
-    groupATerms: ["azitromicina", "ciprofloxacino", "levofloxacino"],
-    groupBTerms: ["amiodarona", "ondansetrona"],
+    groupATerms: KNOWN_QT_RISK_TERMS,
+    groupBTerms: KNOWN_QT_RISK_TERMS,
     titlePt: "Interação medicamentosa: Prolongamento do intervalo QT",
     messagePt:
       "Associação com risco aumentado de prolongamento do intervalo QT e arritmias ventriculares (Torsades de Pointes).",
   },
   {
+    // Audit 2026-12-16 (I10): the simvastatin bula lists these as contraindications.
+    id: "simvastatin-contraindicated",
+    severity: "CRITICAL",
+    groupATerms: ["sinvastatina"],
+    groupBTerms: SIMVASTATIN_CONTRAINDICATED_TERMS,
+    titlePt: "Interação crítica: Associação contraindicada com sinvastatina",
+    messagePt:
+      "A bula da sinvastatina contraindica o uso com inibidores potentes da CYP3A4 (claritromicina, eritromicina, azólicos), genfibrozila, ciclosporina ou danazol: alto risco de miopatia e rabdomiólise. Suspender a sinvastatina durante o tratamento ou escolher alternativa.",
+  },
+  {
+    // Audit 2026-12-16 (I9): domperidone bula and EMA referral EMA/465179/2014 contraindicate it
+    // with strong CYP3A4 inhibitors that prolong the QT interval.
+    id: "domperidone-contraindicated",
+    severity: "CRITICAL",
+    groupATerms: ["domperidona"],
+    groupBTerms: STRONG_CYP3A4_INHIBITOR_TERMS,
+    titlePt: "Interação crítica: Associação contraindicada com domperidona",
+    messagePt:
+      "A bula da domperidona contraindica o uso com inibidores potentes da CYP3A4 que prolongam o intervalo QT (claritromicina, eritromicina, azólicos sistêmicos): risco de arritmia ventricular grave. Escolher outro antiemético ou outro antimicrobiano.",
+  },
+  {
     id: "simvastatin-myopathy",
     severity: "WARNING",
     groupATerms: ["sinvastatina"],
-    groupBTerms: ["claritromicina", "azitromicina", "anlodipino"],
+    groupBTerms: ["azitromicina", "anlodipino"],
     titlePt: "Interação medicamentosa: Risco aumentado de miopatia",
     messagePt:
       "Associação eleva a concentração sérica de sinvastatina, aumentando o risco de miopatia e rabdomiólise.",

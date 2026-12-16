@@ -10,7 +10,9 @@ export const VITAL_FLAGS = [
   "FEVER",
   "SPO2_LOW",
   "TACHYCARDIA",
+  "BRADYCARDIA",
   "HYPERGLYCEMIA",
+  "HYPOGLYCEMIA",
 ] as const;
 
 export type VitalFlag = (typeof VITAL_FLAGS)[number];
@@ -21,7 +23,9 @@ export const VITAL_FLAG_LABELS: Readonly<Record<VitalFlag, string>> = {
   FEVER: "Febre",
   SPO2_LOW: "SpO₂ baixa",
   TACHYCARDIA: "Taquicardia",
+  BRADYCARDIA: "Bradicardia",
   HYPERGLYCEMIA: "Hiperglicemia",
+  HYPOGLYCEMIA: "Hipoglicemia",
 };
 
 export type VitalValues = Readonly<Partial<Record<VitalSignCode, number>>>;
@@ -65,9 +69,21 @@ export const VITAL_FLAG_RULES: readonly VitalFlagRule[] = [
     applies: (values) => values.HEART_RATE !== undefined && values.HEART_RATE > 100,
   },
   {
+    // Audit 2026-12-16: 2018 ACC/AHA/HRS bradycardia guideline, sinus bradycardia < 50 bpm.
+    flag: "BRADYCARDIA",
+    clinicalValidation: "PENDING",
+    applies: (values) => below(values.HEART_RATE, 50),
+  },
+  {
     flag: "HYPERGLYCEMIA",
     clinicalValidation: "PENDING",
     applies: (values) => atLeast(values.CAPILLARY_GLUCOSE, 200),
+  },
+  {
+    // Audit 2026-12-16: ADA Standards of Care, section 6, level 1 hypoglycemia < 70 mg/dL.
+    flag: "HYPOGLYCEMIA",
+    clinicalValidation: "PENDING",
+    applies: (values) => below(values.CAPILLARY_GLUCOSE, 70),
   },
 ];
 

@@ -50,3 +50,22 @@ describe("VitalFlag thresholds (spec 03, D3; pending clinical validation)", () =
     expect(VITAL_FLAG_LABELS.FEVER).toBe("Febre");
   });
 });
+
+describe("flags added by the 2026-12-16 audit (checklist V6, V7)", () => {
+  // ADA Standards of Care in Diabetes, section 6: level 1 hypoglycemia is glucose < 70 mg/dL.
+  // 2018 ACC/AHA/HRS bradycardia guideline (Kusumoto et al., Circulation 2019;140:e382): sinus
+  // bradycardia is a rate < 50 bpm. Neither was flagged; a chip only draws the doctor's eye.
+  it.each([
+    [{ CAPILLARY_GLUCOSE: 69 }, ["HYPOGLYCEMIA"]],
+    [{ CAPILLARY_GLUCOSE: 70 }, []],
+    [{ HEART_RATE: 49 }, ["BRADYCARDIA"]],
+    [{ HEART_RATE: 50 }, []],
+  ] as const)("%o gives %o", (values, flags) => {
+    expect(vitalFlagsOf(values)).toEqual(flags);
+  });
+
+  it("labels the new flags in pt-BR", () => {
+    expect(VITAL_FLAG_LABELS.HYPOGLYCEMIA).toBe("Hipoglicemia");
+    expect(VITAL_FLAG_LABELS.BRADYCARDIA).toBe("Bradicardia");
+  });
+});
