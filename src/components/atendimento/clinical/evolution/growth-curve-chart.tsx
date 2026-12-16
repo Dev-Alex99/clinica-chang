@@ -5,6 +5,8 @@ import {
   formatAgeDaysPtBr,
   formatPercentilePtBr,
   formatZScorePtBr,
+  growthPercentileTextPtBr,
+  growthZScoreTextPtBr,
   PRETERM_CURVES_ADVICE_PT_BR,
 } from "@/lib/clinical/pediatric-growth";
 import type { BirthGestationalAge } from "@/lib/clinical/pediatric-growth";
@@ -103,6 +105,8 @@ function curveSummary(entry: EvolutionEntry, curve: GrowthCurve): string {
     parts.push(
       `última no ${formatPercentilePtBr(last.percentile)}, escore Z ${formatZScorePtBr(last.zScore)}`,
     );
+  } else if (last !== undefined && last.result.status === "OUT_OF_RANGE") {
+    parts.push(`última com escore Z ${growthZScoreTextPtBr(last.result)}`);
   }
   return `${parts.join("; ")}.`;
 }
@@ -276,12 +280,8 @@ function CurveTable({
               <td className="py-1 pr-2 tabular-nums">
                 {formatObservationValue(point.value, entry.decimals)}
               </td>
-              <td className="py-1 pr-2 tabular-nums">
-                {point.zScore === null ? "Fora da tabela" : formatZScorePtBr(point.zScore)}
-              </td>
-              <td className="py-1 tabular-nums">
-                {point.percentile === null ? "—" : formatPercentilePtBr(point.percentile)}
-              </td>
+              <td className="py-1 pr-2 tabular-nums">{growthZScoreTextPtBr(point.result)}</td>
+              <td className="py-1 tabular-nums">{growthPercentileTextPtBr(point.result)}</td>
             </tr>
           ))}
         </tbody>

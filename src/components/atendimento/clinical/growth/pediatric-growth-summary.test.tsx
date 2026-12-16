@@ -32,6 +32,29 @@ describe("Pediatria growth summary (spec 04, ticket 09)", () => {
     ).toBeDefined();
   });
 
+  // Audit 2026-12-16 (PD2): a weight-for-age z below -3 is severe underweight (WHO 2019,
+  // https://www.who.int/publications/i/item/9789241515559), so a value beyond the table edge says
+  // its side instead of a bare "Fora da tabela".
+  it("says a weight far below the table is below it, not just out of it", async () => {
+    renderInClinic(
+      <PediatricGrowthSummary
+        patient={{ ageDays: 30, sex: "MALE" }}
+        measurements={{ weightKg: 1.5, lengthHeightCm: null, headCircumferenceCm: null }}
+        values={{ gestationalAgeWeeks: 39, gestationalAgeDays: 0 }}
+      />,
+    );
+
+    const table = await screen.findByRole("table", {
+      name: "Escore Z e percentil das medidas desta consulta",
+    });
+    const weight = within(table).getByRole("row", { name: /Peso para a idade/ });
+    expect(
+      within(weight)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["1,5 kg", "< −4 (abaixo da tabela)", "< P0,1"]);
+  });
+
   it("shows neither the corrected age nor the head circumference after the second birthday", async () => {
     renderInClinic(
       <PediatricGrowthSummary
