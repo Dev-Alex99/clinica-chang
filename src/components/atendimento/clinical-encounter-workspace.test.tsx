@@ -59,6 +59,30 @@ async function confirmSignAndFinish(): Promise<void> {
 }
 
 describe("ClinicalEncounterWorkspace", () => {
+  it("announces itself as busy until the prontuário arrives", async () => {
+    let answerRecord: (response: Response) => void = () => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>((input) => {
+        const url = String(input);
+        if (url === RECORD_URL) {
+          return new Promise<Response>((resolve) => {
+            answerRecord = resolve;
+          });
+        }
+        return Promise.resolve(emptySidePanelResponse(url));
+      }),
+    );
+
+    renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
+
+    const loading = screen.getByText("Carregando prontuário do atendimento");
+    expect(loading.closest("[aria-busy='true']")).not.toBeNull();
+    answerRecord(jsonResponse({ data: [serverDraftRecord()] }));
+    await screen.findByRole("textbox", { name: "S — Subjetivo" });
+    expect(document.querySelector("[aria-busy='true']")).toBeNull();
+  });
+
   it("fills the SOAP form from the prontuário returned by the API", async () => {
     fakeWorkspaceApi({ data: [serverDraftRecord()] });
 

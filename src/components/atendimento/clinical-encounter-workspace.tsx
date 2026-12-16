@@ -31,7 +31,7 @@ import { EncounterHeader } from "./clinical/encounter-header";
 import { FeedbackMessage } from "./clinical/feedback-message";
 import { FormMismatchNotice } from "./clinical/form-mismatch-notice";
 import { usePromoteCode } from "./clinical/promote-code";
-import { RecordLoadError } from "./clinical/record-load-error";
+import { RecordLoadError, RecordLoading } from "./clinical/record-load-error";
 import { SignConfirmModal } from "./clinical/sign-confirm-modal";
 import {
   draftFollowUpDays,
@@ -513,9 +513,7 @@ function EncounterWorkspace({
             {isSigned && record !== null && <SignedRecordBanner record={record} />}
 
             {isLoadingRecord ? (
-              <div className="rounded-lg border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-900/70">
-                Carregando prontuário do atendimento...
-              </div>
+              <RecordLoading />
             ) : recordLoadError !== null ? (
               <RecordLoadError message={recordLoadError} onRetry={() => void loadCurrentRecord()} />
             ) : (

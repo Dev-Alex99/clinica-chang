@@ -25,6 +25,7 @@ On 2026-11-28, this historical project wiki was initialized to record dated proj
 
 - [Agent Worktrees and Test Isolation](./environment/agent-worktrees.md) — Per-worktree test databases and `pnpm verify` (2026-12-10, `ad9f50a`), and the pitfalls agent worktrees hit.
 - [Intermittent 500s and the E2E Clinic Day](./environment/intermittent-500s-and-clinic-day.md) — Ticket 10/01 (2026-12-13): an event-loop stall longer than the pool's 5 s connection timeout failed every waiting request with a 500 (fixed by `createAppPool`, which retries a timed-out connection request once), and an E2E run that crossed midnight in Bahia (the run now waits for the next day before seeding); `E2E_SERVER_LOG` captures the server log.
+- [E2E Dev-Server Compile Stalls](./environment/e2e-dev-server-compile-stalls.md) — 2026-12-16: `ui-responsive` ADMIN+DOCTOR timed out because `next dev` held requests while compiling routes (10–20 s under load); `pnpm test:e2e` now serves a production build, and the consultation workspace's loading placeholder announces `aria-busy`. Not a production bug.
 - [Main-Checkout E2E and the Tailwind Scan](./environment/main-checkout-e2e-tailwind-scan.md) — 2026-12-12 retro: Tailwind scanning `.claude/worktrees/` broke the E2E only in the main checkout (`develop@abba586`), the ratchets merge driver conflicting on a section its own copy did not know, and the password-in-URL pre-hydration submit (ticket 06/10).
 
 ## Compliance

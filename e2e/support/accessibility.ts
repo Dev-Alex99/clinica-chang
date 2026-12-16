@@ -14,6 +14,10 @@ export async function expectNoSeriousAccessibilityViolations(
   screen: string,
   scope?: string,
 ): Promise<void> {
+  // Next streams each page's metadata after its content: right after a client-side navigation
+  // the document has no <title> for a moment (seen against the production build, 2026-12-16).
+  // Judge the page once it has one; a page that never gets a title still fails here.
+  await expect(page, `the document title on ${screen}`).toHaveTitle(/\S/);
   const builder = new AxeBuilder({ page }).withTags([
     "wcag2a",
     "wcag2aa",

@@ -1,3 +1,5 @@
+import { LoadingState } from "@/components/ui/loading-state";
+
 interface RecordLoadErrorProps {
   readonly message: string;
   readonly onRetry: () => void;
@@ -22,6 +24,18 @@ export function RecordLoadError({ message, onRetry }: RecordLoadErrorProps) {
       >
         Tentar novamente
       </button>
+    </div>
+  );
+}
+
+/**
+ * The prontuário is on its way. It announces itself busy (`aria-busy`): the page grows by the
+ * whole SOAP form when the record arrives, so nothing should be measured or scrolled before.
+ */
+export function RecordLoading() {
+  return (
+    <div className="rounded-lg border border-neutral-200 bg-white p-6">
+      <LoadingState label="Carregando prontuário do atendimento" rows={5} />
     </div>
   );
 }
