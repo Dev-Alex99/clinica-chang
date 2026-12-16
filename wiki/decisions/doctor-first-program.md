@@ -214,3 +214,4 @@
 - [Brazil Healthcare Invariants](../compliance/brazil-healthcare-invariants.md)
 - [Tech Stack and Architecture](./tech-stack-and-architecture.md)
 - [Phase 7 — Safety, Blocks & TCLE](../milestones/phase-7-safety-blocks-and-tcle.md)
+- On 2026-12-16 Alejandro reported that Dra. Adalfa answered part of the clinical checklist. The answers did not reach this repo, and the published checklist page has no comments. He delegated the choice. Decision: keep the conservative values the system already applies, and launch three audits. Two audits check the clinical rules against published sources: sections 1, 2 and 9 plus Annex D, and sections 3 to 7 plus Annexes B and C. They correct only clearly unsafe rules, always toward the more conservative behaviour, and report in `docs/validacion-clinica/`. The third is a failure-mode audit, reporting in `docs/fiabilidad/`. The doctor's real answers override these audits when they arrive.
