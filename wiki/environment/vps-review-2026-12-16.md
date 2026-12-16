@@ -18,3 +18,10 @@ Review requested by Alejandro. Nothing on the server was changed.
 1. A maintenance window outside clinic hours to upgrade the packages, Docker included, and reboot. Every app on the VPS restarts, justdental and evolution-api included, so their owner has to agree.
 2. Serve Coolify through Traefik over HTTPS at its own subdomain, close ports 8000, 6001 and 6002 to the internet, then rotate the API token.
 3. SSH: `PermitRootLogin prohibit-password` and `PasswordAuthentication no`, after confirming key access. Coolify uses its own key, so it keeps working. Then install fail2ban.
+
+## Done on 2026-12-16 (~11:15 Bahia), with Alejandro's approval ("si todo")
+
+- **SSH.** No password login appeared in 60 days of logs; every login used a key. Added `/etc/ssh/sshd_config.d/00-hardening.conf`, which sorts first, so its values win: `PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `PermitRootLogin prohibit-password`, `MaxAuthTries 3`. The previous directory was saved to `/root/sshd_config.d.bak-20261216`. Checked afterwards: a new key login works, and a password login is refused.
+- **fail2ban.** Installed with an `sshd` jail in `/etc/fail2ban/jail.local`: ban 1 h, increasing for repeat offenders, after 5 failures in 10 min. Ubuntu 24.04 names the unit `ssh.service`, while the default journal filter looks for `sshd.service` and so matched nothing. The jail now sets `journalmatch = _SYSTEMD_UNIT=ssh.service + _COMM=sshd`. `fail2ban-regex` matched 893 attack lines in the existing journal, and a deliberately failed login was counted.
+- **Maintenance window.** Package upgrade and reboot scheduled for 22:07 Bahia the same day.
+- **Coolify over HTTPS.** Blocked: no DNS record for `coolify.curadesk.com.br` exists yet.
