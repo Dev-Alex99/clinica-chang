@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AppLink } from "./app-link";
 import { usePathname } from "next/navigation";
 
 export interface SubNavItem {
@@ -66,13 +66,13 @@ export function SubNav({ label, items, orientation = "horizontal", query }: SubN
           const isCurrent = item.href === current;
           return (
             <li key={item.href}>
-              <Link
+              <AppLink
                 href={withQuery(item.href, query)}
                 aria-current={isCurrent ? "page" : undefined}
                 className={LINK_CLASS[orientation]}
               >
                 {item.label}
-              </Link>
+              </AppLink>
             </li>
           );
         })}

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AppLink } from "@/components/ui/app-link";
 import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
 import { CuraDeskLogo, CuraDeskMark } from "@/components/brand/curadesk-logo";
@@ -91,14 +91,14 @@ export function AppHeader({
           </button>
         )}
 
-        <Link
+        <AppLink
           href={homePathFor(actor.roles)}
           className="inline-flex shrink-0 items-center rounded-md p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
         >
           {/* The platform brand; the active clinic is context, beside it. */}
           <CuraDeskMark className="h-8 w-8 sm:hidden" />
           <CuraDeskLogo className="hidden h-7 w-auto sm:block" />
-        </Link>
+        </AppLink>
 
         <p
           title="Clínica ativa"

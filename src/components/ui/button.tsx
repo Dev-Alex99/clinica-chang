@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AppLink } from "./app-link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { SpinnerIcon } from "./icons";
 
@@ -105,10 +105,10 @@ export function ButtonLink({
   const className = buttonClass(variant, size);
   if (target === "page") {
     return (
-      <Link href={href} aria-current={ariaCurrent} aria-label={ariaLabel} className={className}>
+      <AppLink href={href} aria-current={ariaCurrent} aria-label={ariaLabel} className={className}>
         {icon}
         {children}
-      </Link>
+      </AppLink>
     );
   }
   // A file or another site is not a route: a Next.js <Link> would try a client-side navigation.
