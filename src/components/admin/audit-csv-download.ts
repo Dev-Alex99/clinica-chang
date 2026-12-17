@@ -21,7 +21,7 @@ export async function downloadAuditCsv(filters: URLSearchParams): Promise<string
   try {
     response = await apiFetch(
       `/api/v1/admin/audit-logs/export${query.length > 0 ? `?${query}` : ""}`,
-      { credentials: "same-origin", cache: "no-store" },
+      { credentials: "same-origin", cache: "no-store", timeout: "long" },
     );
   } catch {
     return NETWORK_ERROR;

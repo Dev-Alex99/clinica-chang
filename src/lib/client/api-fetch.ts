@@ -5,6 +5,7 @@ import {
   reportClinicContextChanged,
 } from "./clinic-context";
 import { getSessionEpoch, getSignOutSignal, reportSessionExpired } from "./session-store";
+import { timedFetch, type TimedFetchInit } from "./timed-fetch";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -20,9 +21,10 @@ function leavingPage(): Promise<Response> {
  * `fetch` for authenticated same-origin API calls. Mutations carry the tab's clinic in
  * `X-Clinic-Id`; a 401 opens the shared re-login dialog and a 409 for a changed clinic opens
  * the reload prompt. Once the user starts signing out, requests in flight are aborted and new
- * ones are not sent (see `beginSignOut`).
+ * ones are not sent (see `beginSignOut`). Every request ends: after its `timeout` (30 s unless
+ * `long`) it rejects with a `RequestTimeoutError` (`timedFetch`).
  */
-export async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
+export async function apiFetch(input: string, init?: TimedFetchInit): Promise<Response> {
   const requestEpoch = getSessionEpoch();
   const method = (init?.method ?? "GET").toUpperCase();
   const clinicId = getActiveClinicId();
@@ -42,7 +44,7 @@ export async function apiFetch(input: string, init?: RequestInit): Promise<Respo
 
   let response: Response;
   try {
-    response = await fetch(input, { ...init, headers, signal });
+    response = await timedFetch(input, { ...init, headers, signal });
   } catch (error) {
     if (sessionSignal.aborted) {
       return leavingPage();

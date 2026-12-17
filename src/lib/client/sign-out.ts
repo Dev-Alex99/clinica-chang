@@ -1,5 +1,6 @@
 import { wipeLocalDrafts } from "./local-draft/local-drafts";
 import { beginSignOut } from "./session-store";
+import { timedFetch } from "./timed-fetch";
 
 /**
  * Ends the session. The session's requests and streams stop first, so none of them gets a 401
@@ -11,7 +12,7 @@ export async function signOut(): Promise<void> {
   beginSignOut();
   const wiped = wipeLocalDrafts();
   try {
-    await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+    await timedFetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
   } catch {
     // Proceed to the login page even if the network request fails.
   }

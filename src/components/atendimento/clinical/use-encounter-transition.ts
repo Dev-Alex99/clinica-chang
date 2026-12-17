@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { EncounterStatus } from "@/db/schema/enums";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { requestFailureMessage } from "@/lib/client/timed-fetch";
 import { encounterTransitionResponseSchema, UNEXPECTED_RESPONSE_MESSAGE } from "./api-schemas";
 import { extractApiErrorMessage } from "./types";
 
@@ -63,8 +64,11 @@ export function useEncounterTransition({
       } else {
         showFeedback(null, "Atendimento iniciado.");
       }
-    } catch {
-      showFeedback("Erro de comunicação ao atualizar o status do atendimento.", null);
+    } catch (error) {
+      showFeedback(
+        requestFailureMessage(error, "Erro de comunicação ao atualizar o status do atendimento."),
+        null,
+      );
     } finally {
       setIsTransitioning(false);
     }

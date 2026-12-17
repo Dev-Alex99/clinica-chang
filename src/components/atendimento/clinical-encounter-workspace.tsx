@@ -7,7 +7,7 @@ import { MEDICAL_FORM_KEY_LABELS } from "@/lib/clinical/specialty-form-key";
 import type { MedicalFormKey } from "@/lib/clinical/specialty-form-key";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { requestSignature } from "@/lib/client/request-signature";
-import { outcomeForStatus } from "@/lib/client/use-draft-autosave";
+import { outcomeForFailure } from "@/lib/client/use-draft-autosave";
 import type { PersistOutcome, SaveTrigger } from "@/lib/client/use-draft-autosave";
 import { usePersistedFlag } from "@/lib/client/use-persisted-flag";
 import { patientDisplayName } from "@/lib/patients/patient-display-name";
@@ -262,7 +262,7 @@ function EncounterWorkspace({
         fieldErrors.report(json, isManual);
         return fail(
           extractApiErrorMessage(json, "Não foi possível salvar o rascunho."),
-          outcomeForStatus(response.status),
+          outcomeForFailure(response.status, json),
         );
       }
 

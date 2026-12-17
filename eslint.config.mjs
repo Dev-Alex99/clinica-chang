@@ -32,6 +32,33 @@ const browserDatabaseGlobal = {
     "Keep draft text in the browser only through localDrafts (src/lib/client/local-draft), which encrypts it per user and clinic.",
 };
 
+// A bare fetch can wait minutes on a half-open connection, keeping its button busy and blocking
+// the queue's other actions (reliability audit 2026-12-16, finding 19). Client requests end.
+const requestMessage =
+  "Use apiFetch (src/lib/client/api-fetch.ts) or, without a session, timedFetch (src/lib/client/timed-fetch.ts): both abort after their timeout.";
+const requestGlobal = { name: "fetch", message: requestMessage };
+
+const browserDialogProperties = ["window", "globalThis", "self"].flatMap((object) =>
+  ["alert", "confirm", "prompt"].map((property) => ({
+    object,
+    property,
+    message: "Use useConfirm() or ConfirmDialog from src/components/ui, not a browser dialog.",
+  })),
+);
+const requestProperties = ["window", "globalThis", "self"].map((object) => ({
+  object,
+  property: "fetch",
+  message: requestMessage,
+}));
+
+// Browser code: components, client helpers and pages. Route handlers and server modules may
+// call other services with fetch.
+const clientFiles = [
+  "src/components/**/*.{ts,tsx}",
+  "src/lib/client/**/*.{ts,tsx}",
+  "src/app/**/*.tsx",
+];
+
 const eslintConfig = [
   {
     ignores: [
@@ -70,32 +97,49 @@ const eslintConfig = [
         liveStreamGlobal,
         browserDatabaseGlobal,
       ],
-      "no-restricted-properties": [
+      "no-restricted-properties": ["error", ...browserDialogProperties],
+    },
+  },
+  {
+    // Every client request has a timeout: the one bare fetch is timedFetch's own.
+    files: clientFiles,
+    ignores: ["src/lib/client/timed-fetch.ts", "src/**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-globals": [
         "error",
-        ...["window", "globalThis", "self"].flatMap((object) =>
-          ["alert", "confirm", "prompt"].map((property) => ({
-            object,
-            property,
-            message:
-              "Use useConfirm() or ConfirmDialog from src/components/ui, not a browser dialog.",
-          })),
-        ),
+        ...browserDialogGlobals,
+        liveStreamGlobal,
+        requestGlobal,
+        browserDatabaseGlobal,
       ],
+      "no-restricted-properties": ["error", ...browserDialogProperties, ...requestProperties],
     },
   },
   {
     // The live queue stream's one owner: it reopens a stream the server refused and catches up on
-    // open (reliability audit 2026-12-16). Tests stub the global.
-    files: ["src/lib/client/use-queue-stream.ts", "src/**/*.test.{ts,tsx}"],
+    // open (reliability audit 2026-12-16).
+    files: ["src/lib/client/use-queue-stream.ts"],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        ...browserDialogGlobals,
+        requestGlobal,
+        browserDatabaseGlobal,
+      ],
+    },
+  },
+  {
+    // Tests stub the network and the live stream.
+    files: ["src/**/*.test.{ts,tsx}"],
     rules: {
       "no-restricted-globals": ["error", ...browserDialogGlobals, browserDatabaseGlobal],
     },
   },
   {
-    // The vault's one IndexedDB handle (ticket fiabilidad/01).
+    // The vault's one IndexedDB handle (ticket fiabilidad/01); it still sends no bare request.
     files: ["src/lib/client/local-draft/local-drafts.ts"],
     rules: {
-      "no-restricted-globals": ["error", ...browserDialogGlobals, liveStreamGlobal],
+      "no-restricted-globals": ["error", ...browserDialogGlobals, liveStreamGlobal, requestGlobal],
     },
   },
   {

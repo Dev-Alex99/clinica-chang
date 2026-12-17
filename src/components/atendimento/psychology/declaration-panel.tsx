@@ -119,6 +119,7 @@ export function PsychologyDeclarationPanel({
     try {
       const response = await apiFetch("/api/v1/documents", {
         method: "POST",
+        timeout: "long",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -27,6 +27,7 @@ import {
 import { EncounterRecordNotSignedError } from "./encounter-finish-guard";
 import { AppointmentNotTodayError, assertAppointmentIsToday } from "./check-in-date-guard";
 import { emitQueueNotification } from "./sse-hub";
+import { lockDailyQueue } from "./daily-queue-lock";
 import {
   EncounterConflictError,
   EncounterNotFoundError,
@@ -178,14 +179,8 @@ async function generateQueueNumber(
   priorityLevel: EncounterPriority,
   now: Date,
 ): Promise<string> {
-  const todayStr = formatDateInClinicTimezone(now);
-  const { start, nextDayStart } = getBahiaDayBounds(todayStr);
-
-  // Serialize numbering per clinic and day so concurrent check-ins cannot share a ticket; the
-  // count below only sees this clinic's encounters, so each clinic numbers its own queue.
-  await tx.execute(
-    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`queue:${tx.__tenant}:${todayStr}`}, 0))`,
-  );
+  // The caller holds the daily queue lock, so concurrent check-ins cannot share a ticket.
+  const { start, nextDayStart } = getBahiaDayBounds(formatDateInClinicTimezone(now));
 
   const [row] = await tx
     .select({ total: count() })
@@ -409,10 +404,12 @@ export async function checkInEncounter(
       roomId = input.roomId;
     }
 
+    // On every path, also with a requested ticket (ticket 09): numbering and the walk-in check run
+    // under it, so a double click cannot enqueue the patient twice.
+    await lockDailyQueue(tx, now);
     const queueNumber =
       input.queueNumber ?? (await generateQueueNumber(tx, input.priorityLevel, now));
     if (appointmentId === null) {
-      // Checked after the daily queue lock, so a double click cannot enqueue the patient twice.
       await assertNotAlreadyQueued(tx, patientId, professionalId, now);
     }
     const encounterId = generateUuidV7();

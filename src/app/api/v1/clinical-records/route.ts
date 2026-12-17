@@ -8,6 +8,7 @@ import {
 } from "@/lib/clinical/clinical-schemas";
 import { createClinicalRecord, listClinicalRecords } from "@/lib/clinical/clinical-service";
 import { apiHandler } from "@/lib/http/api-handler";
+import { mapRecordAlreadyExists } from "@/lib/http/record-already-exists";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -65,5 +66,5 @@ export const POST = apiHandler(
 
     return jsonResponse({ data: created }, 201);
   },
-  { validationMessage: "Dados inválidos." },
+  { mapError: mapRecordAlreadyExists, validationMessage: "Dados inválidos." },
 );

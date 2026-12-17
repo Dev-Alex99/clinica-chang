@@ -11,6 +11,7 @@ export async function postDocument(
 ): Promise<PostDocumentResult> {
   const response = await apiFetch(path, {
     method: "POST",
+    timeout: "long",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),

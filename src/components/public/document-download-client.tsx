@@ -18,6 +18,7 @@ import {
 import { PublicLinkStatus, problemFromApiError } from "./public-link-status";
 import { PublicPageShell } from "./public-page-shell";
 import { DisabledUntilHydrated } from "@/components/ui/hydration";
+import { timedFetch } from "@/lib/client/timed-fetch";
 
 interface DocumentDownloadClientProps {
   readonly token: string;
@@ -93,7 +94,7 @@ export function DocumentDownloadClient({
 
     async function loadMeta(): Promise<void> {
       try {
-        const response = await fetch(`/api/public/documento/${encodeURIComponent(token)}`, {
+        const response = await timedFetch(`/api/public/documento/${encodeURIComponent(token)}`, {
           method: "GET",
           cache: "no-store",
           signal: controller.signal,
@@ -143,11 +144,15 @@ export function DocumentDownloadClient({
     setDownloading(true);
 
     try {
-      const response = await fetch(`/api/public/documento/${encodeURIComponent(token)}/download`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cpfLast4 }),
-      });
+      const response = await timedFetch(
+        `/api/public/documento/${encodeURIComponent(token)}/download`,
+        {
+          method: "POST",
+          timeout: "long",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cpfLast4 }),
+        },
+      );
 
       if (!response.ok) {
         const error = parsePublicApiError(

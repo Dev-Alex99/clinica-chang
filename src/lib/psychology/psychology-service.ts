@@ -39,6 +39,10 @@ import {
 import { runAsPsychologist } from "./psychologist-scope";
 import { assertPsychologyRecordVersion } from "./psychology-version";
 import type { PsychologyExpectedVersion } from "./psychology-version";
+import {
+  lockEncounterForFirstPsychologyRecord,
+  rethrowPsychologyCreateError,
+} from "./psychology-record-exists";
 
 export { hasSignedPsychologyRecordForEncounter } from "./psychologist-scope";
 export {
@@ -72,29 +76,6 @@ export interface PsychologyRecordDetail {
   readonly createdAt: Date;
   readonly updatedAt: Date;
   readonly addendums: readonly PsychologyAddendumDetail[];
-}
-
-interface PgErrorDetails {
-  readonly code?: string;
-  readonly constraint?: string;
-}
-
-function extractPgErrorDetails(error: unknown): PgErrorDetails {
-  if (typeof error !== "object" || error === null) {
-    return {};
-  }
-
-  if ("code" in error && typeof error.code === "string") {
-    const constraint =
-      "constraint" in error && typeof error.constraint === "string" ? error.constraint : undefined;
-    return constraint !== undefined ? { code: error.code, constraint } : { code: error.code };
-  }
-
-  if ("cause" in error && typeof error.cause === "object" && error.cause !== null) {
-    return extractPgErrorDetails(error.cause);
-  }
-
-  return {};
 }
 
 const recordOwnershipSchema = z.object({
@@ -433,6 +414,7 @@ export async function createPsychologyRecord(
 
   try {
     return await runAsPsychologist(scope, psychologistId, async (tx) => {
+      await lockEncounterForFirstPsychologyRecord(tx, parsed.encounterId);
       const [created] = await tx
         .insert(psychologyRecords)
         .values({
@@ -476,14 +458,7 @@ export async function createPsychologyRecord(
       return toRecordDetail(created, normalizedContent, []);
     });
   } catch (error: unknown) {
-    const pgDetails = extractPgErrorDetails(error);
-    if (pgDetails.code === "23505") {
-      throw new PsychologyRecordConflictError(
-        `Psychology record already exists for encounter ${parsed.encounterId}`,
-        "Já existe um registro psicológico vinculado a este atendimento.",
-      );
-    }
-    throw error;
+    rethrowPsychologyCreateError(error, parsed.encounterId);
   }
 }
 

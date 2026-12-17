@@ -11,16 +11,18 @@ import {
   authorizeDocumentIssuer,
   medicalChartOf,
   openDocumentIssuance,
-  renderAndInsertDocument,
   resolveActorRole,
 } from "./document-issuer";
 import type { IssuanceContext } from "./document-issuer";
 import { cascadeDocumentIssuance } from "./document-issuance-cascade";
-import { issuanceRequestHash, issueOnce } from "./document-issuance-requests";
+import { issueDocumentsWithPdfs } from "./document-issuance-phases";
+import type { DocumentToIssue, IssuancePlan, IssuedDocument } from "./document-issuance-phases";
+import { issuanceRequestHash } from "./document-issuance-requests";
 import { issuePrescriptionsSchema, persistedDocumentPayloadSchema } from "./document-schemas";
 import type { IssuePrescriptionsInput, PersistedDocumentPayload } from "./document-schemas";
 import { decideGroupedPrescriptionIssuance } from "./grouped-prescription-policy";
 import type { GroupedPrescriptionDocument } from "./grouped-prescription-policy";
+import type { OverriddenAlert } from "./prescription-issuance-policy";
 import {
   loadPatientSafetyFacts,
   patientAddressFactsOf,
@@ -33,10 +35,17 @@ import {
   PrescriptionSafetyAckRequiredError,
 } from "./prescription-issuance-policy";
 
+/** One printed prescription of a grouped issuance, with what its audit needs. */
+interface PlannedPrescription extends DocumentToIssue {
+  readonly category: GroupedPrescriptionDocument["category"];
+  readonly overriddenAlerts: readonly OverriddenAlert[];
+}
+
 /**
  * `POST /api/v1/documents/prescriptions` (spec 03, D9): every medication of the consultation
- * in one request, issued as one prescription per printed form (`groupPrescriptionItems`) in a
- * single transaction, so either all of them are issued or none is.
+ * in one request, issued as one prescription per printed form (`groupPrescriptionItems`). Their
+ * rows commit in a single transaction, so either all of them are issued or none is; the PDFs
+ * render before it, outside any transaction (`issueDocumentsWithPdfs`).
  */
 export async function issuePrescriptions(
   scope: TenantScope,
@@ -80,11 +89,11 @@ export async function issuePrescriptions(
   }
 
   const clinicStore = scopeObjectStore(documentStore, scope.clinicId);
-  /** Every printed prescription of the request, inside the issuing transaction. */
-  async function issueGroups(
+  /** Every printed prescription of the request, from the data as read now; writes nothing. */
+  async function planGroups(
     tx: TenantTx,
     context: IssuanceContext,
-  ): Promise<readonly ClinicalDocument[]> {
+  ): Promise<IssuancePlan<PlannedPrescription>> {
     const clinic = await getClinicBranding(tx);
     const safetyFacts = await loadPatientSafetyFacts(tx, medicalChartOf(context));
     const decision = decideGroupedPrescriptionIssuance(
@@ -104,81 +113,94 @@ export async function issuePrescriptions(
     if (decision.outcome === "SAFETY_ACK_REQUIRED") {
       throw new PrescriptionSafetyAckRequiredError(decision.alerts);
     }
-
-    const created: ClinicalDocument[] = [];
-    for (const document of decision.documents) {
-      const payload = withApprovedPrescription(payloadOf(document), {
+    const documents = decision.documents.map((document) => ({
+      documentType: "PRESCRIPTION" as const,
+      payload: withApprovedPrescription(payloadOf(document), {
         category: document.category,
         classifiedItems: document.classifiedItems,
         safetyReview: decision.safetyReview,
         overriddenAlerts: decision.overriddenAlerts,
-      });
-      const issued = await renderAndInsertDocument(tx, clinicStore, {
-        context,
-        clinic,
-        documentType: "PRESCRIPTION",
-        payload,
-      });
-      const actorMeta = {
-        actorId: actor.userId,
-        actorRole: resolveActorRole(actor),
-        ipAddress: clientMeta.ipAddress,
-        userAgent: clientMeta.userAgent,
-      };
+      }),
+      category: document.category,
+      overriddenAlerts: decision.overriddenAlerts,
+    }));
+    return { clinic, documents };
+  }
+
+  /** Each issued prescription's cascade and fail-closed audit, in the committing transaction. */
+  async function recordGroups(
+    tx: TenantTx,
+    context: IssuanceContext,
+    issued: readonly IssuedDocument<PlannedPrescription>[],
+  ): Promise<void> {
+    const actorMeta = {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      ipAddress: clientMeta.ipAddress,
+      userAgent: clientMeta.userAgent,
+    };
+    for (const { document, created, pdfSha256 } of issued) {
       await cascadeDocumentIssuance(
         tx,
         medicalChartOf(context),
-        issued.created,
-        payload,
+        created,
+        document.payload,
         actorMeta,
       );
       const auditBase = {
         ...actorMeta,
         resourceType: resource,
-        resourceId: issued.created.id,
-        patientId: issued.created.patientId,
+        resourceId: created.id,
+        patientId: created.patientId,
       };
       await recordAuditEvent(tx, {
         ...auditBase,
         action: "DOCUMENT_CREATED",
         metadata: {
-          documentType: issued.created.documentType,
-          encounterId: issued.created.encounterId,
-          verificationCode: issued.created.verificationCode,
+          documentType: created.documentType,
+          encounterId: created.encounterId,
+          verificationCode: created.verificationCode,
           releasedForReception: parsed.releasedForReception,
-          pdfSha256: issued.pdfSha256,
+          pdfSha256,
           prescriptionCategory: document.category,
-          groupedIssuanceSize: decision.documents.length,
+          groupedIssuanceSize: issued.length,
         },
       });
-      if (decision.overriddenAlerts.length > 0) {
+      if (document.overriddenAlerts.length > 0) {
         await recordAuditEvent(tx, {
           ...auditBase,
           action: "PRESCRIPTION_SAFETY_OVERRIDDEN",
-          metadata: prescriptionSafetyOverrideAuditMetadata(decision.overriddenAlerts),
+          metadata: prescriptionSafetyOverrideAuditMetadata(document.overriddenAlerts),
         });
       }
-      created.push(issued.created);
     }
-    return created;
   }
 
   // Review I1: a repeated request (double Ctrl+Enter, retry) answers what the first one issued.
-  // Review N5: the chart is opened in the issuing transaction, so access cannot lapse in between.
-  const issue = scope.run(async (tx) => {
-    const context = await openDocumentIssuance(tx, actor, resource, parsed, issuingProfessionalId);
-    opened.context = context;
-    const issuanceRequest = {
-      idempotencyKey: parsed.idempotencyKey,
-      requestedByUserId: actor.userId,
-      encounterId: context.encounterRow.id,
-      requestSha256: issuanceRequestHash(parsed),
-    };
-    return issueOnce(tx, issuanceRequest, () => issueGroups(tx, context));
-  });
-
+  // Review N5: the chart is opened in each issuing transaction, so access cannot lapse in between.
+  // Ticket 04: the PDFs render between two short transactions, holding no connection.
   try {
-    return await issue;
+    return await issueDocumentsWithPdfs(scope, clinicStore, {
+      open: async (tx) => {
+        const context = await openDocumentIssuance(
+          tx,
+          actor,
+          resource,
+          parsed,
+          issuingProfessionalId,
+        );
+        opened.context = context;
+        return context;
+      },
+      request: (context) => ({
+        idempotencyKey: parsed.idempotencyKey,
+        requestedByUserId: actor.userId,
+        encounterId: context.encounterRow.id,
+        requestSha256: issuanceRequestHash(parsed),
+      }),
+      plan: planGroups,
+      record: recordGroups,
+    });
   } catch (error: unknown) {
     if (opened.context !== null) {
       await auditControlledPrescriptionBlocked(

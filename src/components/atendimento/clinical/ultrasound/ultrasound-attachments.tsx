@@ -2,8 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
-import { apiFetch } from "@/lib/client/api-fetch";
-import { extractApiErrorMessage } from "../types";
+import { uploadAttachment } from "../attachment-upload";
 import type { AttachmentDto } from "../types";
 import { AttachmentLinkList, useEncounterAttachments } from "./encounter-attachments";
 import { fetchReportImages } from "./report-images-api";
@@ -96,22 +95,12 @@ export function UltrasoundAttachments({
     setIsUploading(true);
     setUploadError(null);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("patientId", patientId);
-      formData.append("encounterId", encounterId);
-      if (clinicalRecordId !== null) {
-        formData.append("clinicalRecordId", clinicalRecordId);
-      }
-      formData.append("category", "ULTRASOUND_IMAGE");
-      const response = await apiFetch("/api/v1/attachments", {
-        method: "POST",
-        credentials: "same-origin",
-        body: formData,
-      });
-      const json: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        setUploadError(extractApiErrorMessage(json, "Não foi possível enviar o anexo."));
+      const upload = await uploadAttachment(
+        { file, patientId, encounterId, clinicalRecordId, category: "ULTRASOUND_IMAGE" },
+        "Não foi possível enviar o anexo.",
+      );
+      if (!upload.ok) {
+        setUploadError(upload.message);
         return;
       }
       await loadAttachments();

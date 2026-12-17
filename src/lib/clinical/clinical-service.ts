@@ -38,6 +38,7 @@ import {
 } from "./clinical-errors";
 import { validateCiap2CodesExist, validateCid10CodesExist } from "./clinical-code-validation";
 import { computeAddendumContentHash } from "./clinical-content-hash";
+import { assertNoClinicalRecordFor } from "./clinical-record-exists";
 import { prepareCopyForwardProvenance } from "./copy-forward-service";
 import {
   assertPayloadKeepsRecordVersion,
@@ -269,17 +270,7 @@ export async function createClinicalRecord(
         parsed.specialtyPayload,
       );
 
-      const [existingForEncounter] = await tx
-        .select({ id: clinicalRecords.id })
-        .from(clinicalRecords)
-        .where(eq(clinicalRecords.encounterId, encounter.id))
-        .limit(1);
-
-      if (existingForEncounter !== undefined) {
-        throw new ClinicalValidationError(
-          "Já existe um prontuário clínico vinculado a este atendimento.",
-        );
-      }
+      await assertNoClinicalRecordFor(tx, encounter.id);
 
       await validateCid10CodesExist(tx, parsed.primaryCid10Code, parsed.secondaryCid10Codes);
       await validateCiap2CodesExist(tx, parsed.ciap2Codes);

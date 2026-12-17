@@ -17,6 +17,7 @@ import { InlineAlert } from "@/components/ui/inline-alert";
 import { LoadingState } from "@/components/ui/loading-state";
 import { statusLabel } from "@/components/ui/status-badge";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { requestFailureMessage } from "@/lib/client/timed-fetch";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
 import { useQueueStream } from "@/lib/client/use-queue-stream";
 import { QueueEncounterCard } from "./queue-board-card";
@@ -122,9 +123,11 @@ export function QueueBoard({
           return;
         }
         setEncounters(parsed.data.data);
-      } catch {
+      } catch (error) {
         if (isLatest()) {
-          setLoadError("Erro de conexão ao atualizar a sala de espera.");
+          setLoadError(
+            requestFailureMessage(error, "Erro de conexão ao atualizar a sala de espera."),
+          );
         }
       } finally {
         if (isLatest()) {
@@ -284,8 +287,11 @@ export function QueueBoard({
       setReassignDraft(null);
       setNotice({ tone: "success", text: success });
       await fetchEncounters(true);
-    } catch {
-      setNotice({ tone: "error", text: "Erro de conexão ao atualizar o atendimento." });
+    } catch (error) {
+      setNotice({
+        tone: "error",
+        text: requestFailureMessage(error, "Erro de conexão ao atualizar o atendimento."),
+      });
     } finally {
       setBusyEncounterId(null);
     }
