@@ -100,7 +100,7 @@ test("an unsaved draft survives a closed tab offline, and a stale signature is r
   const encounterPath = await openConsult(firstTab);
 
   await test.step("the doctor writes with the network down; only an encrypted copy stays", async () => {
-    await firstTab.getByLabel("S — Subjetivo").fill(OFFLINE_TEXT);
+    await firstTab.getByLabel("S — Subjetivo", { exact: true }).fill(OFFLINE_TEXT);
     await context.setOffline(true);
     await firstTab.getByRole("button", { name: "Salvar rascunho" }).click();
     await expect(
@@ -121,9 +121,9 @@ test("an unsaved draft survives a closed tab offline, and a stale signature is r
       name: "Texto não salvo encontrado neste computador",
     });
     await expect(banner).toBeVisible();
-    await expect(doctor.getByLabel("S — Subjetivo")).toHaveValue("");
+    await expect(doctor.getByLabel("S — Subjetivo", { exact: true })).toHaveValue("");
     await banner.getByRole("button", { name: "Recuperar texto não salvo" }).click();
-    await expect(doctor.getByLabel("S — Subjetivo")).toHaveValue(OFFLINE_TEXT);
+    await expect(doctor.getByLabel("S — Subjetivo", { exact: true })).toHaveValue(OFFLINE_TEXT);
     await doctor.getByRole("button", { name: "Salvar rascunho" }).click();
     await expect(doctor.getByText("Rascunho do prontuário salvo com sucesso.")).toBeVisible();
     await expect.poll(() => storedLocalCopies(doctor)).toHaveLength(0);
@@ -156,7 +156,9 @@ test("an unsaved draft survives a closed tab offline, and a stale signature is r
     await doctor.unroute("**/api/v1/clinical-records/*/sign");
 
     await doctor.reload();
-    await expect(doctor.getByLabel("P — Plano Terapêutico")).toHaveValue(OTHER_TAB_PLAN);
+    await expect(doctor.getByLabel("P — Plano Terapêutico", { exact: true })).toHaveValue(
+      OTHER_TAB_PLAN,
+    );
     await expect(doctor.getByText("Prontuário Assinado")).toBeHidden();
   });
 
