@@ -73,7 +73,23 @@ replicate() {
   done
 }
 
+# After a host reboot every container starts at once and restart policies ignore depends_on, so the
+# first dump used to hit a database still starting ("Connection refused") and report FAILED for an
+# hour (2026-12-16 maintenance). Wait up to 5 minutes for the database before each run.
+wait_for_database() {
+  attempt=0
+  until pg_isready --quiet --timeout=5; do
+    attempt=$((attempt + 1))
+    if [ "$attempt" -ge 60 ]; then
+      echo "[backup] database not ready after 5 minutes; trying anyway" >&2
+      return 0
+    fi
+    sleep 5
+  done
+}
+
 run_backup() {
+  wait_for_database
   stamp=$(date -u +%Y%m%dT%H%M%SZ)
   database="$BACKUP_DIR/db-$stamp.dump"
   attachments="$BACKUP_DIR/attachments-$stamp.tar.gz"
