@@ -33,3 +33,14 @@ Review requested by Alejandro. Nothing on the server was changed.
 - **Checks.** The three ports time out from outside. The HTTPS panel, the API and app health all work.
 - **API helper.** `~/.config/curadesk/coolify.env` now points at the HTTPS URL; the previous file is `coolify.env.bak-20261216`. The helper lives durably in `research/tools/coolify_lib.py`, outside the repo, in Claude's project notes.
 - **Next steps.** Rotate the API token, since it travelled over plain HTTP. After tonight's reboot, check that the `DOCKER-USER` rules are still in place.
+
+## Maintenance window, 2026-12-16 22:07–22:20 Bahia
+
+- **Upgrade and reboot.** Baseline: 11 containers, all with a restart policy. The upgrade ran detached through `systemd-run`, logged to `/root/maint-20261216.log`: 73 packages upgraded and none removed. Docker went from 29.7.2 to 29.10.2. Only `cloud-init` was held back, as a phased update. The server was then rebooted.
+- **After the reboot:**
+  - kernel `6.8.0-155-generic`, and `/var/run/reboot-required` is gone;
+  - all 11 containers came back by themselves, healthy where they have a healthcheck; this includes Coolify, justdental (`knpiqeme…`), the other project (`fzkhhxq3…`) and evolution-api;
+  - fail2ban is active and sshd still refuses passwords;
+  - the `DOCKER-USER` drops survived on both IPv4 and IPv6, so 8000 and 6001 stay blocked from outside;
+  - the HTTPS panel and the app's `/api/health` worked, with `rlsEnforced:true`.
+- **Backup failure on boot.** The backup sidecar started before Postgres was accepting connections, so `pg_dump` got "Connection refused" and `backup.status` went to `failed`, with the next try an hour later. Restart policies ignore `depends_on`. Fixed in `develop@170c4f3`: `docker/backup.sh` now waits up to 5 minutes for `pg_isready` before every run. Production was deployed at `170c4f3`, without e2e because only the backup script changed. The next run logged `completed (local and off-site)` and health showed backup ok.
