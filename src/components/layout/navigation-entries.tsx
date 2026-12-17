@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AppLink } from "@/components/ui/app-link";
 import { Fragment } from "react";
 import { InboxCountBadge } from "@/components/atendimento/home/inbox-count-badge";
 import { isCurrentEntry } from "./app-navigation";
@@ -42,7 +42,7 @@ export function NavigationEntries({
   const className = variant === "bar" ? BAR_ENTRY : DRAWER_ENTRY;
   return entries.map((entry) => (
     <li key={entry.label}>
-      <Link
+      <AppLink
         href={entry.href}
         data-nav-label={entry.label}
         aria-current={isCurrentEntry(entry, pathname) ? "page" : undefined}
@@ -53,7 +53,7 @@ export function NavigationEntries({
       >
         {entry.label}
         {entry.showsInboxCount === true && <InboxCountBadge />}
-      </Link>
+      </AppLink>
     </li>
   ));
 }

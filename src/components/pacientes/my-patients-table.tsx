@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AppLink } from "@/components/ui/app-link";
 import { AlertTriangleIcon, ChevronRightIcon } from "@/components/ui/icons";
 import { formatAgeLabel } from "@/lib/patients/age-label";
 import type { MyPatientItemDto } from "@/lib/patients/my-patients-schemas";
@@ -83,14 +83,14 @@ export function MyPatientsTable({ domain, patients, onOpenPatient }: MyPatientsT
                   className="col-span-2 block text-left font-normal @3xl:table-cell @3xl:py-3 @3xl:pl-4 @3xl:pr-3 @3xl:align-middle"
                 >
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <Link
+                    <AppLink
                       href={`/pacientes/${encodeURIComponent(patient.patientId)}/prontuario`}
                       onClick={() => onOpenPatient?.(patient.patientId)}
                       className="inline-flex min-h-6 items-center gap-1 rounded-md text-sm font-semibold text-neutral-900 underline-offset-4 hover:text-primary-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 pointer-coarse:min-h-11"
                     >
                       {patient.displayName}
                       <ChevronRightIcon size="sm" />
-                    </Link>
+                    </AppLink>
                     {patient.domain === "MEDICAL" && patient.hasSevereAllergy ? (
                       <SevereAllergyBadge />
                     ) : null}

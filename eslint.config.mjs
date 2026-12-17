@@ -173,6 +173,26 @@ const eslintConfig = [
     },
   },
   {
+    // A click that navigated from a prefetch was sometimes dropped by the router: links go
+    // through AppLink, which never prefetches (wiki environment/lost-link-clicks-after-prefetch).
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/components/ui/app-link.tsx", "src/**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "next/link",
+              message:
+                "Link with AppLink (src/components/ui/app-link.tsx), which never prefetches.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Every spec runs under the fixture that fails on native dialogs and console errors.
     files: ["e2e/**/*.spec.ts"],
     rules: {

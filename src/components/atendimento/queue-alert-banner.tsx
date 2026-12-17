@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AppLink } from "@/components/ui/app-link";
 
 export interface QueueAlert {
   readonly kind: "conflict" | "error" | "info";
@@ -44,9 +44,12 @@ export function QueueAlertBanner({
           {alert.action !== undefined && (
             <>
               {" "}
-              <Link href={alert.action.href} className="font-semibold underline underline-offset-2">
+              <AppLink
+                href={alert.action.href}
+                className="font-semibold underline underline-offset-2"
+              >
                 {alert.action.label}
-              </Link>
+              </AppLink>
             </>
           )}
         </p>

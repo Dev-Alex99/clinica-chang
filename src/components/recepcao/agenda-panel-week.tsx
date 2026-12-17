@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AppLink } from "@/components/ui/app-link";
 import { EmptyState } from "@/components/ui/empty-state";
 import { dayViewHref, freeSlotsLabel } from "./agenda-panel-model";
 import type { WeekOccupancyDto, WeekOccupancyProfessionalDto } from "./agenda-panel-model";
@@ -46,18 +46,18 @@ export function AgendaWeekView({ week, todayIso }: WeekViewProps) {
             key={day.date}
             className={`min-w-0 rounded-lg border bg-white ${isToday ? "border-primary-600" : "border-neutral-200"}`}
           >
-            <Link
+            <AppLink
               href={dayViewHref(day.date)}
               aria-current={isToday ? "date" : undefined}
               className="flex items-center justify-between gap-2 border-b border-neutral-200 px-3 py-2 text-sm font-semibold text-neutral-900 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-600"
             >
               <span className="tabular-nums">{day.label}</span>
               {isToday ? <span className="text-xs font-medium text-primary-700">Hoje</span> : null}
-            </Link>
+            </AppLink>
             <ul className="flex flex-col gap-1.5 p-2">
               {day.professionals.map((prof) => (
                 <li key={prof.professionalId}>
-                  <Link
+                  <AppLink
                     href={dayViewHref(day.date, prof.professionalId)}
                     className="block rounded-md border border-neutral-200 px-2.5 py-2 hover:border-primary-600 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
                   >
@@ -68,7 +68,7 @@ export function AgendaWeekView({ week, todayIso }: WeekViewProps) {
                       {occupancyText(prof)}
                     </span>
                     <OccupancyMeter prof={prof} />
-                  </Link>
+                  </AppLink>
                 </li>
               ))}
             </ul>

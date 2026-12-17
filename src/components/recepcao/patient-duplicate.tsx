@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AppLink } from "@/components/ui/app-link";
 import { useCallback, useRef, useState } from "react";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { apiFetch } from "@/lib/client/api-fetch";
@@ -95,12 +95,12 @@ export function DuplicatePatientAlert({ patient }: { readonly patient: ExistingP
         {patient.displayName} já está cadastrado(a) nesta clínica com este {label}. Abra o cadastro
         existente em vez de criar outro.
       </p>
-      <Link
+      <AppLink
         href={`/recepcao/pacientes?paciente=${patient.id}`}
         className="mt-1 inline-block font-semibold underline underline-offset-2"
       >
         Ver cadastro de {patient.displayName}
-      </Link>
+      </AppLink>
     </InlineAlert>
   );
 }

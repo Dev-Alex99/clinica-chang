@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AppLink } from "@/components/ui/app-link";
 import { useId } from "react";
 import type { ReactNode } from "react";
 import { CuraDeskLogo } from "@/components/brand/curadesk-logo";
@@ -25,12 +25,12 @@ export function AuthPage({ platformName, width = "sm", children }: AuthPageProps
       <div className={`flex w-full flex-col gap-4 ${WIDTH_CLASS[width]}`}>{children}</div>
       <p className="mt-6 text-center text-xs text-neutral-600">
         {platformName} · Gestão clínica e prontuário eletrônico ·{" "}
-        <Link
+        <AppLink
           href="/privacidade"
           className="text-neutral-700 underline underline-offset-2 hover:text-neutral-900"
         >
           Avisos de Privacidade
-        </Link>
+        </AppLink>
       </p>
     </main>
   );
