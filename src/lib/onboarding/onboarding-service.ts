@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { desc, eq } from "drizzle-orm";
-import { z, ZodError } from "zod";
+import { z } from "zod";
 import type { AppDatabase } from "@/db";
 import { clinics, patientOnboardingLinks, patients } from "@/db/schema";
 import { locateTenantScope } from "@/db/tenant-scope";
@@ -12,9 +12,9 @@ import { recordOnboardingAllergyReport } from "@/lib/clinical/allergy-report-ser
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { createPatientSchema } from "@/lib/patients/patient-schemas";
-import type { CreatePatientInput, ParsedCreatePatientInput } from "@/lib/patients/patient-schemas";
+import { recordOnboardingPrivacy } from "@/lib/privacy/patient-privacy-service";
 import { stripNonDigits } from "@/lib/validators/br";
+import { parseOnboardingRegistrationInput } from "./onboarding-registration-input";
 
 const ONBOARDING_TOKEN_BYTES = 32;
 const DEFAULT_EXPIRES_IN_HOURS = 24;
@@ -93,25 +93,7 @@ export const createOnboardingLinkSchema = z
 
 export type CreateOnboardingLinkInput = z.input<typeof createOnboardingLinkSchema>;
 
-const onboardingRegistrationExtrasSchema = z.object({
-  lgpdConsent: z.literal(true, {
-    errorMap: () => ({
-      message: "É obrigatório aceitar o termo de consentimento LGPD para prosseguir.",
-    }),
-  }),
-  reportedAllergies: z
-    .string()
-    .trim()
-    .max(500, { message: "Alergias informadas devem ter no máximo 500 caracteres." })
-    .transform((value) => (value.length === 0 ? null : value))
-    .nullable()
-    .optional(),
-});
-
-export type SubmitOnboardingRegistrationInput = CreatePatientInput & {
-  readonly lgpdConsent: true;
-  readonly reportedAllergies?: string | null;
-};
+export type { SubmitOnboardingRegistrationInput } from "./onboarding-registration-input";
 
 export interface CreatedOnboardingLink {
   readonly id: string;
@@ -184,37 +166,6 @@ function computeOnboardingLinkStatus(
     return "EXPIRED";
   }
   return "ACTIVE";
-}
-
-function parseOnboardingRegistrationInput(rawInput: unknown): {
-  readonly patient: ParsedCreatePatientInput;
-  readonly reportedAllergies: string | null;
-} {
-  const objectResult = z.record(z.string(), z.unknown()).safeParse(rawInput);
-  if (!objectResult.success) {
-    throw new ZodError(objectResult.error.issues);
-  }
-
-  const { lgpdConsent, reportedAllergies, ...patientPayload } = objectResult.data;
-
-  const extrasResult = onboardingRegistrationExtrasSchema.safeParse({
-    lgpdConsent,
-    reportedAllergies,
-  });
-  const patientResult = createPatientSchema.safeParse(patientPayload);
-
-  if (!extrasResult.success || !patientResult.success) {
-    const combinedIssues = [
-      ...(extrasResult.success ? [] : extrasResult.error.issues),
-      ...(patientResult.success ? [] : patientResult.error.issues),
-    ];
-    throw new ZodError(combinedIssues);
-  }
-
-  return {
-    patient: patientResult.data,
-    reportedAllergies: extrasResult.data.reportedAllergies ?? null,
-  };
 }
 
 /**
@@ -412,7 +363,8 @@ export async function submitOnboardingRegistration(
     throw new OnboardingLinkInvalidError("NOT_FOUND");
   }
 
-  const { patient: parsedPatient, reportedAllergies } = parseOnboardingRegistrationInput(rawInput);
+  const registration = parseOnboardingRegistrationInput(rawInput);
+  const { patient: parsedPatient, reportedAllergies } = registration;
   const tokenHash = hashOnboardingToken(trimmedToken);
   const scope = await scopeOfOnboardingToken(tokenHash, database);
 
@@ -470,6 +422,17 @@ export async function submitOnboardingRegistration(
         })
         .where(eq(patientOnboardingLinks.id, link.id));
 
+      // The notice and consents are the declarant's: recorded only for the same person.
+      const privacyRecorded = isCompleteMatch
+        ? await recordOnboardingPrivacy(tx, {
+            declarant: registration.declarant,
+            optionalConsents: registration.optionalConsents,
+            patientId: existingPatientId,
+            onboardingLinkId: link.id,
+            ipAddress: clientMeta?.ipAddress ?? null,
+            recordedAt: now,
+          })
+        : [];
       if (attachReport) {
         await recordOnboardingAllergyReport(tx, {
           patientId: existingPatientId,
@@ -493,6 +456,7 @@ export async function submitOnboardingRegistration(
           createdByUserId: link.createdByUserId,
           hasReportedAllergies: reportedAllergies !== null,
           allergyReportAttached: attachReport,
+          privacyRecorded,
         },
       });
 
@@ -560,6 +524,14 @@ export async function submitOnboardingRegistration(
       })
       .where(eq(patientOnboardingLinks.id, link.id));
 
+    const privacyRecorded = await recordOnboardingPrivacy(tx, {
+      declarant: registration.declarant,
+      optionalConsents: registration.optionalConsents,
+      patientId: createdPatient.id,
+      onboardingLinkId: link.id,
+      ipAddress: clientMeta?.ipAddress ?? null,
+      recordedAt: now,
+    });
     if (reportedAllergies !== null) {
       await recordOnboardingAllergyReport(tx, {
         patientId: createdPatient.id,
@@ -584,6 +556,7 @@ export async function submitOnboardingRegistration(
         hasCpf: createdPatient.cpf !== null,
         hasCns: createdPatient.cns !== null,
         hasReportedAllergies: reportedAllergies !== null,
+        privacyRecorded,
       },
     });
 

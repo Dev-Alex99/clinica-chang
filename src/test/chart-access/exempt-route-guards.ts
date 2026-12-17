@@ -91,6 +91,12 @@ export const EXEMPT_API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   "POST /api/v1/patients/[id]/chart-access": exempt(
     "grants chart access with an audited reason (ticket 09)",
   ),
+  "GET /api/v1/patients/[id]/privacy": exempt(
+    "privacy notice acknowledgement and consents: registration data, audited, no clinical content",
+  ),
+  "POST /api/v1/patients/[id]/privacy": exempt(
+    "privacy notice acknowledgement and consents recorded by reception, no clinical content",
+  ),
   "GET /api/v1/patients/[id]/psychology-records": exempt(PSYCHOLOGY),
   "POST /api/v1/patients/[id]/psychology-records": exempt(PSYCHOLOGY),
   "GET /api/v1/product-tour": exempt("the account's own first-run tour flags (spec 07/03)"),

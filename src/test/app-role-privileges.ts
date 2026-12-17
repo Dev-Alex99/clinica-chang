@@ -69,6 +69,7 @@ export const APP_ROLE_TABLE_PRIVILEGES: ReadonlyMap<string, readonly TablePrivil
   ["patient_conditions", READ_WRITE],
   ["patient_medications", READ_WRITE],
   ["patient_onboarding_links", READ_WRITE],
+  ["patient_privacy_records", APPEND_ONLY],
   ["patients", READ_WRITE],
   ["payments", READ_WRITE],
   ["product_tour_progress", UPSERT_ONLY],
@@ -101,11 +102,13 @@ export const APP_ROLE_SEQUENCE_PRIVILEGES: ReadonlyMap<string, readonly Sequence
  */
 export const APP_ROLE_DEFINER_ROUTINES: ReadonlySet<string> = new Set([
   "account_has_pending_invitation(uuid,timestamp with time zone)",
+  "list_public_privacy_notices()",
   "list_user_clinics(uuid)",
   "locate_clinic_by_consent_token(character)",
   "locate_clinic_by_invitation_code(character)",
   "locate_clinic_by_onboarding_token(character)",
   "locate_clinic_by_share_token(text)",
+  "locate_clinic_by_slug(text)",
   "locate_clinic_by_tv_device_token(character)",
   "locate_clinic_by_verification_code(text)",
   "psychology_record_ownership(uuid)",

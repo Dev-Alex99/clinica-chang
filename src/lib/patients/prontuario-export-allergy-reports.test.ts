@@ -84,7 +84,7 @@ describe("LGPD integral export: allergies the patient reported", () => {
         motherName: "Mãe Relato Export",
         phone: "(71) 99555-0202",
         reportedAllergies,
-        lgpdConsent: true,
+        privacyNoticeAcknowledged: true,
       },
       CLIENT_META,
       databases.app,

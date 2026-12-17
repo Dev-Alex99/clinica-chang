@@ -117,6 +117,25 @@ describe("every PDF carries the branding of the clinic that issues it (clinica_c
     }
   });
 
+  it("prints where the issuing clinic's privacy notice is in the document's footer", async () => {
+    expect(brandingB.privacyNoticeLine).toBe(
+      "Aviso de privacidade disponível na recepção da clínica.",
+    );
+    const prescription = await renderClinicalDocumentPdfBytes({
+      documentType: "PRESCRIPTION",
+      verificationCode: `${brandingB.verificationPrefix}-1A2B-3C4D-5E6F`,
+      issuedAt: new Date("2026-12-10T13:00:00.000Z"),
+      clinic: { ...brandingB, privacyNoticeLine: "Aviso de privacidade: https://x.test/p/beta." },
+      patient,
+      professional,
+      payload: {
+        body: "Tomar conforme orientação.",
+        items: [{ medication: "Loratadina 10mg", frequency: "1x ao dia" }],
+      },
+    });
+    expect(await extractPdfRawStreamText(prescription)).toContain("https://x.test/p/beta");
+  });
+
   it("never fills a clinic's missing CNPJ with the CNPJ of clinic nº 1", async () => {
     for (const pdf of [
       await receipt(brandingWithoutCnpj),

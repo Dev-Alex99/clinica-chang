@@ -22,6 +22,8 @@ export interface PublicPageShellProps {
   /** `getPlatformName()`, read on the server. */
   readonly platformName: string;
   readonly width?: PublicPageWidth;
+  /** The clinic's public privacy notice (`/privacidade/<slug>`), linked in the footer. */
+  readonly privacyNoticeHref?: string | null;
   readonly children: ReactNode;
 }
 
@@ -34,6 +36,7 @@ export function PublicPageShell({
   clinicName,
   platformName,
   width = "md",
+  privacyNoticeHref = null,
   children,
 }: PublicPageShellProps) {
   const column = `mx-auto w-full ${WIDTH_CLASS[width]} px-4`;
@@ -52,9 +55,24 @@ export function PublicPageShell({
       </header>
       <main className={`${column} flex-1 py-6 sm:py-10`}>{children}</main>
       {clinicName === null ? null : (
-        <footer className={`${column} flex items-center gap-2 pb-8 text-xs text-neutral-600`}>
+        <footer
+          className={`${column} flex flex-wrap items-center gap-x-2 gap-y-1 pb-8 text-xs text-neutral-600`}
+        >
           <CuraDeskMark tone="mono" className="h-4 w-4 text-neutral-500" decorative />
           <span>Enviado por meio do {platformName}</span>
+          {privacyNoticeHref === null ? null : (
+            <>
+              <span aria-hidden="true">·</span>
+              <a
+                href={privacyNoticeHref}
+                target="_blank"
+                rel="noopener"
+                className="text-neutral-700 underline underline-offset-2 hover:text-neutral-900"
+              >
+                Aviso de Privacidade
+              </a>
+            </>
+          )}
         </footer>
       )}
     </div>

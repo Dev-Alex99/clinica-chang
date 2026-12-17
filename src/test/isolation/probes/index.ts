@@ -5,6 +5,7 @@ import { DOCUMENT_PROBES } from "./documents.probes";
 import { HOME_PROBES } from "./home.probes";
 import { IMMUNOTHERAPY_PROBES } from "./immunotherapy.probes";
 import { PATIENT_PROBES } from "./patients.probes";
+import { PRIVACY_PROBES } from "./privacy.probes";
 import { PRODUCT_TOUR_PROBES } from "./product-tour.probes";
 import { REPORT_IMAGE_PROBES } from "./report-images.probes";
 import { SCHEDULING_PROBES } from "./scheduling.probes";
@@ -25,4 +26,5 @@ export const SERVICE_PROBES: readonly ServiceProbe[] = [
   ...IMMUNOTHERAPY_PROBES,
   ...REPORT_IMAGE_PROBES,
   ...PRODUCT_TOUR_PROBES,
+  ...PRIVACY_PROBES,
 ];

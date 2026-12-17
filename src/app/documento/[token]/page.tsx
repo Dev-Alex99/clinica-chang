@@ -3,6 +3,7 @@ import { DocumentDownloadClient } from "@/components/public/document-download-cl
 import { findSharedDocumentClinicName } from "@/lib/documents/share-service";
 import { getPlatformName } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { privacyNoticeHrefOfPublicPage } from "@/lib/privacy/public-page-privacy-href";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,7 @@ export default async function PublicDocumentPage({ params }: PublicDocumentPageP
     <DocumentDownloadClient
       token={token}
       clinicName={await resolveClinicName(token)}
+      privacyNoticeHref={await privacyNoticeHrefOfPublicPage("shareToken", token)}
       platformName={getPlatformName()}
     />
   );

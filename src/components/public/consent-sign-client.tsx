@@ -90,10 +90,17 @@ export interface ConsentSignClientProps {
   readonly token: string;
   /** The clinic that issued the link; `null` when the token finds none. */
   readonly clinicName: string | null;
+  /** That clinic's privacy notice, linked in the footer; `null` when the token finds none. */
+  readonly privacyNoticeHref: string | null;
   readonly platformName: string;
 }
 
-export function ConsentSignClient({ token, clinicName, platformName }: ConsentSignClientProps) {
+export function ConsentSignClient({
+  token,
+  clinicName,
+  privacyNoticeHref,
+  platformName,
+}: ConsentSignClientProps) {
   const [pageState, setPageState] = useState<PageState>({ kind: "loading" });
   const [signerName, setSignerName] = useState("");
   const [signerRole, setSignerRole] = useState<ConsentSignerRole | null>(null);
@@ -260,7 +267,12 @@ export function ConsentSignClient({ token, clinicName, platformName }: ConsentSi
       : clinicName;
 
   return (
-    <PublicPageShell clinicName={headerClinic} platformName={platformName} width="lg">
+    <PublicPageShell
+      clinicName={headerClinic}
+      platformName={platformName}
+      privacyNoticeHref={privacyNoticeHref}
+      width="lg"
+    >
       {pageState.kind === "loading" ? (
         <div className="rounded-lg border border-neutral-200 bg-white p-6">
           <LoadingState label="Carregando termo de consentimento" rows={6} />

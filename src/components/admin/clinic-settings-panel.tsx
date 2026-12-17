@@ -16,6 +16,7 @@ const LOAD_ERROR = "Não foi possível carregar os dados da clínica.";
 
 const clinicSettingsSchema = z.object({
   clinicId: z.string(),
+  slug: z.string(),
   displayName: z.string(),
   legalName: z.string(),
   cnpj: z.string().nullable(),
@@ -29,6 +30,9 @@ const clinicSettingsSchema = z.object({
   city: z.string().nullable(),
   phone: z.string().nullable(),
   email: z.string().nullable(),
+  dpoName: z.string().nullable(),
+  dpoEmail: z.string().nullable(),
+  dpoPhone: z.string().nullable(),
   verificationPrefix: z.string(),
   receptionPreTriageEnabled: z.boolean(),
   updatedAt: z.string(),
@@ -39,7 +43,7 @@ const clinicSettingsResponseSchema = z.object({ settings: clinicSettingsSchema }
 type ClinicSettingsDto = z.infer<typeof clinicSettingsSchema>;
 type FormField = Exclude<
   keyof ClinicSettingsDto,
-  "clinicId" | "updatedAt" | "receptionPreTriageEnabled"
+  "clinicId" | "slug" | "updatedAt" | "receptionPreTriageEnabled"
 >;
 type FormValues = Record<FormField, string>;
 
@@ -57,6 +61,9 @@ const EMPTY_FORM: FormValues = {
   city: "",
   phone: "",
   email: "",
+  dpoName: "",
+  dpoEmail: "",
+  dpoPhone: "",
   verificationPrefix: "",
 };
 
@@ -186,9 +193,39 @@ const FIELDS: readonly FieldSpec[] = [
   },
 ];
 
+/** The encarregado (DPO) named in the clinic's public privacy notice (LGPD art. 41). */
+const DPO_FIELDS: readonly FieldSpec[] = [
+  {
+    name: "dpoName",
+    label: "Nome do encarregado",
+    maxLength: 160,
+    autoComplete: "off",
+    placeholder: "Ex.: Maria Souza",
+    wide: true,
+  },
+  {
+    name: "dpoEmail",
+    label: "E-mail do encarregado",
+    type: "email",
+    maxLength: 160,
+    autoComplete: "off",
+    placeholder: "privacidade@clinica.com.br",
+  },
+  {
+    name: "dpoPhone",
+    label: "Telefone do encarregado",
+    type: "tel",
+    maxLength: 40,
+    autoComplete: "off",
+    placeholder: "(73) 99999-1234",
+  },
+];
+
+const ALL_FIELDS: readonly FieldSpec[] = [...FIELDS, ...DPO_FIELDS];
+
 function toFormValues(settings: ClinicSettingsDto): FormValues {
   const values = { ...EMPTY_FORM };
-  for (const field of FIELDS) {
+  for (const field of ALL_FIELDS) {
     values[field.name] = settings[field.name] ?? "";
   }
   return values;
@@ -197,7 +234,7 @@ function toFormValues(settings: ClinicSettingsDto): FormValues {
 /** Body of the PATCH: optional fields sent empty become `null` on the server. */
 function toRequestBody(values: FormValues): Record<FormField, string> {
   const body = { ...values };
-  for (const field of FIELDS) {
+  for (const field of ALL_FIELDS) {
     body[field.name] = values[field.name].trim();
   }
   return body;
@@ -272,6 +309,39 @@ export function ClinicSettingsPanel() {
     setFeedback("Dados atualizados — os novos PDFs já usarão estas informações.");
   }
 
+  function renderFields(fields: readonly FieldSpec[]) {
+    return (
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {fields.map((field) => (
+          <div key={field.name} className={field.wide === true ? "sm:col-span-2" : undefined}>
+            <Field
+              label={field.label}
+              name={field.name}
+              required={field.required === true}
+              hint={field.hint}
+            >
+              {(control) => (
+                <input
+                  {...control}
+                  type={field.type ?? "text"}
+                  maxLength={field.maxLength}
+                  autoComplete={field.autoComplete}
+                  inputMode={field.inputMode}
+                  placeholder={field.placeholder}
+                  value={values[field.name]}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setValues((previous) => ({ ...previous, [field.name]: next }));
+                  }}
+                />
+              )}
+            </Field>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   if (isLoading) {
     return (
       <Panel title="Dados impressos nos documentos">
@@ -298,34 +368,30 @@ export function ClinicSettingsPanel() {
             {CLINIC_SETTINGS_SCOPE_NOTICE_PT} Nome, razão social, logradouro, cidade e prefixo são
             obrigatórios.
           </p>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {FIELDS.map((field) => (
-              <div key={field.name} className={field.wide === true ? "sm:col-span-2" : undefined}>
-                <Field
-                  label={field.label}
-                  name={field.name}
-                  required={field.required === true}
-                  hint={field.hint}
+          {renderFields(FIELDS)}
+        </div>
+      </Panel>
+
+      <Panel title="Encarregado de dados (LGPD)">
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-neutral-600">
+            Publicado no Aviso de Privacidade da clínica, para os pacientes exercerem seus direitos.
+            Sem encarregado, o aviso informa o telefone e o e-mail da clínica.
+            {settings === null ? null : (
+              <>
+                {" "}
+                <a
+                  href={`/privacidade/${settings.slug}`}
+                  target="_blank"
+                  rel="noopener"
+                  className="font-medium text-primary-700 underline underline-offset-2"
                 >
-                  {(control) => (
-                    <input
-                      {...control}
-                      type={field.type ?? "text"}
-                      maxLength={field.maxLength}
-                      autoComplete={field.autoComplete}
-                      inputMode={field.inputMode}
-                      placeholder={field.placeholder}
-                      value={values[field.name]}
-                      onChange={(event) => {
-                        const next = event.target.value;
-                        setValues((previous) => ({ ...previous, [field.name]: next }));
-                      }}
-                    />
-                  )}
-                </Field>
-              </div>
-            ))}
-          </div>
+                  Ver o Aviso de Privacidade
+                </a>
+              </>
+            )}
+          </p>
+          {renderFields(DPO_FIELDS)}
         </div>
       </Panel>
 

@@ -110,6 +110,10 @@ export const updateClinicSettingsSchema = z.object({
   city: z.string().trim().min(2, "Informe a cidade da clínica.").max(120, "Cidade muito longa."),
   phone: optionalText(40, "Telefone muito longo."),
   email: optionalEmail,
+  /** Encarregado (DPO) of the privacy notice; all empty, the notice names the clinic's contact. */
+  dpoName: optionalText(160, "Nome do encarregado muito longo."),
+  dpoEmail: optionalEmail,
+  dpoPhone: optionalText(40, "Telefone do encarregado muito longo."),
   verificationPrefix: z
     .string()
     .trim()
@@ -124,6 +128,8 @@ export type UpdateClinicSettingsInput = z.input<typeof updateClinicSettingsSchem
 /** The clinic's own legal and contact data, as edited in Configurações. */
 export interface ClinicSettings {
   readonly clinicId: ClinicId;
+  /** Public slug: the clinic's privacy notice is at `/privacidade/<slug>`. */
+  readonly slug: string;
   readonly displayName: string;
   readonly legalName: string;
   readonly cnpj: string | null;
@@ -137,6 +143,9 @@ export interface ClinicSettings {
   readonly city: string | null;
   readonly phone: string | null;
   readonly email: string | null;
+  readonly dpoName: string | null;
+  readonly dpoEmail: string | null;
+  readonly dpoPhone: string | null;
   readonly verificationPrefix: string;
   readonly receptionPreTriageEnabled: boolean;
   readonly updatedAt: Date;
@@ -157,6 +166,7 @@ export class ClinicSettingsConflictError extends Error {
 function toClinicSettings(row: Clinic): ClinicSettings {
   return {
     clinicId: parseClinicId(row.id),
+    slug: row.slug,
     displayName: row.displayName,
     legalName: row.legalName,
     cnpj: row.cnpj,
@@ -170,6 +180,9 @@ function toClinicSettings(row: Clinic): ClinicSettings {
     city: row.city,
     phone: row.phone,
     email: row.email,
+    dpoName: row.dpoName,
+    dpoEmail: row.dpoEmail,
+    dpoPhone: row.dpoPhone,
     verificationPrefix: row.verificationPrefix,
     receptionPreTriageEnabled: row.receptionPreTriageEnabled,
     updatedAt: row.updatedAt,
@@ -264,6 +277,9 @@ export async function updateClinicSettings(
         "addressUf",
         "phone",
         "email",
+        "dpoName",
+        "dpoEmail",
+        "dpoPhone",
       ] as const;
       await recordAuditEvent(tx, {
         actorId: actor.userId,

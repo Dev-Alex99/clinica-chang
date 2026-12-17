@@ -27,6 +27,10 @@ export const clinics = pgTable(
     city: varchar("city", { length: 120 }),
     phone: varchar("phone", { length: 40 }),
     email: varchar("email", { length: 160 }),
+    /** Encarregado (DPO) named in the clinic's privacy notice; empty, the notice names the clinic. */
+    dpoName: varchar("dpo_name", { length: 160 }),
+    dpoEmail: varchar("dpo_email", { length: 160 }),
+    dpoPhone: varchar("dpo_phone", { length: 40 }),
     /** Prefix of the verification codes printed on this clinic's documents (`CC` for clinic nº 1). */
     verificationPrefix: varchar("verification_prefix", { length: 4 }).notNull().unique(),
     status: clinicStatusEnum("status").notNull().default("ACTIVE"),

@@ -15,6 +15,7 @@ import { PatientFormDialog } from "./patient-form-dialog";
 import { patientFormFromDetail } from "./patient-form-model";
 import type { PatientFormState } from "./patient-form-model";
 import { PatientList } from "./patient-list";
+import { PatientPrivacyDialog } from "./patient-privacy-dialog";
 import { parseApiError, patientDetailResponseSchema, patientsListResponseSchema } from "./types";
 import type { PatientListItemDto } from "./types";
 
@@ -39,6 +40,10 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
   const [loadingEditId, setLoadingEditId] = useState<string | null>(null);
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null);
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false);
+  const [privacyTarget, setPrivacyTarget] = useState<{
+    readonly id: string;
+    readonly name: string;
+  } | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const beginPatientsRequest = useLatestRequest();
 
@@ -211,6 +216,10 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
               onEdit={(patientId) => {
                 void openEditForm(patientId);
               }}
+              onPrivacy={(patientId, name) => {
+                setSavedMessage(null);
+                setPrivacyTarget({ id: patientId, name });
+              }}
             />
           </div>
         )}
@@ -227,6 +236,14 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
             setSavedMessage(message);
             void fetchPatients(searchQuery);
           }}
+        />
+      )}
+      {privacyTarget === null ? null : (
+        <PatientPrivacyDialog
+          key={privacyTarget.id}
+          patientId={privacyTarget.id}
+          patientName={privacyTarget.name}
+          onClose={() => setPrivacyTarget(null)}
         />
       )}
       {isLinkDialogOpen ? (

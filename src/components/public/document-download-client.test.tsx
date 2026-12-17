@@ -61,7 +61,12 @@ describe("DocumentDownloadClient", () => {
     );
 
     const { container } = render(
-      <DocumentDownloadClient token={TOKEN} clinicName={null} platformName="CuraDesk" />,
+      <DocumentDownloadClient
+        token={TOKEN}
+        clinicName={null}
+        privacyNoticeHref={null}
+        platformName="CuraDesk"
+      />,
     );
 
     await screen.findByRole("heading", { level: 1, name: "Documento indisponível" });
@@ -77,7 +82,12 @@ describe("DocumentDownloadClient", () => {
     );
 
     const { container } = render(
-      <DocumentDownloadClient token={TOKEN} clinicName="Clínica Aurora" platformName="CuraDesk" />,
+      <DocumentDownloadClient
+        token={TOKEN}
+        clinicName="Clínica Aurora"
+        privacyNoticeHref="/privacidade/clinica-aurora"
+        platformName="CuraDesk"
+      />,
     );
 
     await screen.findByRole("heading", { level: 1, name: "Receituário de uso contínuo" });
