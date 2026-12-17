@@ -24,6 +24,8 @@ interface DocumentDownloadClientProps {
   readonly token: string;
   /** The clinic that issued the link; `null` when the token finds none. */
   readonly clinicName: string | null;
+  /** That clinic's privacy notice, linked in the footer; `null` when the token finds none. */
+  readonly privacyNoticeHref: string | null;
   readonly platformName: string;
 }
 
@@ -70,6 +72,7 @@ function extractFilenameFromHeader(headerValue: string | null): string {
 export function DocumentDownloadClient({
   token,
   clinicName,
+  privacyNoticeHref,
   platformName,
 }: DocumentDownloadClientProps) {
   const [pageState, setPageState] = useState<PageState>({ kind: "loading" });
@@ -199,7 +202,12 @@ export function DocumentDownloadClient({
   const headerClinic = pageState.kind === "ready" ? pageState.meta.clinicName : clinicName;
 
   return (
-    <PublicPageShell clinicName={headerClinic} platformName={platformName} width="sm">
+    <PublicPageShell
+      clinicName={headerClinic}
+      platformName={platformName}
+      privacyNoticeHref={privacyNoticeHref}
+      width="sm"
+    >
       {pageState.kind === "loading" ? (
         <div className="rounded-lg border border-neutral-200 bg-white p-6">
           <LoadingState label="Carregando informações do documento" rows={4} />

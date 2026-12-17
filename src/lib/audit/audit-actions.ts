@@ -60,6 +60,8 @@ export const AUDIT_ACTIONS = {
   PATIENT_ALLERGY_UPDATED: "Alergia atualizada",
   PATIENT_ALLERGY_REPORTS_VIEWED: "Alergias relatadas pelo paciente consultadas",
   PATIENT_ALLERGY_REPORT_REVIEWED: "Alergia relatada pelo paciente revisada",
+  PATIENT_PRIVACY_RECORDS_VIEWED: "Ciência e consentimentos LGPD consultados",
+  PATIENT_PRIVACY_RECORDED: "Ciência ou consentimento LGPD registrado",
   PATIENT_CONDITIONS_VIEWED: "Problemas de saúde consultados",
   OBSERVATIONS_VIEWED: "Observações clínicas consultadas",
   PATIENT_SUMMARY_VIEWED: "Resumo do paciente consultado",

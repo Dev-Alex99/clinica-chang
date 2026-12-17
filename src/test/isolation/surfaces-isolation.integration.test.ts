@@ -24,6 +24,7 @@ import type { QueueEventPayload } from "@/lib/encounters/sse-hub";
 import { validateOnboardingToken } from "@/lib/onboarding/onboarding-service";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import { getTvDeviceByToken } from "@/lib/painel/tv-device-service";
+import { getPublicPrivacyNotice } from "@/lib/privacy/privacy-notice-service";
 import {
   createPsychologyRecord,
   getPsychologyRecordById,
@@ -39,8 +40,11 @@ import { findLeaks, serializeOutcome } from "./clinic-footprint";
 const EVENT_TIMEOUT_MS = 5_000;
 const QUIET_PERIOD_MS = 300;
 
-/** The value each locator receives for a graph's token: the hash it stores, or the printed code. */
-function locatorKey(locator: ClinicLocator, tokens: ClinicGraphTokens): string {
+/**
+ * The value each locator receives for a graph's token: the hash it stores, the printed code, or
+ * the clinic's public slug.
+ */
+function locatorKey(locator: ClinicLocator, tokens: ClinicGraphTokens, slug: string): string {
   const sha256 = (value: string): string => createHash("sha256").update(value).digest("hex");
   switch (locator) {
     case "onboardingToken":
@@ -55,6 +59,8 @@ function locatorKey(locator: ClinicLocator, tokens: ClinicGraphTokens): string {
       return tokens.verificationCode;
     case "invitationCode":
       return hashInvitationCode(tokens.invitation);
+    case "clinicSlug":
+      return slug;
   }
 }
 
@@ -87,6 +93,16 @@ describe("cross-tenant isolation: tokens, queue events and psychology (clinica_c
     await databases.end();
   });
 
+  /** The public slug of `graph`'s clinic: the key of its privacy notice page. */
+  async function slugOf(graph: ClinicGraph): Promise<string> {
+    const [row] = await databases.owner
+      .select({ slug: clinics.slug })
+      .from(clinics)
+      .where(eq(clinics.id, graph.clinic.clinicId));
+    if (row === undefined) throw new Error("graph clinic not found");
+    return row.slug;
+  }
+
   /** Markers of `graph` (its tag and names), to find it inside a public answer. */
   async function markersOf(
     graph: ClinicGraph,
@@ -106,14 +122,18 @@ describe("cross-tenant isolation: tokens, queue events and psychology (clinica_c
       const located: Record<string, readonly (string | null)[]> = {};
       for (const locator of LOCATORS) {
         const scopes = await Promise.all(
-          [graphA, graphB].map((graph) =>
-            locateTenantScope(locator, locatorKey(locator, graph.tokens), databases.app),
+          [graphA, graphB].map(async (graph) =>
+            locateTenantScope(
+              locator,
+              locatorKey(locator, graph.tokens, await slugOf(graph)),
+              databases.app,
+            ),
           ),
         );
         located[locator] = scopes.map((scope) => scope?.clinicId ?? null);
       }
 
-      expect(LOCATORS).toHaveLength(6);
+      expect(LOCATORS).toHaveLength(7);
       expect(located).toEqual(
         Object.fromEntries(
           LOCATORS.map((locator) => [locator, [graphA.clinic.clinicId, graphB.clinic.clinicId]]),
@@ -126,7 +146,7 @@ describe("cross-tenant isolation: tokens, queue events and psychology (clinica_c
       for (const locator of LOCATORS) {
         const suspendedScope = await locateTenantScope(
           locator,
-          locatorKey(locator, suspended.tokens),
+          locatorKey(locator, suspended.tokens, await slugOf(suspended)),
           databases.app,
         );
         const unknownScope = await locateTenantScope(
@@ -151,6 +171,7 @@ describe("cross-tenant isolation: tokens, queue events and psychology (clinica_c
         await getPublicDocumentShareMeta(graphA.tokens.share, databases.app),
         await findSharedDocumentClinicName(graphA.tokens.share, databases.app),
         await getTvDeviceByToken(graphA.tokens.tvDevice, databases.app),
+        await getPublicPrivacyNotice(await slugOf(graphA), databases.app),
       ];
 
       for (const answer of answers) {
@@ -183,6 +204,7 @@ describe("cross-tenant isolation: tokens, queue events and psychology (clinica_c
       ]);
       expect(await findSharedDocumentClinicName(suspended.tokens.share, databases.app)).toBeNull();
       expect(await getTvDeviceByToken(suspended.tokens.tvDevice, databases.app)).toBeNull();
+      expect(await getPublicPrivacyNotice(await slugOf(suspended), databases.app)).toBeNull();
     });
   });
 

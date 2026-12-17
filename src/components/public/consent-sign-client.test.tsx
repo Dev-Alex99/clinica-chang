@@ -125,7 +125,14 @@ describe("ConsentSignClient", () => {
   it("asks who is signing before the term can be signed", async () => {
     fakeConsentApi(() => jsonResponse({}, 500));
 
-    render(<ConsentSignClient token={TOKEN} clinicName="Clínica Aurora" platformName="CuraDesk" />);
+    render(
+      <ConsentSignClient
+        token={TOKEN}
+        clinicName="Clínica Aurora"
+        privacyNoticeHref="/privacidade/clinica-aurora"
+        platformName="CuraDesk"
+      />,
+    );
 
     const group = await screen.findByRole("group", { name: "Quem está assinando?" });
     expect(group).toBeDefined();
@@ -149,7 +156,14 @@ describe("ConsentSignClient", () => {
       jsonResponse({ error: { code: "CONSENT_SIGNER_CPF_MISMATCH", message: mismatch } }, 422),
     );
 
-    render(<ConsentSignClient token={TOKEN} clinicName="Clínica Aurora" platformName="CuraDesk" />);
+    render(
+      <ConsentSignClient
+        token={TOKEN}
+        clinicName="Clínica Aurora"
+        privacyNoticeHref="/privacidade/clinica-aurora"
+        platformName="CuraDesk"
+      />,
+    );
     await fillAndSign("Sou o(a) responsável legal", "52998224725");
 
     expect((await screen.findByRole("alert")).textContent).toContain(mismatch);
@@ -166,7 +180,14 @@ describe("ConsentSignClient", () => {
       jsonResponse({ error: { code: "CONSENT_TERM_BLOCKED", message: blocked } }, 410),
     );
 
-    render(<ConsentSignClient token={TOKEN} clinicName="Clínica Aurora" platformName="CuraDesk" />);
+    render(
+      <ConsentSignClient
+        token={TOKEN}
+        clinicName="Clínica Aurora"
+        privacyNoticeHref="/privacidade/clinica-aurora"
+        platformName="CuraDesk"
+      />,
+    );
     await fillAndSign("Sou o(a) paciente", "52998224725");
 
     await screen.findByRole("heading", { name: "Termo bloqueado" });
@@ -181,7 +202,12 @@ describe("ConsentSignClient", () => {
     fakeConsentApi(() => jsonResponse({}, 500));
 
     const { container } = render(
-      <ConsentSignClient token={TOKEN} clinicName="Clínica Aurora" platformName="CuraDesk" />,
+      <ConsentSignClient
+        token={TOKEN}
+        clinicName="Clínica Aurora"
+        privacyNoticeHref="/privacidade/clinica-aurora"
+        platformName="CuraDesk"
+      />,
     );
     const cpf = await screen.findByLabelText("CPF de quem está assinando");
     await expectNoSeriousAxeViolations(container);
@@ -212,7 +238,12 @@ describe("ConsentSignClient", () => {
     );
 
     const { container } = render(
-      <ConsentSignClient token={TOKEN} clinicName={null} platformName="CuraDesk" />,
+      <ConsentSignClient
+        token={TOKEN}
+        clinicName={null}
+        privacyNoticeHref={null}
+        platformName="CuraDesk"
+      />,
     );
 
     await screen.findByRole("heading", { level: 1, name: "Link não encontrado" });

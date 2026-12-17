@@ -64,6 +64,7 @@ describe("clinic branding printed on PDFs (clinica_chang_app)", () => {
       phone: "(71) 3333-0000",
       email: "contato@beta.example",
       verificationPrefix: expect.stringMatching(/^[A-Z]{2,4}$/),
+      privacyNoticeLine: "Aviso de privacidade disponível na recepção da clínica.",
     });
   });
 

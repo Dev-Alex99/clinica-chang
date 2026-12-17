@@ -658,7 +658,7 @@ function drawFooter(
 
   const footerNoticeFontSize = 6.9;
   const footerNoticeLines = wrapParagraph(
-    `Documento gerado eletronicamente por ${clinic.name}. Código de conferência: ${verificationCode}. Validade jurídica condicionada à assinatura manual com carimbo/registro profissional ou assinatura digital qualificada ICP-Brasil (Lei nº 14.063/2020; Res. CFM nº 2.381/2024).`,
+    `Documento gerado eletronicamente por ${clinic.name}. Código de conferência: ${verificationCode}. Validade jurídica condicionada à assinatura manual com carimbo/registro profissional ou assinatura digital qualificada ICP-Brasil (Lei nº 14.063/2020; Res. CFM nº 2.381/2024). ${clinic.privacyNoticeLine ?? ""}`,
     fontRegular,
     footerNoticeFontSize,
     CONTENT_WIDTH,

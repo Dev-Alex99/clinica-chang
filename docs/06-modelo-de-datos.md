@@ -31,6 +31,7 @@ erDiagram
 
     patients ||--o{ patient_allergies : has
     patients ||--o{ patient_allergy_reports : declares
+    patients ||--o{ patient_privacy_records : acknowledges
     patients ||--o{ patient_conditions : has
     patients ||--o{ appointments : schedules
     patients ||--o{ encounters : attends
@@ -86,6 +87,7 @@ Una fila por clínica de la plataforma. Tabla global (sin `clinic_id`); su propi
 | `status` | `clinic_status` | `NOT NULL DEFAULT 'ACTIVE'` | `ACTIVE` o `SUSPENDED` |
 | `timezone` | `VARCHAR(64)` | `NOT NULL DEFAULT 'America/Bahia'` | Reservado; la lógica sigue usando `APP_TIMEZONE` |
 | `reception_pre_triage_enabled` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | La recepción puede registrar la pré-triagem (spec 03, D3). Se cambia en Configurações; la RBAC lo lee como `preTriageEnabledForReception` |
+| `dpo_name` / `dpo_email` / `dpo_phone` | `VARCHAR(160)` / `VARCHAR(160)` / `VARCHAR(40)` | `NULL` | Encarregado de dados (LGPD art. 41), editado en Configurações (migración `0070`). El Aviso de Privacidad público los muestra; si los tres están vacíos muestra el contacto de la clínica, nunca un marcador |
 | `created_at` / `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Auditoría temporal |
 
 #### Columna `clinic_id` en las tablas de clínica
@@ -298,6 +300,30 @@ Alergias que el paciente declara fuera de la consulta (hoy, en el pre-registro p
 - **Índices**: `INDEX idx_patient_allergy_reports_pending ON patient_allergy_reports (patient_id) WHERE status = 'PENDING_REVIEW';`
 - **Integridad**: el `CHECK chk_patient_allergy_reports_review_state` exige columnas de revisión coherentes con el estado. El trigger `enforce_allergy_report_single_review()` solo admite una transición, de `PENDING_REVIEW` a `CONFIRMED` o `DISMISSED`, y únicamente sobre las columnas de revisión; bloquea `DELETE` y `TRUNCATE`, y el rol de la aplicación no tiene `DELETE`.
 - **Acceso y auditoría**: misma visibilidad (RBAC `clinical_alerts`) que `patient_allergies`. La lectura se audita como `PATIENT_ALLERGY_REPORTS_VIEWED` y la revisión como `PATIENT_ALLERGY_REPORT_REVIEWED`, cuya metadata solo lleva el resultado y el número de alergias creadas. La auditoría del pre-registro (`ONBOARDING_LINK_COMPLETED`) solo indica `hasReportedAllergies`.
+
+#### `patient_privacy_records`
+Ciencia del Aviso de Privacidad y consentimientos opcionales del paciente (LGPD; `docs/legal/00-nota-para-alejandro.md` §5, tickets 1 y 2; migración `0070`). Es **solo de anexión**: el estado vigente de cada asunto es su fila más reciente; revocar añade una fila `REVOKED`, nunca edita ni borra. Un paciente sin filas se muestra "Sem registro": la migración no fabricó registros para los pacientes existentes.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `clinic_id` | `UUID` | `NOT NULL DEFAULT app_current_clinic_id() FK -> clinics(id)` | Clínica |
+| `patient_id` | `UUID` | `FK (clinic_id, patient_id) -> patients NOT NULL` | Paciente |
+| `subject` | `privacy_record_subject` | `NOT NULL` (`PRIVACY_NOTICE`, `REMINDERS`, `IMAGE_USE`) | Aviso (Parte A) o consentimiento opcional (Parte B) |
+| `action` | `privacy_record_action` | `NOT NULL` (`ACKNOWLEDGED`, `GRANTED`, `REVOKED`) | `ACKNOWLEDGED` solo para el aviso, y el aviso solo admite `ACKNOWLEDGED` |
+| `text_version` | `VARCHAR(40)` | `NOT NULL` | Versión del texto mostrado (`PRIVACY_TEXT_VERSION`, hoy `0.1-2026-12-16`) |
+| `channel` | `privacy_record_channel` | `NOT NULL` (`ONBOARDING_LINK`, `RECEPTION`) | Dónde se registró |
+| `declarant` | `privacy_declarant` | `NOT NULL` (`PATIENT`, `GUARDIAN`) | Quién declaró; el pre-registro de un menor registra `GUARDIAN` |
+| `recorded_by_user_id` | `UUID` | `FK -> users(id)`; obligatorio si `RECEPTION`, nulo si `ONBOARDING_LINK` | Actor del personal |
+| `onboarding_link_id` | `UUID` | `FK (clinic_id, onboarding_link_id) -> patient_onboarding_links`; obligatorio si `ONBOARDING_LINK` | Enlace de pre-registro |
+| `ip_address` | `INET` | `NULL`; solo en `ONBOARDING_LINK` | IP del dispositivo del paciente (misma convención que `signer_ip` del TCLE) |
+| `recorded_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Momento del registro |
+
+- **Índices**: `INDEX (clinic_id, patient_id, subject, recorded_at)`.
+- **Integridad**: los `CHECK chk_patient_privacy_records_action` y `chk_patient_privacy_records_channel` atan acción con asunto y canal con actor, enlace e IP. Los triggers `prevent_append_only_mutation()` bloquean `UPDATE`, `DELETE` y `TRUNCATE`; el rol de la app solo tiene `SELECT` e `INSERT`. RLS `tenant_isolation`.
+- **Reglas** (`src/lib/privacy/patient-privacy-service.ts`): la ciencia de la misma versión no se repite; conceder un consentimiento ya concedido o revocar uno que no lo está es un 409. El pre-registro registra la ciencia (obligatoria) y los consentimientos marcados para un paciente nuevo o una coincidencia completa por CPF/CNS; una coincidencia incompleta no registra nada. La recepción (SECRETARY o DOCTOR, permiso `patients/update`) registra y revoca en Recepção › Pacientes › Privacidade; ADMIN solo lee.
+- **Auditoría**: la lectura se audita como `PATIENT_PRIVACY_RECORDS_VIEWED` y cada registro como `PATIENT_PRIVACY_RECORDED` (metadata: canal, declarante, versión y `SUBJECT:ACTION`). `ONBOARDING_LINK_COMPLETED` añade `privacyRecorded`.
+- **Aviso público**: `/privacidade/[clinicSlug]` lo localiza con la función `SECURITY DEFINER` `locate_clinic_by_slug(text)` (solo clínicas `ACTIVE`), y `/privacidade` lista las clínicas activas con `list_public_privacy_notices()` (solo `slug` y `display_name`).
 
 #### `patient_conditions`
 Lista persistente de problemas, diagnósticos crónicos y comorbilidades (resumen clínico longitudinal).

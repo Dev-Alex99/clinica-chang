@@ -85,7 +85,11 @@ export interface OnboardingValues {
   readonly guardianName: string;
   readonly guardianRelationship: string;
   readonly guardianCpf: string;
-  readonly lgpdConsent: boolean;
+  /** Parte A: the patient read the clinic's privacy notice (required, not a consent). */
+  readonly privacyNoticeAcknowledged: boolean;
+  /** Parte B: optional consents, unticked by default. */
+  readonly consentReminders: boolean;
+  readonly consentImageUse: boolean;
 }
 
 export const INITIAL_ONBOARDING_VALUES: OnboardingValues = {
@@ -113,7 +117,9 @@ export const INITIAL_ONBOARDING_VALUES: OnboardingValues = {
   guardianName: "",
   guardianRelationship: "",
   guardianCpf: "",
-  lgpdConsent: false,
+  privacyNoticeAcknowledged: false,
+  consentReminders: false,
+  consentImageUse: false,
 };
 
 /** Field-level messages, keyed by the field's `name` (the server's `details[].path` too). */
@@ -133,7 +139,7 @@ export const ONBOARDING_FIELD_ORDER: readonly string[] = [
   "email",
   "addressCep",
   "emergencyContactPhone",
-  "lgpdConsent",
+  "privacyNoticeAcknowledged",
 ];
 
 /** Whether a `YYYY-MM-DD` birth date is under 18 years before today in Salvador. */
@@ -210,9 +216,9 @@ export function validateOnboarding(values: OnboardingValues, isMinor: boolean): 
       errors.guardianCpf = "CPF do responsável inválido.";
     }
   }
-  if (!values.lgpdConsent) {
-    errors.lgpdConsent =
-      "É obrigatório aceitar o termo de consentimento LGPD para enviar o pré-cadastro.";
+  if (!values.privacyNoticeAcknowledged) {
+    errors.privacyNoticeAcknowledged =
+      "Confirme que leu o Aviso de Privacidade para enviar o pré-cadastro.";
   }
   return errors;
 }
@@ -260,6 +266,10 @@ export function buildOnboardingPayload(
     guardianRelationship: isMinor ? optional(values.guardianRelationship) : null,
     guardianCpf: isMinor ? optionalDigits(values.guardianCpf) : null,
     reportedAllergies: optional(values.reportedAllergies),
-    lgpdConsent: true as const,
+    privacyNoticeAcknowledged: true as const,
+    optionalConsents: [
+      ...(values.consentReminders ? (["REMINDERS"] as const) : []),
+      ...(values.consentImageUse ? (["IMAGE_USE"] as const) : []),
+    ],
   };
 }

@@ -17,6 +17,25 @@ describe("PublicPageShell", () => {
     await expectNoSeriousAxeViolations(container);
   });
 
+  it("links the issuing clinic's privacy notice in the footer", async () => {
+    const { container } = render(
+      <PublicPageShell
+        clinicName="Clínica Aurora"
+        platformName="CuraDesk"
+        privacyNoticeHref="/privacidade/clinica-aurora"
+      >
+        <h1>Termo de consentimento</h1>
+      </PublicPageShell>,
+    );
+
+    const footer = screen.getByRole("contentinfo");
+    expect(footer.textContent).toContain("Enviado por meio do CuraDesk");
+    const link = screen.getByRole("link", { name: "Aviso de Privacidade" });
+    expect(link.getAttribute("href")).toBe("/privacidade/clinica-aurora");
+    expect(footer.contains(link)).toBe(true);
+    await expectNoSeriousAxeViolations(container);
+  });
+
   it("shows the platform's own brand when the link has no clinic", async () => {
     const { container } = render(
       <PublicPageShell clinicName={null} platformName="CuraDesk">

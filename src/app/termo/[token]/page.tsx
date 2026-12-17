@@ -6,6 +6,7 @@ import {
 } from "@/lib/clinic/public-page-clinic-name";
 import { getPublicConsentByToken } from "@/lib/consents/consent-service";
 import { getPlatformName } from "@/lib/env";
+import { privacyNoticeHrefOfPublicPage } from "@/lib/privacy/public-page-privacy-href";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,11 @@ export default async function PublicConsentPage({ params }: PublicConsentPagePro
   const clinicName = await findPublicPageClinicName(() => getPublicConsentByToken(token));
 
   return (
-    <ConsentSignClient token={token} clinicName={clinicName} platformName={getPlatformName()} />
+    <ConsentSignClient
+      token={token}
+      clinicName={clinicName}
+      privacyNoticeHref={await privacyNoticeHrefOfPublicPage("consentToken", token)}
+      platformName={getPlatformName()}
+    />
   );
 }

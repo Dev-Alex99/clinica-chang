@@ -6,6 +6,7 @@ import {
 } from "@/lib/clinic/public-page-clinic-name";
 import { getPlatformName } from "@/lib/env";
 import { validateOnboardingToken } from "@/lib/onboarding/onboarding-service";
+import { privacyNoticeHrefOfPublicPage } from "@/lib/privacy/public-page-privacy-href";
 
 export const dynamic = "force-dynamic";
 
@@ -26,5 +27,12 @@ export default async function PublicOnboardingPage({ params }: PublicOnboardingP
   const { token } = await params;
   const clinicName = await findPublicPageClinicName(() => validateOnboardingToken(token));
 
-  return <OnboardingForm token={token} clinicName={clinicName} platformName={getPlatformName()} />;
+  return (
+    <OnboardingForm
+      token={token}
+      clinicName={clinicName}
+      privacyNoticeHref={await privacyNoticeHrefOfPublicPage("onboardingToken", token)}
+      platformName={getPlatformName()}
+    />
+  );
 }

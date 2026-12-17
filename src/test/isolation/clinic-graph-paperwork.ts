@@ -10,6 +10,7 @@ import {
   documentShareLinks,
   examOrders,
   internalReferrals,
+  patientPrivacyRecords,
   payments,
   productTourProgress,
   scheduleBlocks,
@@ -21,11 +22,12 @@ import { generateUuidV7 } from "@/db/uuid";
 import { formatDateInClinicTimezone } from "@/lib/appointments/appointment-schemas";
 import { hashConsentToken } from "@/lib/consents/consent-service";
 import { hashTvDeviceToken } from "@/lib/painel/tv-device-service";
+import { PRIVACY_TEXT_VERSION } from "@/lib/privacy/privacy-record-kinds";
 import type { ClinicGraphTokens, TeamRows } from "./clinic-graph";
 
 /**
- * Documents, consent, referral, template, exam order, finance, blocks, TV and the admin's
- * first-run tour progress of a clinic graph.
+ * Documents, consent, referral, template, exam order, finance, blocks, TV, the admin's
+ * first-run tour progress and the patient's privacy notice acknowledgement of a clinic graph.
  */
 
 function sha256Hex(value: string): string {
@@ -195,6 +197,16 @@ export async function insertPaperwork(
   await tx
     .insert(productTourProgress)
     .values({ userId: team.adminUserId, outcome: "COMPLETED", tourVersion: 1 });
+  // The patient's acknowledgement of the privacy notice, recorded at the reception.
+  await tx.insert(patientPrivacyRecords).values({
+    patientId,
+    subject: "PRIVACY_NOTICE",
+    action: "ACKNOWLEDGED",
+    textVersion: PRIVACY_TEXT_VERSION,
+    channel: "RECEPTION",
+    declarant: "PATIENT",
+    recordedByUserId: team.secretaryUserId,
+  });
   return {
     documentId,
     shareLinkId,

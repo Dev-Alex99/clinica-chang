@@ -10,4 +10,6 @@ export interface ClinicProfile {
   cnpj: string;
   cnes?: string | undefined;
   city: string;
+  /** Where the clinic's privacy notice is, printed in the footer of its documents. */
+  privacyNoticeLine?: string | undefined;
 }

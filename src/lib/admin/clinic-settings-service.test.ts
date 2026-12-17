@@ -163,6 +163,44 @@ describe("clinic settings: each clinic edits only its own legal and contact data
     expect((await getClinicSettings(clinicA.scope, adminA)).cnpj).toBe("51.534.778/0001-11");
   });
 
+  it("saves the encarregado (DPO) named in the privacy notice, and clears it when sent empty", async () => {
+    const verificationPrefix = (await getClinicSettings(clinicA.scope, adminA)).verificationPrefix;
+
+    const saved = await updateClinicSettings(
+      clinicA.scope,
+      adminA,
+      settingsInput({
+        verificationPrefix,
+        dpoName: "  Ana Encarregada ",
+        dpoEmail: "dpo@alfa.example",
+        dpoPhone: "(73) 98888-0000",
+      }),
+      clientMeta,
+    );
+    expect(saved).toMatchObject({
+      dpoName: "Ana Encarregada",
+      dpoEmail: "dpo@alfa.example",
+      dpoPhone: "(73) 98888-0000",
+    });
+
+    await expect(
+      updateClinicSettings(
+        clinicA.scope,
+        adminA,
+        settingsInput({ verificationPrefix, dpoEmail: "não é e-mail" }),
+        clientMeta,
+      ),
+    ).rejects.toThrow("Informe um e-mail válido.");
+
+    const cleared = await updateClinicSettings(
+      clinicA.scope,
+      adminA,
+      settingsInput({ verificationPrefix, dpoName: "", dpoEmail: "", dpoPhone: "" }),
+      clientMeta,
+    );
+    expect(cleared).toMatchObject({ dpoName: null, dpoEmail: null, dpoPhone: null });
+  });
+
   it("refuses a verification prefix another clinic already prints", async () => {
     const prefixOfB = (await getClinicSettings(clinicB.scope, adminB)).verificationPrefix;
 

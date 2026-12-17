@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useId } from "react";
 import type { ReactNode } from "react";
 import { CuraDeskLogo } from "@/components/brand/curadesk-logo";
@@ -15,14 +16,21 @@ const WIDTH_CLASS = { sm: "max-w-[400px]", md: "max-w-[440px]" } as const;
 
 /**
  * The frame of the account screens (login, clinic picker, new password, MFA enrollment): the
- * cards centred on the paper background, and the platform line under them.
+ * cards centred on the paper background, and the platform line under them, with the link to the
+ * clinics' patient privacy notices (`/privacidade`).
  */
 export function AuthPage({ platformName, width = "sm", children }: AuthPageProps) {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-neutral-50 px-4 py-10">
       <div className={`flex w-full flex-col gap-4 ${WIDTH_CLASS[width]}`}>{children}</div>
       <p className="mt-6 text-center text-xs text-neutral-600">
-        {platformName} · Gestão clínica e prontuário eletrônico
+        {platformName} · Gestão clínica e prontuário eletrônico ·{" "}
+        <Link
+          href="/privacidade"
+          className="text-neutral-700 underline underline-offset-2 hover:text-neutral-900"
+        >
+          Avisos de Privacidade
+        </Link>
       </p>
     </main>
   );

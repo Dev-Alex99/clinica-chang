@@ -8,11 +8,7 @@ import { CheckCircleIcon, ClockIcon } from "@/components/ui/icons";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { LoadingState } from "@/components/ui/loading-state";
 import { stripNonDigits } from "@/lib/validators/br";
-import {
-  OnboardingCheckbox,
-  type OnboardingBinding,
-  type UpdateOnboardingValue,
-} from "./onboarding-controls";
+import { type OnboardingBinding, type UpdateOnboardingValue } from "./onboarding-controls";
 import {
   AddressFields,
   AdditionalFields,
@@ -37,6 +33,7 @@ import {
   readJson,
   type PublicApiError,
 } from "./public-api";
+import { OnboardingPrivacyFields } from "./onboarding-privacy-fields";
 import { PublicLinkStatus, problemFromApiError } from "./public-link-status";
 import { PublicPageShell } from "./public-page-shell";
 import { useCepLookup, type CepAddress } from "./use-cep-lookup";
@@ -47,6 +44,8 @@ interface OnboardingFormProps {
   readonly token: string;
   /** The clinic that issued the link; `null` when the token finds none. */
   readonly clinicName: string | null;
+  /** That clinic's privacy notice (`/privacidade/<slug>`); `null` when the token finds none. */
+  readonly privacyNoticeHref: string | null;
   readonly platformName: string;
 }
 
@@ -85,7 +84,12 @@ function formatExpiryBahia(isoString: string): string {
   }).format(date);
 }
 
-export function OnboardingForm({ token, clinicName, platformName }: OnboardingFormProps) {
+export function OnboardingForm({
+  token,
+  clinicName,
+  privacyNoticeHref,
+  platformName,
+}: OnboardingFormProps) {
   const [pageState, setPageState] = useState<PageState>({ kind: "validating" });
   const [values, setValues] = useState<OnboardingValues>(INITIAL_ONBOARDING_VALUES);
   const [errors, setErrors] = useState<OnboardingErrors>({});
@@ -250,7 +254,11 @@ export function OnboardingForm({ token, clinicName, platformName }: OnboardingFo
   const binding: OnboardingBinding = { values, errors, update };
 
   return (
-    <PublicPageShell clinicName={headerClinic} platformName={platformName}>
+    <PublicPageShell
+      clinicName={headerClinic}
+      platformName={platformName}
+      privacyNoticeHref={privacyNoticeHref}
+    >
       {pageState.kind === "validating" ? (
         <div className="rounded-lg border border-neutral-200 bg-white p-6">
           <LoadingState label="Validando seu link de pré-cadastro" rows={5} />
@@ -318,12 +326,11 @@ export function OnboardingForm({ token, clinicName, platformName }: OnboardingFo
               <AdditionalFields form={binding} />
 
               <div className="flex flex-col gap-4 border-t border-neutral-200 pt-6">
-                <OnboardingCheckbox form={binding} name="lgpdConsent">
-                  Autorizo o tratamento dos meus dados pessoais e de saúde pela{" "}
-                  <strong className="font-semibold">{pageState.link.clinicName}</strong>{" "}
-                  exclusivamente para fins de cadastro, agendamento e assistência clínica, em
-                  conformidade com a Lei Geral de Proteção de Dados (LGPD — Lei nº 13.709/2018).
-                </OnboardingCheckbox>
+                <OnboardingPrivacyFields
+                  form={binding}
+                  clinicName={pageState.link.clinicName}
+                  noticeHref={privacyNoticeHref}
+                />
 
                 {formError !== null ? <InlineAlert tone="error">{formError}</InlineAlert> : null}
 

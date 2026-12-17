@@ -4,6 +4,8 @@ import type { ClinicId } from "@/db/clinic-id";
 import { clinics } from "@/db/schema";
 import type { Clinic } from "@/db/schema";
 import type { TenantTx } from "@/db/tenant-scope";
+import { parseCanonicalHost } from "@/lib/http/canonical-host";
+import { privacyNoticeFooterLine } from "@/lib/privacy/privacy-notice-url";
 import type { ClinicContactBlock } from "./clinic-contact-block";
 import type { ClinicProfile } from "./clinic-profile";
 
@@ -85,6 +87,10 @@ export function toClinicBranding(clinic: Clinic): ClinicBranding {
     address: formatClinicAddress(clinic),
     city: formatClinicCity(clinic),
     verificationPrefix: clinic.verificationPrefix,
+    privacyNoticeLine: privacyNoticeFooterLine(
+      clinic.slug,
+      parseCanonicalHost(process.env.CANONICAL_HOST),
+    ),
     ...(phone !== null ? { phone } : {}),
     ...(email !== null ? { email } : {}),
     ...(cnes !== null ? { cnes } : {}),

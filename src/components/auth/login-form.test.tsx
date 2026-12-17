@@ -67,6 +67,9 @@ describe("LoginForm", () => {
     expect(email.placeholder).toBe("seu.email@clinica.com.br");
     expect(passwordField().type).toBe("password");
     expect(document.body.textContent ?? "").not.toMatch(/chang|usuário/i);
+    expect(screen.getByRole("link", { name: "Avisos de Privacidade" }).getAttribute("href")).toBe(
+      "/privacidade",
+    );
   });
 
   it("shows and hides the password", async () => {

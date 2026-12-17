@@ -129,6 +129,16 @@ describe("public token locators", () => {
     return codeHash;
   }
 
+  /** The clinic's public slug, the key of its privacy notice page. */
+  async function slugOf(clinic: TestClinic): Promise<string> {
+    const [row] = await databases.owner
+      .select({ slug: clinics.slug })
+      .from(clinics)
+      .where(eq(clinics.id, clinic.clinicId));
+    if (row === undefined) throw new Error("test clinic not found");
+    return row.slug;
+  }
+
   const fixtureOf: Record<ClinicLocator, (clinic: TestClinic) => Promise<string>> = {
     onboardingToken: onboardingLinkIn,
     consentToken: consentTermIn,
@@ -136,6 +146,7 @@ describe("public token locators", () => {
     verificationCode: async (clinic) => (await documentIn(clinic)).verificationCode,
     tvDeviceToken: pairedTvIn,
     invitationCode: invitationIn,
+    clinicSlug: slugOf,
   };
 
   beforeAll(async () => {

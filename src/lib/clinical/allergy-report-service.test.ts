@@ -85,7 +85,7 @@ describe("patient-reported allergies (allergy report service)", () => {
         motherName: "Mãe Relato",
         phone: "(71) 99555-0101",
         reportedAllergies,
-        lgpdConsent: true,
+        privacyNoticeAcknowledged: true,
       },
       CLIENT_META,
       databases.app,

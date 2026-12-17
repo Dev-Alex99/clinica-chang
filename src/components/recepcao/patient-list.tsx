@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { MessageIcon, PencilIcon } from "@/components/ui/icons";
+import { MessageIcon, PencilIcon, ShieldCheckIcon } from "@/components/ui/icons";
 import { maskCpf } from "@/lib/patients/cpf-mask";
 import { calculateAgeYears } from "@/lib/patients/patient-schemas";
 import { stripNonDigits } from "@/lib/validators/br";
@@ -34,10 +34,15 @@ export interface PatientListProps {
   /** The patient whose cadastro is being opened; every Editar waits meanwhile. */
   readonly loadingEditId: string | null;
   readonly onEdit: (patientId: string) => void;
+  /** Opens the patient's privacy notice acknowledgement and consents (LGPD). */
+  readonly onPrivacy: (patientId: string, displayName: string) => void;
 }
 
-/** The clinic's patients: CPF and CNS masked, the age with its legal meaning, Editar per row. */
-export function PatientList({ patients, loadingEditId, onEdit }: PatientListProps) {
+/**
+ * The clinic's patients: CPF and CNS masked, the age with its legal meaning, Editar and
+ * Privacidade per row.
+ */
+export function PatientList({ patients, loadingEditId, onEdit, onPrivacy }: PatientListProps) {
   return (
     <div className="@container">
       <table className="block w-full border-collapse text-left @3xl:table">
@@ -123,7 +128,16 @@ export function PatientList({ patients, loadingEditId, onEdit }: PatientListProp
                     ? `${patient.addressCity}${patient.addressUf !== null ? `/${patient.addressUf}` : ""}`
                     : "—"}
                 </td>
-                <td className="flex items-end justify-end @3xl:table-cell @3xl:py-2.5 @3xl:pl-3 @3xl:pr-4 @3xl:text-right @3xl:align-middle">
+                <td className="col-span-2 flex flex-wrap items-end justify-end gap-2 @3xl:table-cell @3xl:space-x-2 @3xl:py-2.5 @3xl:pl-3 @3xl:pr-4 @3xl:text-right @3xl:align-middle @3xl:whitespace-nowrap">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon={<ShieldCheckIcon size="sm" />}
+                    aria-label={`Privacidade (LGPD) de ${displayName}`}
+                    onClick={() => onPrivacy(patient.id, displayName)}
+                  >
+                    Privacidade
+                  </Button>
                   <Button
                     size="sm"
                     variant="secondary"

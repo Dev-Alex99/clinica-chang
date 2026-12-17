@@ -5,6 +5,7 @@ import { ClinicSettingsPanel } from "./clinic-settings-panel";
 
 const SETTINGS = {
   clinicId: "00000000-0000-7000-8000-000000000001",
+  slug: "clinica-chang",
   displayName: "Clínica Chang",
   legalName: "Clínica Chang",
   cnpj: "51.534.778/0001-11",
@@ -18,6 +19,9 @@ const SETTINGS = {
   city: "Pau Brasil",
   phone: null,
   email: null,
+  dpoName: null,
+  dpoEmail: null,
+  dpoPhone: null,
   verificationPrefix: "CC",
   receptionPreTriageEnabled: true,
   updatedAt: "2026-12-10T12:00:00.000Z",
@@ -96,6 +100,32 @@ describe("ClinicSettingsPanel", () => {
 
     await screen.findByText("Dados atualizados — os novos PDFs já usarão estas informações.");
     expect(api.patches).toEqual([expect.objectContaining({ receptionPreTriageEnabled: false })]);
+  });
+
+  it("edits the encarregado (DPO) and links the clinic's privacy notice", async () => {
+    const api = stubSettingsApi();
+    const user = userEvent.setup();
+    render(<ClinicSettingsPanel />);
+
+    const name = await screen.findByRole("textbox", { name: "Nome do encarregado" });
+    expect(
+      screen.getByRole("link", { name: "Ver o Aviso de Privacidade" }).getAttribute("href"),
+    ).toBe("/privacidade/clinica-chang");
+    await user.type(name, "Ana Encarregada");
+    await user.type(
+      screen.getByRole("textbox", { name: "E-mail do encarregado" }),
+      "dpo@clinica.test",
+    );
+    await user.click(screen.getByRole("button", { name: "Salvar dados da clínica" }));
+
+    await screen.findByText("Dados atualizados — os novos PDFs já usarão estas informações.");
+    expect(api.patches).toEqual([
+      expect.objectContaining({
+        dpoName: "Ana Encarregada",
+        dpoEmail: "dpo@clinica.test",
+        dpoPhone: "",
+      }),
+    ]);
   });
 
   it("shows the server's refusal of a verification prefix another clinic uses", async () => {

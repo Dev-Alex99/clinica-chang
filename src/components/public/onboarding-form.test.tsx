@@ -36,7 +36,14 @@ function fakeOnboardingApi(submit: () => Response) {
 }
 
 function renderForm(clinicName: string | null = "Clínica Aurora") {
-  return render(<OnboardingForm token={TOKEN} clinicName={clinicName} platformName="CuraDesk" />);
+  return render(
+    <OnboardingForm
+      token={TOKEN}
+      clinicName={clinicName}
+      privacyNoticeHref={clinicName === null ? null : "/privacidade/clinica-aurora"}
+      platformName="CuraDesk"
+    />,
+  );
 }
 
 describe("OnboardingForm", () => {
@@ -109,6 +116,30 @@ describe("OnboardingForm", () => {
     expect(screen.queryByText("Informe seu nome completo.")).toBeNull();
   });
 
+  it("asks for the privacy notice acknowledgement, links the clinic's notice, and leaves the optional consents unticked", async () => {
+    const fetchMock = fakeOnboardingApi(() => jsonResponse({}, 500));
+    const { container } = renderForm();
+
+    const acknowledgement = await screen.findByRole("checkbox", {
+      name: /Li e entendi o Aviso de Privacidade da Clínica Aurora/,
+    });
+    const noticeLinks = screen.getAllByRole("link", { name: /Aviso de Privacidade/ });
+    expect(noticeLinks.map((link) => link.getAttribute("href"))).toEqual([
+      "/privacidade/clinica-aurora",
+      "/privacidade/clinica-aurora",
+    ]);
+    for (const name of [/Lembretes e avisos/, /Uso de imagem/]) {
+      expect(screen.getByRole("checkbox", { name })).toHaveProperty("checked", false);
+    }
+    expect(screen.queryByText(/Autorizo o tratamento dos meus dados/)).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Enviar pré-cadastro" }));
+    screen.getByText("Confirme que leu o Aviso de Privacidade para enviar o pré-cadastro.");
+    expect(acknowledgement.getAttribute("aria-invalid")).toBe("true");
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+    await expectNoSeriousAxeViolations(container);
+  });
+
   it("sends the masked fields as digits and thanks the patient", async () => {
     const fetchMock = fakeOnboardingApi(() =>
       jsonResponse({ data: { status: "CREATED_PATIENT", message: "ok" } }, 201),
@@ -124,7 +155,10 @@ describe("OnboardingForm", () => {
     await userEvent.selectOptions(screen.getByLabelText("Sexo biológico"), "FEMALE");
     await userEvent.click(screen.getByLabelText("Não consta"));
     await userEvent.type(screen.getByLabelText("Telefone (WhatsApp)"), "71999998888");
-    await userEvent.click(screen.getByLabelText(/Autorizo o tratamento dos meus dados/));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: /Li e entendi o Aviso de Privacidade/ }),
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: /Lembretes e avisos/ }));
     await userEvent.click(screen.getByRole("button", { name: "Enviar pré-cadastro" }));
 
     await screen.findByRole("heading", { level: 1, name: "Pré-cadastro enviado" });
@@ -140,8 +174,10 @@ describe("OnboardingForm", () => {
       phone: "71999998888",
       phoneIsWhatsapp: true,
       addressUf: "BA",
-      lgpdConsent: true,
+      privacyNoticeAcknowledged: true,
+      optionalConsents: ["REMINDERS"],
     });
+    expect(body).not.toHaveProperty("lgpdConsent");
     await waitFor(() => {
       expect(screen.queryByRole("button", { name: "Enviar pré-cadastro" })).toBeNull();
     });
