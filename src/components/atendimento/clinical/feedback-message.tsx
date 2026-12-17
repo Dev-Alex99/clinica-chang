@@ -27,3 +27,28 @@ export function FeedbackMessage({ tone, message, onClose }: FeedbackMessageProps
     </div>
   );
 }
+
+interface FeedbackMessagesProps {
+  readonly error: string | null;
+  readonly success: string | null;
+  readonly onCloseError: () => void;
+  readonly onCloseSuccess: () => void;
+}
+
+/** The workspace's error and success lines, in a live region that is always mounted. */
+export function FeedbackMessages({
+  error,
+  success,
+  onCloseError,
+  onCloseSuccess,
+}: FeedbackMessagesProps) {
+  // Always mounted, so screen readers announce each new message.
+  return (
+    <div aria-live="polite" className="space-y-4 empty:hidden">
+      {error !== null && <FeedbackMessage tone="error" message={error} onClose={onCloseError} />}
+      {success !== null && (
+        <FeedbackMessage tone="success" message={success} onClose={onCloseSuccess} />
+      )}
+    </div>
+  );
+}

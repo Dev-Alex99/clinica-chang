@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiFetch } from "./api-fetch";
+import { localDrafts } from "./local-draft/local-drafts";
 import {
   getSessionExpiredSnapshot,
   notifySessionRestored,
@@ -100,6 +101,24 @@ describe("signOut", () => {
     );
 
     await expect(signOut()).resolves.toBeUndefined();
+  });
+
+  it("wipes the encrypted local copies of drafts, even when the logout request fails", async () => {
+    const owner = { userId: "user-doctor", clinicId: "clinic-a" };
+    await localDrafts.save(owner, "clinical-encounter:enc-1", {
+      snapshot: "texto não salvo",
+      baseUpdatedAt: null,
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+
+    await signOut();
+
+    await expect(localDrafts.read(owner, "clinical-encounter:enc-1")).resolves.toBeNull();
   });
 
   it("lets the next session's requests through once the user signs in again", async () => {

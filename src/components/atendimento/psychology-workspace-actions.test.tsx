@@ -91,7 +91,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 interface FakeApi {
-  readonly calls: { readonly method: string; readonly url: string }[];
+  readonly calls: { readonly method: string; readonly url: string; readonly body: unknown }[];
   readonly foreign: string[];
 }
 
@@ -103,7 +103,8 @@ function fakeApi(): FakeApi {
     vi.fn<typeof fetch>(async (input, init) => {
       const url = String(input);
       const method = init?.method ?? "GET";
-      api.calls.push({ method, url });
+      const body: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : null;
+      api.calls.push({ method, url, body });
       if (!PSYCHOLOGY_ENDPOINTS.some((pattern) => pattern.test(url))) {
         api.foreign.push(url);
         return jsonResponse({ error: { code: "FORBIDDEN", message: "Proibido." } }, 403);
@@ -166,7 +167,10 @@ describe("PsychologyEncounterWorkspace: one main action", () => {
     await user.click(within(dialog).getByRole("button", { name: "Só assinar" }));
 
     expect(await screen.findByText(/Registro psicológico assinado com sucesso/)).toBeTruthy();
-    expect(api.calls.some((call) => call.url === SIGN_URL)).toBe(true);
+    // The signature pins the version the last save returned (ticket fiabilidad/02).
+    expect(api.calls.filter((call) => call.url === SIGN_URL)).toEqual([
+      { method: "POST", url: SIGN_URL, body: { expectedUpdatedAt: "2026-12-10T12:30:00.000Z" } },
+    ]);
     expect(api.calls.some((call) => call.url === TRANSITION_URL)).toBe(false);
     expect(screen.getByRole("button", { name: "Finalizar atendimento" })).toBeTruthy();
   });

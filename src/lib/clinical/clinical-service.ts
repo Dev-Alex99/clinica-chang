@@ -38,7 +38,6 @@ import {
 } from "./clinical-errors";
 import { validateCiap2CodesExist, validateCid10CodesExist } from "./clinical-code-validation";
 import { computeAddendumContentHash } from "./clinical-content-hash";
-import { signClinicalRecordInTx } from "./clinical-sign";
 import { prepareCopyForwardProvenance } from "./copy-forward-service";
 import {
   assertPayloadKeepsRecordVersion,
@@ -48,6 +47,7 @@ import {
 import { schemaVersionKeyFor } from "./specialty-form-key";
 
 export { computeClinicalRecordContentHash } from "./clinical-content-hash";
+export { signClinicalRecord } from "./clinical-sign";
 
 export {
   ClinicalRecordImmutableError,
@@ -468,36 +468,6 @@ export async function updateClinicalRecord(
         updatedFields,
       },
     });
-
-    const [hydrated] = await hydrateClinicalRecords(tx, chart, eq(clinicalRecords.id, recordId), {
-      limit: 1,
-    });
-    if (hydrated === undefined) {
-      throw new ClinicalRecordNotFoundError(recordId);
-    }
-    return hydrated;
-  });
-}
-
-/**
- * Signs and permanently locks a `DRAFT` medical clinical record (only on its encounter's
- * clinical form: 422 `SPECIALTY_FORM_MISMATCH` otherwise) by computing a deterministic
- * SHA-256 `contentHash` over SOAP, specialty payload, and CID-10/CIAP-2 codes.
- * Records an atomic fail-closed `CLINICAL_RECORD_SIGNED` audit event.
- */
-export async function signClinicalRecord(
-  scope: TenantScope,
-  actor: AuthActor,
-  rawId: string,
-  clientMeta?: RequestClientMetadata,
-): Promise<ClinicalRecordDetail> {
-  assertAuthorized(actor, "clinical_records", "sign");
-
-  const recordId = clinicalRecordIdParamSchema.parse(rawId);
-
-  return scope.run(async (tx) => {
-    const chart = await openClinicalRecordChart(tx, actor, recordId);
-    await signClinicalRecordInTx(tx, actor, chart, recordId, { clientMeta });
 
     const [hydrated] = await hydrateClinicalRecords(tx, chart, eq(clinicalRecords.id, recordId), {
       limit: 1,

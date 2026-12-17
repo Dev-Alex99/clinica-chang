@@ -13,6 +13,7 @@ import { ShortcutsHelp } from "@/components/shared/shortcuts-help";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { rememberActiveClinic } from "@/lib/client/clinic-context";
 import type { ShellClinic } from "@/lib/client/clinic-context";
+import { rememberLocalDraftOwner } from "@/lib/client/local-draft/local-drafts";
 import { signOut } from "@/lib/client/sign-out";
 import { flushUnsavedWork, hasUnsavedWork } from "@/lib/client/unsaved-changes";
 import { hasAnyRole } from "@/lib/auth/roles";
@@ -45,6 +46,8 @@ type AccountDialog = "password" | "mfa" | null;
 export function AppShell({ actor, accountName, clinic, children }: AppShellProps) {
   // Idempotent, so safe during render: it must be set before any child can send a mutation.
   rememberActiveClinic(clinic.clinicId);
+  // Local copies of unsaved drafts are readable only by this user in this clinic (fiabilidad/01).
+  rememberLocalDraftOwner({ userId: actor.userId, clinicId: clinic.clinicId });
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isScreenLocked, setIsScreenLocked] = useState(false);

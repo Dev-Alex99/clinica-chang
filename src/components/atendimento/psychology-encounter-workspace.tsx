@@ -11,6 +11,7 @@ import {
   QuickScheduleModal,
 } from "@/components/shared/quick-schedule-modal";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { requestSignature } from "@/lib/client/request-signature";
 import { missingFieldsToSignMessage } from "@/lib/psychology/psychology-sign-rules";
 import { outcomeForStatus, useDraftAutosave } from "@/lib/client/use-draft-autosave";
 import type { PersistOutcome, SaveTrigger } from "@/lib/client/use-draft-autosave";
@@ -290,10 +291,8 @@ export function PsychologyEncounterWorkspace({
         return false;
       }
 
-      const response = await apiFetch(`/api/v1/psychology-records/${saved.id}/sign`, {
-        method: "POST",
-        credentials: "same-origin",
-      });
+      const signUrl = `/api/v1/psychology-records/${saved.id}/sign`;
+      const response = await requestSignature(signUrl, saved.updatedAt);
       const responseJson: unknown = await response.json();
 
       if (!response.ok) {

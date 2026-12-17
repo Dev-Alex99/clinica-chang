@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 const SRC = resolve(__dirname, "../../..");
 const ENTRY = resolve(SRC, "components/atendimento/psychology-encounter-workspace.tsx");
 const CLINICAL_DIR = resolve(SRC, "components/atendimento/clinical");
+const LOCAL_DRAFT_DIR = resolve(SRC, "lib/client/local-draft");
 
 /** Medical endpoints the psychology workspace must never name (D4, CFP sigilo). */
 const MEDICAL_ENDPOINTS: readonly string[] = [
@@ -120,6 +121,13 @@ describe("psychology workspace isolation (spec 05, D4)", () => {
         .filter((url) => MEDICAL_ENDPOINTS.some((endpoint) => url.includes(endpoint)))
         .map((url) => `${relative(SRC, file)}: ${url}`),
     );
+    expect(offenders).toEqual([]);
+  });
+
+  it("keeps no copy of the session in the browser: it reaches no local-draft module (ticket fiabilidad/01)", () => {
+    const offenders = files
+      .filter((file) => file.startsWith(`${LOCAL_DRAFT_DIR}/`))
+      .map((file) => relative(SRC, file));
     expect(offenders).toEqual([]);
   });
 });

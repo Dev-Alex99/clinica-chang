@@ -2,13 +2,16 @@ import { eq } from "drizzle-orm";
 import { lockEncounter } from "@/db/row-locks";
 import { clinicalRecords } from "@/db/schema";
 import type { ClinicalRecord } from "@/db/schema";
-import type { TenantTx } from "@/db/tenant-scope";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { lockEncounterTriage } from "@/lib/triage/triage-read";
 import type { PatientChart } from "./chart-access";
+import { hydrateClinicalRecords, openClinicalRecordChart } from "./clinical-record-reads";
+import type { ClinicalRecordDetail } from "./clinical-record-reads";
+import { clinicalRecordIdParamSchema } from "./clinical-schemas";
 import { computeClinicalRecordContentHash } from "./clinical-content-hash";
 import {
   ClinicalRecordImmutableError,
@@ -159,4 +162,46 @@ export async function signClinicalRecordInTx(
   });
 
   return signed;
+}
+
+/** What a signature request may pin: the version of the draft the doctor reviewed. */
+export interface SignatureVersion {
+  /** The draft's `updatedAt` the doctor reviewed; a later save refuses the signature with 409. */
+  readonly expectedUpdatedAt?: string | undefined;
+}
+
+/**
+ * Signs and permanently locks a `DRAFT` medical clinical record (only on its encounter's
+ * clinical form: 422 `SPECIALTY_FORM_MISMATCH` otherwise) by computing a deterministic
+ * SHA-256 `contentHash` over SOAP, specialty payload, and CID-10/CIAP-2 codes.
+ * Records an atomic fail-closed `CLINICAL_RECORD_SIGNED` audit event. With `expectedUpdatedAt`
+ * (always sent by the sign route), a draft saved since that version is refused with
+ * `ClinicalRecordStaleError` (409), so no text the doctor did not review is signed.
+ */
+export async function signClinicalRecord(
+  scope: TenantScope,
+  actor: AuthActor,
+  rawId: string,
+  clientMeta?: RequestClientMetadata,
+  version: SignatureVersion = {},
+): Promise<ClinicalRecordDetail> {
+  assertAuthorized(actor, "clinical_records", "sign");
+
+  const recordId = clinicalRecordIdParamSchema.parse(rawId);
+
+  return scope.run(async (tx) => {
+    const chart = await openClinicalRecordChart(tx, actor, recordId);
+    await signClinicalRecordInTx(tx, actor, chart, recordId, {
+      clientMeta,
+      expectedUpdatedAt: version.expectedUpdatedAt,
+    });
+
+    const [hydrated] = await hydrateClinicalRecords(tx, chart, eq(clinicalRecords.id, recordId), {
+      limit: 1,
+    });
+    if (hydrated === undefined) {
+      throw new ClinicalRecordNotFoundError(recordId);
+    }
+    return hydrated;
+  });
 }

@@ -6,6 +6,7 @@ import type { EncounterStatus } from "@/db/schema/enums";
 import { MEDICAL_FORM_KEY_LABELS } from "@/lib/clinical/specialty-form-key";
 import type { MedicalFormKey } from "@/lib/clinical/specialty-form-key";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { requestSignature } from "@/lib/client/request-signature";
 import { outcomeForStatus } from "@/lib/client/use-draft-autosave";
 import type { PersistOutcome, SaveTrigger } from "@/lib/client/use-draft-autosave";
 import { usePersistedFlag } from "@/lib/client/use-persisted-flag";
@@ -28,8 +29,9 @@ import { createDraftStore } from "./clinical/draft-store";
 import { EncounterActions } from "./clinical/encounter-actions";
 import { EncounterFollowUpActions } from "./clinical/encounter-follow-up-actions";
 import { EncounterHeader } from "./clinical/encounter-header";
-import { FeedbackMessage } from "./clinical/feedback-message";
+import { FeedbackMessages } from "./clinical/feedback-message";
 import { FormMismatchNotice } from "./clinical/form-mismatch-notice";
+import { LocalDraftRecovery } from "./clinical/local-draft-recovery";
 import { usePromoteCode } from "./clinical/promote-code";
 import { RecordLoadError, RecordLoading } from "./clinical/record-load-error";
 import { SignConfirmModal } from "./clinical/sign-confirm-modal";
@@ -360,10 +362,8 @@ function EncounterWorkspace({
         return;
       }
 
-      const response = await apiFetch(`/api/v1/clinical-records/${target.id}/sign`, {
-        method: "POST",
-        credentials: "same-origin",
-      });
+      const signUrl = `/api/v1/clinical-records/${target.id}/sign`;
+      const response = await requestSignature(signUrl, target.updatedAt);
       const json: unknown = await response.json().catch(() => null);
       if (!response.ok) {
         showFeedback(extractApiErrorMessage(json, "Não foi possível assinar o prontuário."), null);
@@ -471,23 +471,19 @@ function EncounterWorkspace({
           />
         </EncounterHeader>
 
-        {/* Always mounted, so screen readers announce each new message. */}
-        <div aria-live="polite" className="space-y-4 empty:hidden">
-          {feedbackError !== null && (
-            <FeedbackMessage
-              tone="error"
-              message={feedbackError}
-              onClose={() => setFeedbackError(null)}
-            />
-          )}
-          {feedbackSuccess !== null && (
-            <FeedbackMessage
-              tone="success"
-              message={feedbackSuccess}
-              onClose={() => setFeedbackSuccess(null)}
-            />
-          )}
-        </div>
+        <FeedbackMessages
+          error={feedbackError}
+          success={feedbackSuccess}
+          onCloseError={() => setFeedbackError(null)}
+          onCloseSuccess={() => setFeedbackSuccess(null)}
+        />
+        <LocalDraftRecovery
+          store={store}
+          encounterId={encounter.id}
+          record={record}
+          ready={canEditDraft}
+          saveFailed={saveProblem !== null}
+        />
 
         {formMismatch !== null && record !== null && !isSigned && (
           <FormMismatchNotice

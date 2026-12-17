@@ -5,6 +5,7 @@ import { extractRequestClientMetadata } from "@/lib/auth/session";
 import { clinicalRecordIdParamSchema } from "@/lib/clinical/clinical-schemas";
 import { signClinicalRecord } from "@/lib/clinical/clinical-service";
 import { apiHandler } from "@/lib/http/api-handler";
+import { readSignRequest, SIGN_REQUEST_VALIDATION_MESSAGE } from "@/lib/http/sign-request";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -30,9 +31,11 @@ export const POST = apiHandler(
     const { id } = await context.params;
     const recordId = clinicalRecordIdParamSchema.parse(id);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const signed = await signClinicalRecord(scope, actor, recordId, clientMeta);
+    // The version the professional reviewed: a draft saved since is refused with 409.
+    const version = await readSignRequest(request);
+    const signed = await signClinicalRecord(scope, actor, recordId, clientMeta, version);
 
     return jsonResponse({ data: signed }, 200);
   },
-  { validationMessage: "Dados inválidos." },
+  { validationMessage: SIGN_REQUEST_VALIDATION_MESSAGE },
 );

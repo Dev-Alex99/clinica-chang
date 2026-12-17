@@ -37,6 +37,8 @@ import {
   PsychologyRecordIncompleteError,
 } from "./psychology-sign-rules";
 import { runAsPsychologist } from "./psychologist-scope";
+import { assertPsychologyRecordVersion } from "./psychology-version";
+import type { PsychologyExpectedVersion } from "./psychology-version";
 
 export { hasSignedPsychologyRecordForEncounter } from "./psychologist-scope";
 export {
@@ -539,16 +541,7 @@ export async function updatePsychologyRecord(
       throw new PsychologyRecordImmutableError(existing.id);
     }
 
-    if (
-      parsed.expectedUpdatedAt !== undefined &&
-      Date.parse(parsed.expectedUpdatedAt) !== existing.updatedAt.getTime() &&
-      (parsed.editorId === undefined || parsed.editorId !== existing.lastEditorId)
-    ) {
-      throw new PsychologyRecordConflictError(
-        `Psychology record ${existing.id} changed since it was loaded`,
-        "Este registro foi alterado em outra janela ou dispositivo. Copie seu texto e recarregue a página.",
-      );
-    }
+    assertPsychologyRecordVersion(existing, parsed, "save");
 
     const currentContent = decryptRecordContent(existing);
     const nextSessionNumber =
@@ -626,12 +619,14 @@ export async function updatePsychologyRecord(
 /**
  * Seals and signs a DRAFT psychology record with a SHA-256 `contentHash` and `signedAt` timestamp.
  * Once SIGNED, the record becomes permanently immutable (enforced by service + PostgreSQL trigger).
+ * A draft saved after `expectedUpdatedAt` (always sent by the sign route) is refused with 409.
  */
 export async function signPsychologyRecord(
   scope: TenantScope,
   actor: AuthActor,
   rawRecordId: string,
   clientMeta?: RequestClientMetadata,
+  version: Pick<PsychologyExpectedVersion, "expectedUpdatedAt"> = {},
 ): Promise<PsychologyRecordDetail> {
   const recordId = psychologyRecordIdParamSchema.parse(rawRecordId);
 
@@ -673,6 +668,7 @@ export async function signPsychologyRecord(
     if (existing.status === "SIGNED") {
       throw new PsychologyRecordImmutableError(existing.id);
     }
+    assertPsychologyRecordVersion(existing, version, "sign");
 
     const decryptedContent = decryptRecordContent(existing);
     const missingMessage = missingFieldsToSignMessage(decryptedContent);

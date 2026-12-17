@@ -24,6 +24,14 @@ const liveStreamGlobal = {
     "Open the live queue stream with useQueueStream (src/lib/client/use-queue-stream.ts), which reconnects and catches up.",
 };
 
+// Clinical text kept in the browser goes only through the encrypted local-draft vault: a key per
+// user and clinic, non-extractable, wiped on sign-out and after 24 h (ticket fiabilidad/01).
+const browserDatabaseGlobal = {
+  name: "indexedDB",
+  message:
+    "Keep draft text in the browser only through localDrafts (src/lib/client/local-draft), which encrypts it per user and clinic.",
+};
+
 const eslintConfig = [
   {
     ignores: [
@@ -56,7 +64,12 @@ const eslintConfig = [
       // with useConfirm()/ConfirmDialog (src/components/ui). The `beforeunload` prompt is the only
       // browser dialog left, and it is not called this way.
       "no-alert": "error",
-      "no-restricted-globals": ["error", ...browserDialogGlobals, liveStreamGlobal],
+      "no-restricted-globals": [
+        "error",
+        ...browserDialogGlobals,
+        liveStreamGlobal,
+        browserDatabaseGlobal,
+      ],
       "no-restricted-properties": [
         "error",
         ...["window", "globalThis", "self"].flatMap((object) =>
@@ -75,7 +88,14 @@ const eslintConfig = [
     // open (reliability audit 2026-12-16). Tests stub the global.
     files: ["src/lib/client/use-queue-stream.ts", "src/**/*.test.{ts,tsx}"],
     rules: {
-      "no-restricted-globals": ["error", ...browserDialogGlobals],
+      "no-restricted-globals": ["error", ...browserDialogGlobals, browserDatabaseGlobal],
+    },
+  },
+  {
+    // The vault's one IndexedDB handle (ticket fiabilidad/01).
+    files: ["src/lib/client/local-draft/local-drafts.ts"],
+    rules: {
+      "no-restricted-globals": ["error", ...browserDialogGlobals, liveStreamGlobal],
     },
   },
   {

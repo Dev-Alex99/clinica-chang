@@ -20,9 +20,12 @@ vi.mock("next/navigation", () => ({
 
 const SIGN_URL = `/api/v1/clinical-records/${RECORD_ID}/sign`;
 
-/** Serves the draft and accepts its save and signature; returns the URLs of the POSTs sent. */
-function fakeApi(): string[] {
-  const posts: string[] = [];
+/** The version the save answers with: the signature must pin it (ticket fiabilidad/02). */
+const SAVED_AT = "2026-12-10T12:20:00.000Z";
+
+/** Serves the draft and accepts its save and signature; returns the POSTs sent (URL and body). */
+function fakeApi(): { readonly url: string; readonly body: unknown }[] {
+  const posts: { readonly url: string; readonly body: unknown }[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof fetch>(async (input, init) => {
@@ -31,10 +34,11 @@ function fakeApi(): string[] {
         return jsonResponse({ data: [serverDraftRecord()] });
       }
       if (url === SAVE_URL && init?.method === "PATCH") {
-        return jsonResponse({ data: serverDraftRecord() });
+        return jsonResponse({ data: { ...serverDraftRecord(), updatedAt: SAVED_AT } });
       }
       if (init?.method === "POST") {
-        posts.push(url);
+        const body: unknown = typeof init.body === "string" ? JSON.parse(init.body) : null;
+        posts.push({ url, body });
       }
       if (url === SIGN_URL) {
         return jsonResponse({
@@ -114,7 +118,7 @@ describe("the workspace header's actions (spec 05, D5)", () => {
     await screen.findByText(
       "Prontuário assinado com sucesso. Alterações futuras podem ser registradas como adendo.",
     );
-    expect(posts).toEqual([SIGN_URL]);
+    expect(posts).toEqual([{ url: SIGN_URL, body: { expectedUpdatedAt: SAVED_AT } }]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
