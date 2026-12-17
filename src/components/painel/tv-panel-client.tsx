@@ -15,6 +15,7 @@ import {
 import type { PainelCallItem, PainelCalls } from "./tv-panel-api";
 import { TvPairingScreen } from "./tv-pairing-screen";
 import { useQueueStream } from "@/lib/client/use-queue-stream";
+import { timedFetch } from "@/lib/client/timed-fetch";
 
 export interface TvPanelClientProps {
   readonly initialPaired: boolean;
@@ -128,7 +129,7 @@ export function TvPanelClient({
     setPairingError(null);
 
     try {
-      const response = await fetch("/api/public/painel/pair", {
+      const response = await timedFetch("/api/public/painel/pair", {
         method: "POST",
         cache: "no-store",
       });
@@ -175,7 +176,7 @@ export function TvPanelClient({
 
     const checkPairingStatus = async (): Promise<void> => {
       try {
-        const response = await fetch("/api/public/painel/status", {
+        const response = await timedFetch("/api/public/painel/status", {
           method: "GET",
           cache: "no-store",
         });
@@ -263,7 +264,7 @@ export function TvPanelClient({
 
   const fetchCalls = useCallback(async (): Promise<void> => {
     try {
-      const response = await fetch("/api/v1/painel/calls", {
+      const response = await timedFetch("/api/v1/painel/calls", {
         method: "GET",
         cache: "no-store",
       });

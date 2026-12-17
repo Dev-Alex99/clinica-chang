@@ -12,6 +12,7 @@ import { searchExams } from "@/lib/catalogs/br-clinical-catalogs";
 import type { BrExamCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 import { extractApiErrorMessage, formatBirthDatePtBr, formatDateTimeBahia } from "./types";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { uploadAttachment } from "./attachment-upload";
 import {
   CLASSIFICATION_BADGE_CLASSES,
   CLASSIFICATION_LABELS,
@@ -196,38 +197,21 @@ export function ExamsPanel({
       let uploadedAttachmentId: string | undefined;
 
       if (selectedFile !== null) {
-        const formData = new FormData();
-        formData.append("file", selectedFile);
-        formData.append("patientId", patientId);
-        formData.append("encounterId", encounterId);
-        if (clinicalRecordId !== null && clinicalRecordId.trim().length > 0) {
-          formData.append("clinicalRecordId", clinicalRecordId);
-        }
-        formData.append("category", "EXTERNAL_EXAM");
-
-        const uploadResponse = await apiFetch("/api/v1/attachments", {
-          method: "POST",
-          credentials: "same-origin",
-          body: formData,
-        });
-        const uploadJson: unknown = await uploadResponse.json().catch(() => null);
-        if (!uploadResponse.ok) {
-          setErrorMessage(
-            extractApiErrorMessage(uploadJson, "Não foi possível enviar o arquivo do resultado."),
-          );
+        const upload = await uploadAttachment(
+          {
+            file: selectedFile,
+            patientId,
+            encounterId,
+            clinicalRecordId,
+            category: "EXTERNAL_EXAM",
+          },
+          "Não foi possível enviar o arquivo do resultado.",
+        );
+        if (!upload.ok) {
+          setErrorMessage(upload.message);
           return;
         }
-        if (
-          typeof uploadJson === "object" &&
-          uploadJson !== null &&
-          "data" in uploadJson &&
-          typeof uploadJson.data === "object" &&
-          uploadJson.data !== null &&
-          "id" in uploadJson.data &&
-          typeof uploadJson.data.id === "string"
-        ) {
-          uploadedAttachmentId = uploadJson.data.id;
-        }
+        uploadedAttachmentId = upload.attachmentId ?? undefined;
       }
 
       const patchBody: {

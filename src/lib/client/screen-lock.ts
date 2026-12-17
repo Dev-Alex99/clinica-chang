@@ -1,4 +1,5 @@
 import { flushUnsavedWork } from "./unsaved-changes";
+import { timedFetch } from "./timed-fetch";
 
 const ACTIVITY_KEY = "cc:last-activity";
 const CHANNEL_NAME = "cc:screen-lock";
@@ -19,7 +20,7 @@ export async function lockServerSession(): Promise<void> {
   await Promise.race([flushUnsavedWork().catch(() => false), delay(FLUSH_TIMEOUT_MS)]);
   for (let attempt = 1; attempt <= LOCK_ATTEMPTS; attempt += 1) {
     try {
-      const response = await fetch("/api/auth/lock", {
+      const response = await timedFetch("/api/auth/lock", {
         method: "POST",
         credentials: "same-origin",
       });

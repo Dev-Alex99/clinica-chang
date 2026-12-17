@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { loginSecondFactorStepSchema } from "@/lib/auth/login-step";
 import { getActiveClinicId } from "./clinic-context";
+import { timedFetch } from "./timed-fetch";
 
 const loginErrorSchema = z.object({ error: z.string(), code: z.string().optional() });
 const loginSuccessSchema = z.object({ actor: z.object({ userId: z.string() }) });
@@ -29,7 +30,7 @@ export async function signInAgain(
 ): Promise<SignInAgainResult> {
   const clinicId = getActiveClinicId();
   try {
-    const response = await fetch("/api/auth/login", {
+    const response = await timedFetch("/api/auth/login", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
@@ -63,7 +64,7 @@ export async function signInAgain(
       return { ok: false, message: "Resposta inesperada do servidor ao autenticar." };
     }
     if (parsed.data.actor.userId !== expectedUserId) {
-      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+      await timedFetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
       return {
         ok: false,
         message: "Entre com a mesma conta desta tela para não perder o que foi digitado.",

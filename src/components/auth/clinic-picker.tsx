@@ -7,6 +7,7 @@ import { InlineAlert } from "@/components/ui/inline-alert";
 import { AuthCard, AuthPage } from "./auth-page";
 import { InvitationCodeForm } from "./invitation-code-form";
 import { SignOutButton } from "./sign-out-button";
+import { timedFetch } from "@/lib/client/timed-fetch";
 
 export interface PickableClinic {
   readonly clinicId: string;
@@ -43,7 +44,7 @@ export function ClinicPicker({
     setPendingClinicId(clinicId);
     setErrorMessage(null);
     try {
-      const response = await fetch("/api/auth/active-clinic", {
+      const response = await timedFetch("/api/auth/active-clinic", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },

@@ -21,6 +21,7 @@ import { safeNextPath } from "@/lib/auth/next-path";
 import { roleSchema } from "@/lib/auth/roles";
 import { notifySessionRestored } from "@/lib/client/session-store";
 import { DisabledUntilHydrated } from "@/components/ui/hydration";
+import { timedFetch } from "@/lib/client/timed-fetch";
 
 const loginSuccessSchema = z.object({
   actor: z.object({
@@ -145,7 +146,7 @@ export function LoginForm({ platformName, nextPath = null }: LoginFormProps) {
 
     setIsSubmitting(true);
     try {
-      const response = await fetch("/api/auth/login", {
+      const response = await timedFetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",

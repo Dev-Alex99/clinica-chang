@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { requestFailureMessage } from "@/lib/client/timed-fetch";
 import { useQueueStream } from "@/lib/client/use-queue-stream";
 import { ConnectionNotice } from "@/components/shared/connection-notice";
 import { useFocusCalledEncounter, useFocusNextStep } from "./called-encounter-focus";
@@ -186,9 +187,14 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
           setAlert(null);
         }
         setLastSyncedAt(new Date().toISOString());
-      } catch {
+      } catch (error) {
         if (isLatest()) {
-          showFetchError("Falha de comunicação com o servidor. Verifique sua conexão.");
+          showFetchError(
+            requestFailureMessage(
+              error,
+              "Falha de comunicação com o servidor. Verifique sua conexão.",
+            ),
+          );
         }
       } finally {
         if (isLatest()) {
@@ -324,10 +330,13 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
         } else {
           await fetchQueue({ silent: true, detectNewArrivals: false });
         }
-      } catch {
+      } catch (error) {
         setAlert({
           kind: "error",
-          message: "Erro de rede ao atualizar atendimento. Tente novamente.",
+          message: requestFailureMessage(
+            error,
+            "Erro de rede ao atualizar atendimento. Tente novamente.",
+          ),
         });
       } finally {
         setPendingActionId(null);

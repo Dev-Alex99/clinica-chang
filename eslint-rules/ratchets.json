@@ -1,6 +1,6 @@
 {
   "maxLines": {
-    "src/components/atendimento/clinical/exams-panel.tsx": 746,
+    "src/components/atendimento/clinical/exams-panel.tsx": 730,
     "src/lib/appointments/appointment-service.test.ts": 744,
     "src/lib/catalogs/br-clinical-catalogs.ts": 3076,
     "src/lib/clinical/clinical-service.test.ts": 760,

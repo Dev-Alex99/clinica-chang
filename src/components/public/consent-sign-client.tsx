@@ -23,6 +23,7 @@ import { PublicLinkStatus, problemFromApiError } from "./public-link-status";
 import { PublicPageShell, TOUCH_CONTROL_TEXT } from "./public-page-shell";
 import { SignaturePad } from "./signature-pad";
 import { DisabledUntilHydrated } from "@/components/ui/hydration";
+import { timedFetch } from "@/lib/client/timed-fetch";
 
 const publicConsentResponseSchema = z.object({
   data: z.object({
@@ -112,7 +113,7 @@ export function ConsentSignClient({ token, clinicName, platformName }: ConsentSi
     async function loadConsent() {
       setPageState({ kind: "loading" });
       try {
-        const response = await fetch(`/api/public/termo/${encodeURIComponent(token)}`, {
+        const response = await timedFetch(`/api/public/termo/${encodeURIComponent(token)}`, {
           method: "GET",
           cache: "no-store",
           signal: controller.signal,
@@ -204,7 +205,7 @@ export function ConsentSignClient({ token, clinicName, platformName }: ConsentSi
     setSubmitError(null);
 
     try {
-      const response = await fetch(`/api/public/termo/${encodeURIComponent(token)}/sign`, {
+      const response = await timedFetch(`/api/public/termo/${encodeURIComponent(token)}/sign`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
