@@ -10,6 +10,18 @@ function describeError(error: unknown): string {
   return `${error.name}${code}`;
 }
 
+/** The whole of stdin; empty when it is a terminal, so a command that needs input never waits. */
+async function readStdin(): Promise<string> {
+  if (process.stdin.isTTY === true) {
+    return "";
+  }
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 /**
  * Entry point of the clinic admin CLI. Bundled by `pnpm build:cli` into
  * `.next/cli/clinic-admin.cjs`, which the production image ships as
@@ -32,6 +44,7 @@ async function main(): Promise<void> {
       owner: owner.db,
       stdout: process.stdout,
       stderr: process.stderr,
+      readInput: readStdin,
     });
   } catch (error: unknown) {
     process.stderr.write(`Clinic admin failed: ${describeError(error)}\n`);

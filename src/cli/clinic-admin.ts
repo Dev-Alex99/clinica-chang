@@ -14,6 +14,9 @@ import {
   forceLinkClinicMember,
   inviteClinicMemberAsOperator,
 } from "@/lib/platform/clinic-member-operations";
+import { RehearsalClinicError } from "@/lib/platform/rehearsal-clinic";
+import type { RehearsalTarget } from "@/lib/platform/rehearsal-clinic-profile";
+import { runRehearsalProvision, runRehearsalTeardown } from "./clinic-admin-rehearsal";
 
 export interface TextSink {
   write(text: string): void;
@@ -24,6 +27,10 @@ export interface ClinicAdminDependencies {
   readonly owner: PlatformDb;
   readonly stdout: TextSink;
   readonly stderr: TextSink;
+  /** The whole of stdin: only `rehearsal-provision` reads it (its secrets never go in argv). */
+  readonly readInput?: () => Promise<string>;
+  /** Tests only: their own rehearsal slug and e-mail domain instead of the real ones. */
+  readonly rehearsalTarget?: RehearsalTarget;
 }
 
 export const CLINIC_ADMIN_USAGE = `Usage:
@@ -53,6 +60,12 @@ export const CLINIC_ADMIN_USAGE = `Usage:
       Audited in every clinic of the account.
   clinic-admin list
       Lists every clinic with its id, slug and status.
+  clinic-admin rehearsal-provision < payload
+      Creates or reactivates the rehearsal clinic (docs/14) and sets its four accounts'
+      passwords and authenticators from the JSON on stdin, made on the operator's machine by
+      "pnpm rehearsal:credentials payload". Touches no other clinic or account.
+  clinic-admin rehearsal-teardown
+      Suspends the rehearsal clinic and deactivates its accounts; nothing is deleted.
 `;
 
 const EXIT_OK = 0;
@@ -97,6 +110,8 @@ const COMMAND_OPTIONS: Readonly<Record<string, readonly OptionName[]>> = {
   "update-account": ["email", "name", "new-email", "reset-password"],
   "reset-mfa": ["email"],
   list: [],
+  "rehearsal-provision": [],
+  "rehearsal-teardown": [],
 };
 
 class UsageError extends Error {
@@ -280,6 +295,23 @@ function runCommand(
       return runResetMfa(values, deps);
     case "list":
       return runList(deps);
+    case "rehearsal-provision":
+    case "rehearsal-teardown": {
+      const { readInput } = deps;
+      if (readInput === undefined) {
+        throw new UsageError();
+      }
+      const rehearsal = {
+        owner: deps.owner,
+        stdout: deps.stdout,
+        stderr: deps.stderr,
+        readInput,
+        ...(deps.rehearsalTarget === undefined ? {} : { target: deps.rehearsalTarget }),
+      };
+      return command === "rehearsal-provision"
+        ? runRehearsalProvision(rehearsal)
+        : runRehearsalTeardown(rehearsal);
+    }
     default:
       throw new UsageError();
   }
@@ -320,7 +352,8 @@ export async function runClinicAdmin(
     if (
       error instanceof ClinicProvisioningError ||
       error instanceof AdminUserConflictError ||
-      error instanceof AdminUserValidationError
+      error instanceof AdminUserValidationError ||
+      error instanceof RehearsalClinicError
     ) {
       deps.stderr.write(`${error.message}\n`);
       return EXIT_REFUSED;
