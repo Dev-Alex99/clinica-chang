@@ -38,6 +38,7 @@ import { PublicLinkStatus, problemFromApiError } from "./public-link-status";
 import { PublicPageShell } from "./public-page-shell";
 import { useCepLookup, type CepAddress } from "./use-cep-lookup";
 import { DisabledUntilHydrated } from "@/components/ui/hydration";
+import { timedFetch } from "@/lib/client/timed-fetch";
 
 interface OnboardingFormProps {
   readonly token: string;
@@ -133,7 +134,7 @@ export function OnboardingForm({
 
     async function validateToken(): Promise<void> {
       try {
-        const response = await fetch(`/api/public/cadastro/${encodeURIComponent(token)}`, {
+        const response = await timedFetch(`/api/public/cadastro/${encodeURIComponent(token)}`, {
           method: "GET",
           cache: "no-store",
           signal: controller.signal,
@@ -202,7 +203,7 @@ export function OnboardingForm({
     setSubmitting(true);
 
     try {
-      const response = await fetch(`/api/public/cadastro/${encodeURIComponent(token)}`, {
+      const response = await timedFetch(`/api/public/cadastro/${encodeURIComponent(token)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(buildOnboardingPayload(values, isMinor, addressIbgeCode)),

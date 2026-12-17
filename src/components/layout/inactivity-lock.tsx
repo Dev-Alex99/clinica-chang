@@ -27,6 +27,7 @@ import { notifySessionRestored, setScreenLockActive } from "@/lib/client/session
 import { signInAgain } from "@/lib/client/sign-in-again";
 import { signOut } from "@/lib/client/sign-out";
 import { getActiveClinicId } from "@/lib/client/clinic-context";
+import { timedFetch } from "@/lib/client/timed-fetch";
 
 /** A full sign-in from a locked tab stays in the clinic the tab works in. */
 function preferredClinic(): { readonly clinicId?: string } {
@@ -316,7 +317,7 @@ export function InactivityLock({
         : { unlockCurrentSession: true, password };
 
     try {
-      const response = await fetch("/api/auth/login", {
+      const response = await timedFetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",

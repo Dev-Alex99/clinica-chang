@@ -1,12 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { z } from "zod";
 import { subscribeSessionRestored } from "./session-store";
 import { useShortcuts } from "./shortcuts/use-shortcuts";
 import { registerUnsavedWork } from "./unsaved-changes";
 
-/** `rejected`: the server or validation refused this content. `retry`: transient failure. */
-export type PersistOutcome = "saved" | "rejected" | "retry";
+/**
+ * `rejected`: the server or validation refused this content. `retry`: transient failure.
+ * `conflict`: another tab or device created the record this tab meant to create; no automatic
+ * save runs again (each one would be refused the same way) until the page is reloaded, and the
+ * text on screen stays for the user to copy.
+ */
+export type PersistOutcome = "saved" | "rejected" | "retry" | "conflict";
 export type SaveTrigger = "manual" | "auto";
 
 const DEBOUNCE_MS = 10_000;
@@ -15,6 +21,19 @@ const RETRY_MS = 30_000;
 
 export function outcomeForStatus(status: number): PersistOutcome {
   return status === 401 || status === 408 || status === 429 || status >= 500 ? "retry" : "rejected";
+}
+
+/** A first save that found the encounter's record already created elsewhere (ticket 03). */
+const recordExistsSchema = z.object({
+  error: z.object({ code: z.enum(["CLINICAL_RECORD_EXISTS", "PSYCHOLOGY_RECORD_EXISTS"]) }),
+});
+
+/** The outcome of a refused save, from its status and its JSON body. */
+export function outcomeForFailure(status: number, body: unknown): PersistOutcome {
+  if (status === 409 && recordExistsSchema.safeParse(body).success) {
+    return "conflict";
+  }
+  return outcomeForStatus(status);
 }
 
 interface DraftAutosaveOptions {
@@ -71,6 +90,9 @@ export function useDraftAutosave(options: DraftAutosaveOptions) {
       if (!optionsRef.current.enabled) {
         return false;
       }
+      if (trigger === "auto" && failureRef.current?.outcome === "conflict") {
+        return false;
+      }
       const sent = optionsRef.current.snapshot;
       if (!force && sent === baselineRef.current) {
         return true;
@@ -107,6 +129,9 @@ export function useDraftAutosave(options: DraftAutosaveOptions) {
       return;
     }
     const failure = failureRef.current;
+    if (failure?.outcome === "conflict") {
+      return;
+    }
     if (failure !== null && failure.outcome === "rejected" && failure.snapshot === snapshot) {
       return;
     }

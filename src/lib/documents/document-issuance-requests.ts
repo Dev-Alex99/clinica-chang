@@ -45,7 +45,7 @@ export interface IssuanceRequestIdentity {
  * request with this key issued, in print order, or `null` when the key is new. A key reused with
  * another body, encounter or user is refused rather than replayed.
  */
-async function findIssuedRequest(
+export async function findIssuedRequest(
   tx: TenantTx,
   request: IssuanceRequestIdentity,
 ): Promise<readonly ClinicalDocument[] | null> {
@@ -81,7 +81,7 @@ async function findIssuedRequest(
 }
 
 /** Records the accepted request with the documents it issued, in print order. */
-async function recordIssuedRequest(
+export async function recordIssuedRequest(
   tx: TenantTx,
   request: IssuanceRequestIdentity,
   documentIds: readonly string[],
@@ -93,29 +93,4 @@ async function recordIssuedRequest(
     requestSha256: request.requestSha256,
     documentIds: [...documentIds],
   });
-}
-
-/**
- * Runs `issue` once per idempotency key, inside the issuing transaction: the key's lock first, then
- * either the documents an earlier request with this key issued, or `issue()` and the record of
- * what it issued. A request that fails (a refusal, a safety alert) records nothing, so its retry
- * with the same key issues normally.
- */
-export async function issueOnce(
-  tx: TenantTx,
-  request: IssuanceRequestIdentity,
-  issue: () => Promise<readonly ClinicalDocument[]>,
-): Promise<readonly ClinicalDocument[]> {
-  await lockIssuanceRequest(tx, request.idempotencyKey);
-  const alreadyIssued = await findIssuedRequest(tx, request);
-  if (alreadyIssued !== null) {
-    return alreadyIssued;
-  }
-  const created = await issue();
-  await recordIssuedRequest(
-    tx,
-    request,
-    created.map((document) => document.id),
-  );
-  return created;
 }

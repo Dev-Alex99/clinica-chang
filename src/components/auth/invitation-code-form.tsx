@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { DisabledUntilHydrated } from "@/components/ui/hydration";
+import { timedFetch } from "@/lib/client/timed-fetch";
 
 export interface InvitationCodeFormProps {
   /** Full page navigation once the invitation is accepted. */
@@ -34,7 +35,7 @@ export function InvitationCodeForm({ navigate }: InvitationCodeFormProps) {
     setIsSubmitting(true);
     setErrorMessage(null);
     try {
-      const response = await fetch("/api/auth/invitations", {
+      const response = await timedFetch("/api/auth/invitations", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },

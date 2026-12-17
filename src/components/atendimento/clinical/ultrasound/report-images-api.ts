@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiFetch } from "@/lib/client/api-fetch";
+import type { TimedFetchInit } from "@/lib/client/timed-fetch";
 import { extractApiErrorMessage } from "../types";
 
 const reportImageSchema = z.object({
@@ -32,7 +33,7 @@ const COMMUNICATION_ERROR = "Erro de comunicação com o servidor. Tente novamen
 
 async function call<T>(
   path: string,
-  init: RequestInit,
+  init: TimedFetchInit,
   schema: z.ZodType<T>,
   fallback: string,
 ): Promise<ApiResult<T>> {
@@ -77,7 +78,7 @@ export function uploadReportImages(
   }
   return call(
     imagesPath(clinicalRecordId),
-    { method: "POST", body },
+    { method: "POST", body, timeout: "long" },
     z.array(reportImageSchema),
     "Não foi possível enviar as imagens.",
   );

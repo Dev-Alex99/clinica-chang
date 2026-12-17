@@ -23,8 +23,12 @@ import {
 import {
   auditControlledPrescriptionBlocked,
   authorizeDocumentIssuer,
+  openDocumentIssuance,
   recordAccessDenied,
 } from "@/lib/documents/document-issuer";
+import { issueDocumentsWithPdfs } from "@/lib/documents/document-issuance-phases";
+import { getClinicBranding } from "@/lib/clinic/clinic-branding";
+import { scopeObjectStore } from "@/lib/storage/clinic-object-store";
 import { issuePrescriptions } from "@/lib/documents/prescription-batch-issuance";
 import {
   formRequiredRejection,
@@ -228,6 +232,25 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
         META,
         w.documentStore,
       ),
+  },
+  {
+    operation: issueDocumentsWithPdfs,
+    scenario: "opens an issuance on the other clinic's encounter",
+    expect: "notFound",
+    run: (w) =>
+      issueDocumentsWithPdfs(w.scope, scopeObjectStore(w.documentStore, w.scope.clinicId), {
+        open: (tx) =>
+          openDocumentIssuance(
+            tx,
+            w.actors.doctor,
+            "medical_documents",
+            { encounterId: w.target.encounterId },
+            w.actors.doctor.professionalId ?? "",
+          ),
+        request: () => null,
+        plan: async (tx) => ({ clinic: await getClinicBranding(tx), documents: [] }),
+        record: async () => undefined,
+      }),
   },
   {
     operation: issuePrescriptions,

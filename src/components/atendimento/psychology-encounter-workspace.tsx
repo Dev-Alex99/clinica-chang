@@ -12,7 +12,7 @@ import {
 } from "@/components/shared/quick-schedule-modal";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { missingFieldsToSignMessage } from "@/lib/psychology/psychology-sign-rules";
-import { outcomeForStatus, useDraftAutosave } from "@/lib/client/use-draft-autosave";
+import { outcomeForFailure, useDraftAutosave } from "@/lib/client/use-draft-autosave";
 import type { PersistOutcome, SaveTrigger } from "@/lib/client/use-draft-autosave";
 import { useDraftFieldErrors } from "./draft-field-errors";
 import { PsychologyAddendumsSection } from "./psychology/addendums-section";
@@ -225,7 +225,7 @@ export function PsychologyEncounterWorkspace({
         fieldErrors.report(responseJson, isManual);
         return fail(
           extractApiErrorMessage(responseJson, "Não foi possível salvar o rascunho psicológico."),
-          outcomeForStatus(response.status),
+          outcomeForFailure(response.status, responseJson),
         );
       }
 

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { stripNonDigits } from "@/lib/validators/br";
 import { isAbortError, parsePublicApiError, readJson } from "./public-api";
+import { timedFetch } from "@/lib/client/timed-fetch";
 
 const cepResponseSchema = z.object({
   street: z.string(),
@@ -62,7 +63,7 @@ export function useCepLookup(cep: string, onFound: (address: CepAddress) => void
 
     async function lookUp(): Promise<void> {
       try {
-        const response = await fetch(`/api/public/cep/${encodeURIComponent(digits)}`, {
+        const response = await timedFetch(`/api/public/cep/${encodeURIComponent(digits)}`, {
           method: "GET",
           cache: "no-store",
           signal: controller.signal,

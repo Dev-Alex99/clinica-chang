@@ -50,3 +50,20 @@ export class DocumentPatientMismatchError extends Error {
     this.name = "DocumentPatientMismatchError";
   }
 }
+
+/**
+ * What a document prints changed between the read and the write of its issuance (the PDF is
+ * rendered in between, outside any transaction, ticket 04): nothing was issued, so the same
+ * request, sent again, issues on the current data.
+ */
+export class DocumentInputChangedError extends Error {
+  public readonly statusCode = 409 as const;
+  public readonly code = "DOCUMENT_INPUT_CHANGED" as const;
+  public readonly userMessagePtBr =
+    "Os dados do documento mudaram enquanto ele era gerado. Confira e emita novamente.";
+
+  constructor() {
+    super("The issuance's inputs changed while its PDF was rendered");
+    this.name = "DocumentInputChangedError";
+  }
+}
