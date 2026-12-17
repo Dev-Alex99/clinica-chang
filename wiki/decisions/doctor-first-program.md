@@ -230,3 +230,14 @@
   Checked before the deploy: verify 4072/4072 and e2e 30/30. After it: the app was healthy, 71 migrations applied, rlsEnforced and backup ok.
 
   Follow-ups recorded the same day: `/privacidade` (linked from the login) lists every active clinic, which exposes CuraDesk's customer list, so it is to be replaced. The agent filled the draft notice's blanks with its own wording: no CuraDesk CNPJ, R2 described as storage abroad, fiscal retention "pelo prazo exigido pela legislação". The lawyer must review them.
+- On 2026-12-17 at ~00:40 Bahia, production was deployed at `develop@3090027`. It carries the rehearsal kit (`docs/14-ensayo-general.md`) and migration `0071`, which drops the public clinic list from `/privacidade`; robots now disallow everything. Checked before the deploy: verify 4105/4105. The full e2e went 29/30 and then 30/30: `reception-to-prescription` is intermittent after midnight, and an agent is root-causing it. After the deploy: 72 migrations applied, health ok.
+- **First general rehearsal in production**, 2026-12-17 00:41 Bahia, in the isolated "Clínica Ensaio CuraDesk" (`clinica-ensaio-curadesk`). All 19 steps passed in 22.9 s:
+  - pre-cadastro with the privacy acknowledgement, then check-in;
+  - the TV shows the call;
+  - SOAP, vitals, a prescription plus an RCE, a lab request, 3 valid PDFs, then the signature;
+  - a psychology session, signed;
+  - a payment retried with the same key, which recorded 1 payment;
+  - 85 audit events;
+  - backup and RLS ok before and after.
+
+  Report at `~/curadesk-ensaio/2026-12-17.md` on Alejandro's machine; credentials in `~/.config/curadesk/ensaio.env`. Teardown left the clinic SUSPENDED and its 4 accounts deactivated; its records stay, being immutable. Follow-up: `/privacidade/<unknown or suspended slug>` answers 200 with "não encontrada" (a soft 404) instead of a 404 status. `PLATFORM_PRIVACY_EMAIL` defaults to privacidade@curadesk.com.br, a mailbox that must be created.
