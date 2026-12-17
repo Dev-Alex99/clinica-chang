@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseServerEnv } from "./env";
+import { getPlatformPrivacyEmail, parseServerEnv } from "./env";
 
 const DATABASE_URL = "postgres://app@localhost:5432/clinica_chang_dev";
 
@@ -16,5 +16,18 @@ describe("server environment", () => {
         "DATABASE_POOL_MAX",
       );
     }
+  });
+
+  it("names the platform's privacy contact, configurable with PLATFORM_PRIVACY_EMAIL", () => {
+    expect(getPlatformPrivacyEmail({})).toBe("privacidade@curadesk.com.br");
+    expect(getPlatformPrivacyEmail({ PLATFORM_PRIVACY_EMAIL: " " })).toBe(
+      "privacidade@curadesk.com.br",
+    );
+    expect(getPlatformPrivacyEmail({ PLATFORM_PRIVACY_EMAIL: "DPO@Operadora.com.br" })).toBe(
+      "dpo@operadora.com.br",
+    );
+    expect(() => getPlatformPrivacyEmail({ PLATFORM_PRIVACY_EMAIL: "not-an-email" })).toThrow(
+      "PLATFORM_PRIVACY_EMAIL",
+    );
   });
 });

@@ -16,8 +16,8 @@ const WIDTH_CLASS = { sm: "max-w-[400px]", md: "max-w-[440px]" } as const;
 
 /**
  * The frame of the account screens (login, clinic picker, new password, MFA enrollment): the
- * cards centred on the paper background, and the platform line under them, with the link to the
- * clinics' patient privacy notices (`/privacidade`).
+ * cards centred on the paper background, and the platform line under them, with the link to
+ * `/privacidade`, which explains where each clinic publishes its notice (it lists no clinic).
  */
 export function AuthPage({ platformName, width = "sm", children }: AuthPageProps) {
   return (

@@ -102,7 +102,6 @@ export const APP_ROLE_SEQUENCE_PRIVILEGES: ReadonlyMap<string, readonly Sequence
  */
 export const APP_ROLE_DEFINER_ROUTINES: ReadonlySet<string> = new Set([
   "account_has_pending_invitation(uuid,timestamp with time zone)",
-  "list_public_privacy_notices()",
   "list_user_clinics(uuid)",
   "locate_clinic_by_consent_token(character)",
   "locate_clinic_by_invitation_code(character)",

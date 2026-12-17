@@ -43,6 +43,28 @@ export function getPlatformName(): string {
   return parsed.data;
 }
 
+/** The platform's own privacy contact, as operator of the clinics' data (LGPD art. 5, VII). */
+const DEFAULT_PLATFORM_PRIVACY_EMAIL = "privacidade@curadesk.com.br";
+
+const platformPrivacyEmailSchema = z.preprocess(
+  emptyToUndefined,
+  z.string().trim().toLowerCase().email().max(160).default(DEFAULT_PLATFORM_PRIVACY_EMAIL),
+);
+
+/**
+ * E-mail where the platform answers privacy questions as the clinics' operator, shown on the
+ * `/privacidade` page. Configured with `PLATFORM_PRIVACY_EMAIL`.
+ */
+export function getPlatformPrivacyEmail(
+  source: Readonly<Record<string, string | undefined>> = process.env,
+): string {
+  const parsed = platformPrivacyEmailSchema.safeParse(source.PLATFORM_PRIVACY_EMAIL);
+  if (!parsed.success) {
+    throw new Error("Invalid server environment variable: PLATFORM_PRIVACY_EMAIL");
+  }
+  return parsed.data;
+}
+
 let cachedEnv: ServerEnv | null = null;
 
 /** The server settings read from `source`; throws naming the invalid or missing variables. */

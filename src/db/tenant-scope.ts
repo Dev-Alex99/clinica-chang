@@ -103,27 +103,3 @@ export async function locateTenantScope(
   const clinicId = locatedClinicSchema.parse(result.rows[0] ?? { clinic_id: null }).clinic_id;
   return clinicId === null ? null : createTenantScope(parseClinicId(clinicId), database);
 }
-
-/** An ACTIVE clinic as its public privacy notice names it: slug and public name only. */
-export interface PublicClinicEntry {
-  readonly slug: string;
-  readonly displayName: string;
-}
-
-const publicClinicRowSchema = z.object({ slug: z.string(), display_name: z.string() });
-
-/**
- * The ACTIVE clinics whose privacy notices are public (`list_public_privacy_notices`), for the
- * index page linked from the login, which has no clinic yet. Only what each notice page shows.
- */
-export async function listPublicClinics(
-  database: AppDatabase = getPlatformDb(),
-): Promise<readonly PublicClinicEntry[]> {
-  const result = await database.execute(
-    sql`SELECT slug, display_name FROM list_public_privacy_notices()`,
-  );
-  return result.rows.map((row) => {
-    const parsed = publicClinicRowSchema.parse(row);
-    return { slug: parsed.slug, displayName: parsed.display_name };
-  });
-}

@@ -1,7 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { clinics } from "@/db/schema";
-import { listPublicClinics } from "@/db/tenant-scope";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { buildPrivacyNotice, privacyNoticeText } from "./privacy-notice-content";
@@ -88,11 +87,11 @@ describe("Public privacy notice per clinic (legal tickets 3-4)", () => {
     expect(await getPublicPrivacyNotice(await slugOf(suspended), databases.app)).toBeNull();
   });
 
-  it("lists the active clinics' notices for the index page, without the suspended one", async () => {
-    const listed = await listPublicClinics(databases.app);
-    const slugs = listed.map((entry) => entry.slug);
-    expect(slugs).toContain(await slugOf(withDpo));
-    expect(slugs).not.toContain(await slugOf(suspended));
+  it("offers the app no way to list the clinics: the customer list is not public", async () => {
+    const result = await databases.app.execute(
+      sql`SELECT count(*)::int AS listers FROM pg_proc WHERE proname = 'list_public_privacy_notices'`,
+    );
+    expect(result.rows[0]).toEqual({ listers: 0 });
   });
 });
 

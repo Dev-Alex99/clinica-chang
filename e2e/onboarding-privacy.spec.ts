@@ -76,6 +76,23 @@ test("pre-cadastro records the privacy notice acknowledgement and the reception 
     await context.close();
   });
 
+  await test.step("the login's privacy link explains the clinics' notices without listing any clinic", async () => {
+    const context = await browser.newContext();
+    const visitor = await context.newPage();
+    await visitor.goto("/login");
+    await visitor.getByRole("link", { name: "Avisos de Privacidade" }).click();
+    await expect(visitor).toHaveURL(/\/privacidade$/);
+    await expect(
+      visitor.getByRole("heading", { level: 1, name: "Avisos de Privacidade" }),
+    ).toBeVisible();
+    await expect(visitor.getByText(/link de pré-cadastro/)).toBeVisible();
+    // The seeded clinics' names and notice links appear nowhere on the page.
+    await expect(visitor.locator('a[href^="/privacidade/"]')).toHaveCount(0);
+    await expect(visitor.getByText(/Clínica Chang|Clínica Demo Ilhéus/)).toHaveCount(0);
+    await expectNoSeriousAccessibilityViolations(visitor, "the privacy notices page");
+    await context.close();
+  });
+
   await test.step("reception sees the records in the ficha and revokes the consent", async () => {
     await reception.reload();
     await reception.getByRole("searchbox").fill(fullName);

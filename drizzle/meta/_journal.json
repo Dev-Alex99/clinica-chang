@@ -498,6 +498,13 @@
       "when": 1797472393474,
       "tag": "0070_patient_privacy_records",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797475314262,
+      "tag": "0071_drop_privacy_notice_listing",
+      "breakpoints": true
     }
   ]
 }
