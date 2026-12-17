@@ -223,3 +223,10 @@
   - Reliability tickets 05, 03, 04 and 09.
 
   Planned after these deploy: a general rehearsal in production. Because signed records and audit logs cannot be deleted, it will use a dedicated test clinic rather than delete test data from the real one.
+- On 2026-12-16 at ~23:34 Bahia, production was deployed at `develop@fb0957b`. It carries:
+  - LGPD tickets 1–4: the append-only `patient_privacy_records` table (migration `0070`), the pre-cadastro acknowledgement plus optional consents, a "Privacidade" action per patient at reception, the public notice at `/privacidade/[clinicSlug]`, and the encarregado fields;
+  - reliability tickets 01/02 (an encrypted IndexedDB copy of the SOAP draft, never for psychology; signing requires `expectedUpdatedAt`, 409 if stale) and 03/04/05/09 (`timedFetch` timeouts with a lint ban on bare `fetch`, RECORD_EXISTS 409, PDF rendered outside the transaction, queue lock on every check-in).
+
+  Checked before the deploy: verify 4072/4072 and e2e 30/30. After it: the app was healthy, 71 migrations applied, rlsEnforced and backup ok.
+
+  Follow-ups recorded the same day: `/privacidade` (linked from the login) lists every active clinic, which exposes CuraDesk's customer list, so it is to be replaced. The agent filled the draft notice's blanks with its own wording: no CuraDesk CNPJ, R2 described as storage abroad, fiscal retention "pelo prazo exigido pela legislação". The lawyer must review them.
