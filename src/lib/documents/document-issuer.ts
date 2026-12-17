@@ -1,33 +1,23 @@
 import { eq } from "drizzle-orm";
-import { clinicalDocuments, encounters } from "@/db/schema";
-import type { ClinicalDocument } from "@/db/schema";
-import type { ClinicalDocumentType } from "@/db/schema/enums";
+import { encounters } from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
-import { generateUuidV7 } from "@/db/uuid";
 import type { AuditResourceType } from "@/lib/audit/audit-resource-types";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { Resource } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import type { ClinicBranding } from "@/lib/clinic/clinic-branding";
 import { openEncounterChart } from "@/lib/clinical/chart-access";
 import type { PatientChart } from "@/lib/clinical/chart-access";
-import type { PdfReportImage } from "@/lib/clinical/report-images/report-images-pdf-source";
-import type { ClinicObjectStore } from "@/lib/storage/clinic-object-store";
 import { DocumentEncounterNotFoundError, DocumentPatientMismatchError } from "./document-errors";
 import { loadRenderPatient, loadRenderProfessional } from "./document-render-context";
 import type { RenderPatient, RenderProfessional } from "./document-render-context";
-import type { PersistedDocumentPayload } from "./document-schemas";
-import { insertDocumentFileRow, storeDocumentPdf } from "./issued-document-pdf";
-import { renderClinicalDocumentPdfBytes } from "./pdf-renderer";
 import { controlledPrescriptionBlockedAuditMetadata } from "./prescription-issuance";
 import { PrescriptionIssuanceRejectedError } from "./prescription-issuance-policy";
-import { generateVerificationCode } from "./verification-code";
 
 /**
  * The steps every document issuance shares (single document and grouped prescriptions):
- * who may issue, what is rendered, and how the PDF and its row are written.
+ * who may issue and on what. How the PDF and its rows are written is `issueDocumentsWithPdfs`.
  */
 
 export function resolveActorRole(actor: AuthActor): string {
@@ -184,65 +174,6 @@ export function medicalChartOf(context: IssuanceContext): PatientChart {
     throw new Error("A medical document is issued through the patient's chart");
   }
   return context.chart;
-}
-
-export interface IssuedDocumentRow {
-  readonly created: ClinicalDocument;
-  readonly pdfSha256: string;
-}
-
-/**
- * Renders the PDF once, writes it to the write-once store and inserts the document and its
- * `ISSUED_PDF` file row in `tx`. If the transaction then fails, the stored object is a
- * harmless orphan: its key holds the new UUIDv7.
- */
-export async function renderAndInsertDocument(
-  tx: TenantTx,
-  clinicStore: ClinicObjectStore,
-  input: {
-    readonly context: IssuanceContext;
-    readonly clinic: ClinicBranding;
-    readonly documentType: ClinicalDocumentType;
-    readonly payload: PersistedDocumentPayload;
-    /** A laudo's chosen images, embedded in its PDF (spec 04, D8). */
-    readonly reportImages?: readonly PdfReportImage[] | undefined;
-  },
-): Promise<IssuedDocumentRow> {
-  const { context, documentType, payload } = input;
-  const documentId = generateUuidV7();
-  const verificationCode = await generateVerificationCode(tx);
-  const issuedAt = new Date();
-  const pdfBytes = await renderClinicalDocumentPdfBytes({
-    documentType,
-    verificationCode,
-    issuedAt,
-    clinic: input.clinic,
-    patient: context.patient,
-    professional: context.professional,
-    payload,
-    reportImages: input.reportImages,
-  });
-  const issuedFile = await storeDocumentPdf(clinicStore, documentId, "ISSUED_PDF", pdfBytes);
-
-  const [created] = await tx
-    .insert(clinicalDocuments)
-    .values({
-      id: documentId,
-      encounterId: context.encounterRow.id,
-      patientId: context.encounterRow.patientId,
-      professionalId: context.issuingProfessionalId,
-      documentType,
-      payload,
-      verificationCode,
-      pdfSha256: issuedFile.sha256,
-      issuedAt,
-    })
-    .returning();
-  if (created === undefined) {
-    throw new Error("Clinical document insert returned no row");
-  }
-  await insertDocumentFileRow(tx, issuedFile);
-  return { created, pdfSha256: issuedFile.sha256 };
 }
 
 /** The refusal rolled the transaction back; a blocked controlled medication is still audited. */

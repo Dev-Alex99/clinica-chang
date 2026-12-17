@@ -21,18 +21,21 @@ import {
   medicalChartOf,
   openDocumentIssuance,
   recordAccessDenied,
-  renderAndInsertDocument,
   resolveActorRole,
 } from "./document-issuer";
 import type { IssuanceContext } from "./document-issuer";
 import { buildAnaphylaxisPlan } from "./anaphylaxis-action-plan";
 import { cascadeDocumentIssuance } from "./document-issuance-cascade";
-import { issuanceRequestHash, issueOnce } from "./document-issuance-requests";
+import { issueDocumentsWithPdfs } from "./document-issuance-phases";
+import type { DocumentToIssue, IssuancePlan, IssuedDocument } from "./document-issuance-phases";
+import { issuanceRequestHash } from "./document-issuance-requests";
 import { openDocumentChart } from "./document-listing";
 import { cascadeDocumentRevocation } from "./document-revocation-cascade";
 import { DocumentPdfIntegrityError, getIssuedDocumentPdf } from "./issued-document-pdf";
 import type { IssuedDocumentPdf } from "./issued-document-pdf";
 import { ClinicalDocumentNotFoundError, DocumentRevokedError } from "./document-errors";
+import type { ApprovedPrescriptionIssuance } from "./prescription-issuance";
+import type { PdfReportImage } from "@/lib/clinical/report-images/report-images-pdf-source";
 import {
   approvePrescriptionIssuance,
   patientAddressFactsOf,
@@ -139,10 +142,17 @@ async function findClinicalDocument(
   return document;
 }
 
+/** The one document `createClinicalDocument` prints, with what its audit needs. */
+interface PlannedDocument extends DocumentToIssue {
+  readonly reportImages: readonly PdfReportImage[];
+  readonly prescription: ApprovedPrescriptionIssuance | null;
+}
+
 /**
- * Issues a clinical document: renders its PDF once (deterministically), writes it to
- * the write-once `documentStore`, then inserts the document, its `ISSUED_PDF` file row
- * and the fail-closed `DOCUMENT_CREATED` audit event in one transaction.
+ * Issues a clinical document: renders its PDF once (deterministically) outside any transaction,
+ * writes it to the write-once `documentStore`, then inserts the document, its `ISSUED_PDF` file
+ * row and the fail-closed `DOCUMENT_CREATED` audit event in one transaction
+ * (`issueDocumentsWithPdfs`).
  */
 export async function createClinicalDocument(
   scope: TenantScope,
@@ -164,11 +174,13 @@ export async function createClinicalDocument(
   );
   // Set once the issuing transaction opened the chart: a blocked prescription is audited on it.
   const opened: { context: IssuanceContext | null } = { context: null };
-
-  // Evaluate, render once and write once inside the transaction, then commit the rows.
   const clinicStore = scopeObjectStore(documentStore, scope.clinicId);
-  async function issueDocument(tx: TenantTx, context: IssuanceContext): Promise<ClinicalDocument> {
-    const { patient } = context;
+
+  /** What the document prints, from the data as read now; writes nothing. */
+  async function planDocument(
+    tx: TenantTx,
+    context: IssuanceContext,
+  ): Promise<IssuancePlan<PlannedDocument>> {
     const clinic = await getClinicBranding(tx);
     const prescription =
       parsed.documentType === "PRESCRIPTION"
@@ -176,7 +188,7 @@ export async function createClinicalDocument(
             tx,
             medicalChartOf(context),
             prescriptionIssuanceRequestOf(validatedPayload, parsed.safetyOverride),
-            { patientAddress: patientAddressFactsOf(patient), clinicPhone: clinic.phone },
+            { patientAddress: patientAddressFactsOf(context.patient), clinicPhone: clinic.phone },
           )
         : null;
     const anaphylaxisPlan =
@@ -198,86 +210,98 @@ export async function createClinicalDocument(
             attachmentStorage,
           )
         : [];
-    const { created, pdfSha256 } = await renderAndInsertDocument(tx, clinicStore, {
-      context,
-      clinic,
-      documentType: parsed.documentType,
-      payload,
-      reportImages,
-    });
+    const document = { documentType: parsed.documentType, payload, reportImages, prescription };
+    return { clinic, documents: [document] };
+  }
 
+  /** The issued document's cascade and its fail-closed audit, in the committing transaction. */
+  async function recordDocument(
+    tx: TenantTx,
+    context: IssuanceContext,
+    issued: readonly IssuedDocument<PlannedDocument>[],
+  ): Promise<void> {
     const actorMeta = {
       actorId: actor.userId,
       actorRole: resolveActorRole(actor),
       ipAddress: clientMeta.ipAddress,
       userAgent: clientMeta.userAgent,
     };
-    const { createdExamOrdersCount = 0 } = await cascadeDocumentIssuance(
-      tx,
-      context.chart,
-      created,
-      payload,
-      actorMeta,
-    );
-    const auditBase = {
-      ...actorMeta,
-      resourceType: resource,
-      resourceId: created.id,
-      patientId: created.patientId,
-    };
-    await recordAuditEvent(tx, {
-      ...auditBase,
-      action: "DOCUMENT_CREATED",
-      metadata: {
-        documentType: created.documentType,
-        encounterId: created.encounterId,
-        verificationCode: created.verificationCode,
-        releasedForReception: validatedPayload.releasedForReception,
-        pdfSha256,
-        ...(createdExamOrdersCount > 0 ? { createdExamOrdersCount } : {}),
-        ...(reportImages.length > 0
-          ? {
-              reportImageCount: reportImages.length,
-              reportImageIds: reportImages.map((image) => image.imageId),
-            }
-          : {}),
-      },
-    });
-    if (prescription !== null && prescription.overriddenAlerts.length > 0) {
+    for (const { document, created, pdfSha256 } of issued) {
+      const { payload, reportImages, prescription } = document;
+      const { createdExamOrdersCount = 0 } = await cascadeDocumentIssuance(
+        tx,
+        context.chart,
+        created,
+        payload,
+        actorMeta,
+      );
+      const auditBase = {
+        ...actorMeta,
+        resourceType: resource,
+        resourceId: created.id,
+        patientId: created.patientId,
+      };
       await recordAuditEvent(tx, {
         ...auditBase,
-        action: "PRESCRIPTION_SAFETY_OVERRIDDEN",
-        metadata: prescriptionSafetyOverrideAuditMetadata(prescription.overriddenAlerts),
+        action: "DOCUMENT_CREATED",
+        metadata: {
+          documentType: created.documentType,
+          encounterId: created.encounterId,
+          verificationCode: created.verificationCode,
+          releasedForReception: validatedPayload.releasedForReception,
+          pdfSha256,
+          ...(createdExamOrdersCount > 0 ? { createdExamOrdersCount } : {}),
+          ...(reportImages.length > 0
+            ? {
+                reportImageCount: reportImages.length,
+                reportImageIds: reportImages.map((image) => image.imageId),
+              }
+            : {}),
+        },
       });
+      if (prescription !== null && prescription.overriddenAlerts.length > 0) {
+        await recordAuditEvent(tx, {
+          ...auditBase,
+          action: "PRESCRIPTION_SAFETY_OVERRIDDEN",
+          metadata: prescriptionSafetyOverrideAuditMetadata(prescription.overriddenAlerts),
+        });
+      }
     }
-
-    return created;
   }
 
   // Review I1: with a key (the HTTP route requires one), a repeated request replays the document.
-  // Review N5: the chart is opened in the issuing transaction, so access cannot lapse in between.
+  // Review N5: the chart is opened in each issuing transaction, so access cannot lapse in between.
+  // Ticket 04: the PDF renders between two short transactions, holding no connection.
   const { idempotencyKey } = parsed;
-  const issue = scope.run(async (tx) => {
-    const context = await openDocumentIssuance(tx, actor, resource, parsed, issuingProfessionalId);
-    opened.context = context;
-    if (idempotencyKey === undefined) {
-      return issueDocument(tx, context);
-    }
-    const request = {
-      idempotencyKey,
-      requestedByUserId: actor.userId,
-      encounterId: context.encounterRow.id,
-      requestSha256: issuanceRequestHash(parsed),
-    };
-    const [document] = await issueOnce(tx, request, async () => [await issueDocument(tx, context)]);
+  try {
+    const [document] = await issueDocumentsWithPdfs(scope, clinicStore, {
+      open: async (tx) => {
+        const context = await openDocumentIssuance(
+          tx,
+          actor,
+          resource,
+          parsed,
+          issuingProfessionalId,
+        );
+        opened.context = context;
+        return context;
+      },
+      request: (context) =>
+        idempotencyKey === undefined
+          ? null
+          : {
+              idempotencyKey,
+              requestedByUserId: actor.userId,
+              encounterId: context.encounterRow.id,
+              requestSha256: issuanceRequestHash(parsed),
+            },
+      plan: planDocument,
+      record: recordDocument,
+    });
     if (document === undefined) {
-      throw new Error("Idempotent issuance answered no document");
+      throw new Error("Issuance answered no document");
     }
     return document;
-  });
-
-  try {
-    return await issue;
   } catch (error: unknown) {
     if (opened.context !== null) {
       await auditControlledPrescriptionBlocked(
