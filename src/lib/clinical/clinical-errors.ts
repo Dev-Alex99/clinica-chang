@@ -4,12 +4,15 @@
  * offers an explicit, audited conversion for it.
  * `PRICK_TEST_CONTROLS_REQUIRED`: a prick test with results lacks its histamine or saline control
  * at the signature (spec 04, D7).
+ * `CRITICAL_VALUES_NOT_ACKNOWLEDGED`: an exam order with an active critical value was marked
+ * `REVIEWED` without explicit clinician acknowledgment (T-LAB-6).
  */
 export type ClinicalValidationErrorCode =
   | "CLINICAL_VALIDATION_ERROR"
   | "SPECIALTY_FORM_MISMATCH"
   | "SPECIALTY_FORM_VERSION_MISMATCH"
-  | "PRICK_TEST_CONTROLS_REQUIRED";
+  | "PRICK_TEST_CONTROLS_REQUIRED"
+  | "CRITICAL_VALUES_NOT_ACKNOWLEDGED";
 
 /**
  * Typed domain error mapped to HTTP 422 Unprocessable Entity for clinical domain rule violations.

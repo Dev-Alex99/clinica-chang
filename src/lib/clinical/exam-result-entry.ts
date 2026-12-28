@@ -286,6 +286,34 @@ export function examOrderHasCriticalValues(tx: TenantTx): SQL<boolean> {
   return examOrderHasValuesReading(tx, CRITICAL_INTERPRETATIONS, "critical");
 }
 
+/**
+ * Codes of the order's current (non-superseded) values that read `CRITICAL_LOW` or
+ * `CRITICAL_HIGH`, sorted for deterministic audit metadata. Never returns values (zero PHI).
+ */
+export async function selectCurrentCriticalAnalyteCodes(
+  tx: TenantTx,
+  examOrderId: string,
+): Promise<readonly string[]> {
+  const correction = alias(observations, "critical_code_correction");
+  const rows = await tx
+    .selectDistinct({ code: observations.code })
+    .from(observations)
+    .where(
+      and(
+        eq(observations.examOrderId, examOrderId),
+        inArray(observations.interpretation, [...CRITICAL_INTERPRETATIONS]),
+        notExists(
+          tx
+            .select({ id: correction.id })
+            .from(correction)
+            .where(eq(correction.supersedesId, observations.id)),
+        ),
+      ),
+    )
+    .orderBy(asc(observations.code));
+  return rows.map((row) => row.code);
+}
+
 function examOrderHasValuesReading(
   tx: TenantTx,
   interpretations: readonly ObservationInterpretation[],

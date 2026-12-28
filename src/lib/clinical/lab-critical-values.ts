@@ -86,3 +86,11 @@ export function isCriticalInterpretation(
 ): boolean {
   return interpretation === "CRITICAL_LOW" || interpretation === "CRITICAL_HIGH";
 }
+
+/** 422 code when reviewing an exam order with an active critical value without acknowledgment (T-LAB-6). */
+export const CRITICAL_VALUES_NOT_ACKNOWLEDGED = "CRITICAL_VALUES_NOT_ACKNOWLEDGED" as const;
+
+export const CRITICAL_VALUES_ACKNOWLEDGMENT_MESSAGE_PT_BR =
+  "Este resultado tem valor crítico: confirme que tomou ciência antes de marcar como revisado.";
+
+export const CRITICAL_VALUES_CONFIRM_LABEL_PT_BR = "Tomei ciência do valor crítico";

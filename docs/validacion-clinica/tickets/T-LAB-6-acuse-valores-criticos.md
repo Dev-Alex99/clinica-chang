@@ -1,6 +1,6 @@
 # T-LAB-6: acuse de recibo obligatorio y auditado de los valores críticos
 
-Origen: auditoría `../auditoria-lab-pediatria-go-alergia-usg-2026-12-16.md`, "Redes de seguridad que faltan". Prioridad: media-alta. Estado: abierto (2026-12-16).
+Origen: auditoría `../auditoria-lab-pediatria-go-alergia-usg-2026-12-16.md`, "Redes de seguridad que faltan". Prioridad: media-alta. Estado: cerrado (2026-12-28).
 
 ## Problema
 

@@ -645,7 +645,7 @@ describe("lab result values per analyte (spec 04, D4; ticket 08)", () => {
       clinic.scope,
       doctor,
       examOrderId,
-      { resultClassification: "ABNORMAL" },
+      { resultClassification: "ABNORMAL", acknowledgeCriticalValues: true },
       CLIENT_META,
     );
     const retracted = await recordExamResultValues(

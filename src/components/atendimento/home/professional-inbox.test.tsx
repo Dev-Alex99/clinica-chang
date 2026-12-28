@@ -3,6 +3,11 @@ import Link from "next/link";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExamResultEntryDto } from "@/components/atendimento/clinical/exam-results/exam-result-entry-dto";
+import {
+  CRITICAL_VALUES_ACKNOWLEDGMENT_MESSAGE_PT_BR,
+  CRITICAL_VALUES_CONFIRM_LABEL_PT_BR,
+  CRITICAL_VALUES_NOT_ACKNOWLEDGED,
+} from "@/lib/clinical/lab-critical-values";
 import type { InboxItem } from "@/lib/home/inbox-items";
 import { InboxCountBadge } from "./inbox-count-badge";
 import { publishInboxTotal } from "./inbox-count-store";
@@ -85,10 +90,24 @@ function json(body: unknown, status = 200): Response {
 /** In-memory `/api/v1/inbox` with its count and the exam order review, as the server answers them. */
 function fakeInboxApi(
   initial: readonly InboxItem[],
-  answers: { readonly draftAccess?: Response } = {},
-): { readonly calls: string[] } {
+  answers: {
+    readonly draftAccess?: Response;
+    /** Exam order IDs that the server treats as having active critical values. */
+    readonly criticalOrderIds?: readonly string[];
+  } = {},
+): { readonly calls: string[]; readonly patchBodies: unknown[] } {
   let items = [...initial];
   const calls: string[] = [];
+  const patchBodies: unknown[] = [];
+  const criticalIds = new Set([
+    ...(answers.criticalOrderIds ?? []),
+    ...initial
+      .filter(
+        (item): item is Extract<InboxItem, { kind: "EXAM_RESULT_TO_REVIEW" }> =>
+          item.kind === "EXAM_RESULT_TO_REVIEW" && item.criticalValues,
+      )
+      .map((item) => item.examOrderId),
+  ]);
   const summary = () => {
     const counts = {
       UNSIGNED_DRAFT: 0,
@@ -135,14 +154,31 @@ function fakeInboxApi(
       }
       if (url === `/api/v1/exam-orders/${EXAM_ORDER_ID}` && method === "PATCH") {
         expect(calls).toContain(`POST /api/v1/exam-orders/${EXAM_ORDER_ID}/review-access`);
-        expect(JSON.parse(String(init?.body))).toEqual({ status: "REVIEWED" });
+        const body: unknown = JSON.parse(String(init?.body));
+        patchBodies.push(body);
+        const acknowledged =
+          typeof body === "object" &&
+          body !== null &&
+          "acknowledgeCriticalValues" in body &&
+          body.acknowledgeCriticalValues === true;
+        if (criticalIds.has(EXAM_ORDER_ID) && !acknowledged) {
+          return json(
+            {
+              error: {
+                code: CRITICAL_VALUES_NOT_ACKNOWLEDGED,
+                message: CRITICAL_VALUES_ACKNOWLEDGMENT_MESSAGE_PT_BR,
+              },
+            },
+            422,
+          );
+        }
         items = items.filter((item) => item.kind !== "EXAM_RESULT_TO_REVIEW");
         return json({ data: { id: EXAM_ORDER_ID, status: "REVIEWED" } });
       }
       return json({ error: { code: "NOT_FOUND", message: "Não encontrado." } }, 404);
     }),
   );
-  return { calls };
+  return { calls, patchBodies };
 }
 
 afterEach(() => {
@@ -182,6 +218,7 @@ describe("ProfessionalInbox", () => {
     within(inbox).getByText("José Pereira");
     screen.getByRole("link", { name: "Início, 1 pendência" });
     expect(api.calls).toContain(`PATCH /api/v1/exam-orders/${EXAM_ORDER_ID}`);
+    expect(api.patchBodies).toEqual([{ status: "REVIEWED" }]);
   });
 
   it("opens an unsigned draft in its workspace, through its access, and offers a new link only for a blocked TCLE", async () => {
@@ -289,6 +326,63 @@ describe("ProfessionalInbox", () => {
         (call) => call === `POST /api/v1/exam-orders/${EXAM_ORDER_ID}/result-values`,
       ),
     ).toHaveLength(1);
+  });
+
+  it("requires explicit confirmation before reviewing a result with critical values", async () => {
+    const api = fakeInboxApi([{ ...examResult, abnormalValues: true, criticalValues: true }]);
+    const user = userEvent.setup();
+
+    render(<ProfessionalInbox />);
+    const inbox = await screen.findByRole("region", { name: "Pendências" });
+    const markButton = await within(inbox).findByRole("button", {
+      name: "Marcar como revisado: resultado de exame de Maria da Silva",
+    });
+
+    // Clicking "Marcar como revisado" opens the dialog; cancelling sends no PATCH and keeps the item.
+    await user.click(markButton);
+    const cancelDialog = screen.getByRole("dialog", { name: "Confirmar ciência de valor crítico" });
+    await user.click(within(cancelDialog).getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(api.calls).not.toContain(`PATCH /api/v1/exam-orders/${EXAM_ORDER_ID}`);
+    within(inbox).getByText("Maria da Silva");
+
+    // Confirming "Tomei ciência do valor crítico" sends PATCH with acknowledgeCriticalValues: true.
+    await user.click(markButton);
+    const confirmDialog = screen.getByRole("dialog", {
+      name: "Confirmar ciência de valor crítico",
+    });
+    await user.click(
+      within(confirmDialog).getByRole("button", { name: CRITICAL_VALUES_CONFIRM_LABEL_PT_BR }),
+    );
+
+    await within(inbox).findByText("Nenhuma pendência.");
+    expect(api.patchBodies).toEqual([{ status: "REVIEWED", acknowledgeCriticalValues: true }]);
+  });
+
+  it("prompts for confirmation if a critical value arrived after the inbox loaded (422 fallback)", async () => {
+    const api = fakeInboxApi([examResult], { criticalOrderIds: [EXAM_ORDER_ID] });
+    const user = userEvent.setup();
+
+    render(<ProfessionalInbox />);
+    const inbox = await screen.findByRole("region", { name: "Pendências" });
+    await user.click(
+      await within(inbox).findByRole("button", {
+        name: "Marcar como revisado: resultado de exame de Maria da Silva",
+      }),
+    );
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Confirmar ciência de valor crítico",
+    });
+    await user.click(
+      within(dialog).getByRole("button", { name: CRITICAL_VALUES_CONFIRM_LABEL_PT_BR }),
+    );
+
+    await within(inbox).findByText("Nenhuma pendência.");
+    expect(api.patchBodies).toEqual([
+      { status: "REVIEWED" },
+      { status: "REVIEWED", acknowledgeCriticalValues: true },
+    ]);
   });
 
   it("says when there is nothing pending", async () => {
