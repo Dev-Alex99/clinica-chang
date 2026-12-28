@@ -54,6 +54,13 @@
   - Implementers read only the spec sections a ticket names.
   - Gate logs are written per worktree. One agent had reported another agent's test counts from a shared log.
 
+### 2026-12-28 — CPU concurrency cap for interactive host usage (supersedes the 5-implementer cap)
+- On 2026-12-28, running 4 parallel implementers while Alejandro was using the desktop pushed the 1-minute load average to ~19.5 on 14 cores when multiple agents hit `pnpm verify` (`vitest` + `tsc` + `next build`) simultaneously, and caused transient 5000 ms timeouts on 4 unrelated tests in one worktree (`T-LAB-6` initial run).
+- Policy adopted on 2026-12-28:
+  - Cap active parallel implementers to **at most 2** while the host is in interactive use.
+  - Prefix heavy agent commands (`pnpm verify`, `pnpm test:e2e`, `vitest`, `next build`) with `nice -n 15 ionice -c 3`.
+  - Never run `pnpm verify` and `pnpm test:e2e` concurrently in the same worktree (avoids the `.next-e2e/types` race in [e2e-dev-server-compile-stalls.md](./e2e-dev-server-compile-stalls.md)).
+
 ## Related Pages
 - [Main-Checkout E2E and the Tailwind Scan](./main-checkout-e2e-tailwind-scan.md) — 2026-12-12: worktrees under `.claude/worktrees/` rebuilt the main checkout's dev stylesheet; the ratchets merge driver ran ours' schema.
 - [Doctor-First Program](../decisions/doctor-first-program.md)

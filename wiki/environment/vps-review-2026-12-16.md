@@ -32,7 +32,7 @@ Review requested by Alejandro. Nothing on the server was changed.
 - **Ports closed.** The published ports 8000, 6001 and 6002 are no longer reachable from the internet. The rules are `DOCKER-USER` drops on `eth0`, matched with `conntrack --ctorigdstport`, in a `BEGIN/END CURADESK COOLIFY PORTS` block of `/etc/ufw/after.rules` and `after6.rules`, so they survive reboots. Backups of both files are in `/root/*.bak-20261216`. The `ufw allow 8000/tcp` rule was removed.
 - **Checks.** The three ports time out from outside. The HTTPS panel, the API and app health all work.
 - **API helper.** `~/.config/curadesk/coolify.env` now points at the HTTPS URL; the previous file is `coolify.env.bak-20261216`. The helper lives durably in `research/tools/coolify_lib.py`, outside the repo, in Claude's project notes.
-- **Next steps.** Rotate the API token, since it travelled over plain HTTP. After tonight's reboot, check that the `DOCKER-USER` rules are still in place.
+- **Next steps.** Rotate the API token, since it travelled over plain HTTP (done and verified on deploy `9e9aa71`, 2026-12-16 ~21:45 Bahia; see `wiki/decisions/doctor-first-program.md`). After tonight's reboot, check that the `DOCKER-USER` rules are still in place (verified below).
 
 ## Maintenance window, 2026-12-16 22:07–22:20 Bahia
 
