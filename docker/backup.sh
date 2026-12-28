@@ -1,11 +1,14 @@
 #!/bin/sh
 # Daily backup of the database, clinical attachments and issued document PDFs into /backups, optionally
-# replicated off-site. Off-site copies are always encrypted before leaving the server.
-#   BACKUP_REMOTE      rclone destination, e.g. offsite:bucket/clinica (empty = disabled)
-#   BACKUP_PASSPHRASE  required when BACKUP_REMOTE is set; keep a copy outside the server
-#   BACKUP_STATUS_DIR  where status.json is rewritten after every run (default /status). Its own
-#                      volume, mounted read-only in the app, which shows its freshness in
-#                      /api/health and Administração. It holds no paths, secrets or patient data.
+# replicated off-site, followed by daily orphan object reconciliation (documents and attachments).
+# Off-site copies are always encrypted before leaving the server.
+#   BACKUP_REMOTE            rclone destination, e.g. offsite:bucket/clinica (empty = disabled)
+#   BACKUP_PASSPHRASE        required when BACKUP_REMOTE is set; keep a copy outside the server
+#   BACKUP_STATUS_DIR        where status.json is rewritten after every run (default /status). Its own
+#                            volume, mounted read-only in the app, which shows its freshness in
+#                            /api/health and Administração. It holds no paths, secrets or patient data.
+#   RECONCILE_ORPHANS_APPLY  "true" to delete unreferenced document/attachment objects after the daily
+#                            backup; any other value (default "false") runs in report-only mode.
 set -eu
 umask 077
 
@@ -13,6 +16,8 @@ BACKUP_DIR="${BACKUP_DIR:-/backups}"
 BACKUP_REMOTE="${BACKUP_REMOTE:-}"
 BACKUP_STATUS_DIR="${BACKUP_STATUS_DIR:-/status}"
 STATUS_FILE="$BACKUP_STATUS_DIR/status.json"
+RECONCILE_ORPHANS_APPLY="${RECONCILE_ORPHANS_APPLY:-false}"
+RECONCILE_ORPHANS_CLI="${RECONCILE_ORPHANS_CLI:-/usr/local/lib/documents-maintenance.cjs}"
 
 # A field of the previous status, kept when a run fails (also across container restarts). Only an
 # ISO time in quotes or a whole number is kept, so a damaged file cannot carry garbage forward.
@@ -49,6 +54,29 @@ write_status() {
 record_status() {
   write_status "$@" || echo "[backup] could not write $STATUS_FILE" >&2
 }
+
+run_reconcile() {
+  if [ ! -f "$RECONCILE_ORPHANS_CLI" ]; then
+    echo "[reconcile] CLI not found at $RECONCILE_ORPHANS_CLI; skipping" >&2
+    return 0
+  fi
+  if [ -z "${DATABASE_URL:-}" ] || [ -z "${MIGRATION_DATABASE_URL:-}" ]; then
+    echo "[reconcile] DATABASE_URL and MIGRATION_DATABASE_URL are required; skipping" >&2
+    return 0
+  fi
+  if [ "$RECONCILE_ORPHANS_APPLY" = "true" ]; then
+    echo "[reconcile] starting daily orphan reconciliation (apply mode)"
+    node "$RECONCILE_ORPHANS_CLI" reconcile-orphans --all-clinics --apply
+  else
+    echo "[reconcile] starting daily orphan reconciliation (report-only; set RECONCILE_ORPHANS_APPLY=true to delete)"
+    node "$RECONCILE_ORPHANS_CLI" reconcile-orphans --all-clinics
+  fi
+}
+
+if [ "${1:-}" = "--reconcile-only" ]; then
+  run_reconcile
+  exit $?
+fi
 
 if [ -n "$BACKUP_REMOTE" ] && [ -z "${BACKUP_PASSPHRASE:-}" ]; then
   echo "[backup] BACKUP_PASSPHRASE is required when BACKUP_REMOTE is set" >&2
@@ -113,6 +141,9 @@ while true; do
       echo "[backup] completed (local and off-site)"
     else
       echo "[backup] completed (local only: set BACKUP_REMOTE for an off-site copy)"
+    fi
+    if ! run_reconcile; then
+      echo "[reconcile] FAILED; will retry after the next daily backup" >&2
     fi
     sleep 86400
   else

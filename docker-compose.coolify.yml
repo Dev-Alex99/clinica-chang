@@ -102,6 +102,13 @@ services:
       PGUSER: ${POSTGRES_USER:-clinica_chang}
       PGPASSWORD: ${POSTGRES_PASSWORD}
       PGDATABASE: ${POSTGRES_DB:-clinica_chang}
+      # Daily orphan reconciliation (documents and attachments) runs after each successful backup.
+      # Report-only by default; set RECONCILE_ORPHANS_APPLY=true to delete reported orphans.
+      DATABASE_URL: postgresql://clinica_chang_app:${APP_DB_PASSWORD:?Defina APP_DB_PASSWORD (openssl rand -hex 32)}@db:5432/${POSTGRES_DB:-clinica_chang}
+      MIGRATION_DATABASE_URL: postgresql://clinica_chang_owner:${OWNER_DB_PASSWORD:?Defina OWNER_DB_PASSWORD (openssl rand -hex 32)}@db:5432/${POSTGRES_DB:-clinica_chang}
+      DOCUMENT_STORAGE_DIR: /data/documents
+      ATTACHMENT_STORAGE_DIR: /data/attachments
+      RECONCILE_ORPHANS_APPLY: ${RECONCILE_ORPHANS_APPLY:-false}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
       # Off-site replication (encrypted). Example for Cloudflare R2 or any S3 storage.
       BACKUP_REMOTE: ${BACKUP_REMOTE:-}
@@ -115,8 +122,9 @@ services:
       # tries to create the bucket before every upload and the copy fails with 403 (2026-12-13).
       RCLONE_CONFIG_OFFSITE_NO_CHECK_BUCKET: ${RCLONE_CONFIG_OFFSITE_NO_CHECK_BUCKET:-true}
     volumes:
-      - clinica_chang_attachments:/data/attachments:ro
-      - clinica_chang_documents:/data/documents:ro
+      # Writable only so daily orphan reconciliation can delete files when RECONCILE_ORPHANS_APPLY=true.
+      - clinica_chang_attachments:/data/attachments
+      - clinica_chang_documents:/data/documents
       - clinica_chang_backups:/backups
       # status.json after every run (time, outcome, size, off-site on/off), read by the app.
       - clinica_chang_backup_status:/status

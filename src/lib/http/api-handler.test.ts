@@ -10,6 +10,7 @@ import { PsychologyCryptoError } from "@/lib/psychology/crypto";
 import {
   apiHandler,
   CONCURRENT_UPDATE_MESSAGE,
+  INSUFFICIENT_STORAGE_MESSAGE,
   INTERNAL_ERROR_MESSAGE,
   PSYCHOLOGY_KEY_UNAVAILABLE_MESSAGE,
   SERVICE_UNAVAILABLE_MESSAGE,
@@ -318,5 +319,52 @@ describe("apiHandler", () => {
       cryptoCode: "MISSING_ENCRYPTION_KEY",
       keyId: null,
     });
+  });
+
+  it("answers 507 in pt-BR and logs an error without PII when disk storage is full (ENOSPC or 53100)", async () => {
+    const logged = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    const enospc = Object.assign(
+      new Error(
+        "ENOSPC: no space left on device, write '/app/storage/attachments/patient-cpf.png'",
+      ),
+      { code: "ENOSPC" },
+    );
+    const wrapped = new Error("Storage write failed", { cause: enospc });
+    const pgDiskFull = pgError("53100");
+
+    for (const error of [enospc, wrapped, drizzleWrapped(pgDiskFull)]) {
+      expect(await respond(error)).toEqual({
+        status: 507,
+        body: {
+          error: { code: "INSUFFICIENT_STORAGE", message: INSUFFICIENT_STORAGE_MESSAGE },
+        },
+        cacheControl: "no-store",
+      });
+    }
+
+    expect(await respond(enospc, { format: "problem" })).toEqual({
+      status: 507,
+      body: {
+        type: "about:blank",
+        title: "Insufficient Storage",
+        status: 507,
+        code: "INSUFFICIENT_STORAGE",
+        detail: INSUFFICIENT_STORAGE_MESSAGE,
+      },
+      cacheControl: "no-store",
+    });
+
+    expect(logged).toHaveBeenCalledWith("Insufficient storage space in API route", {
+      route: ROUTE,
+      errorName: "Error",
+      pgCode: null,
+    });
+    expect(logged).toHaveBeenCalledWith("Insufficient storage space in API route", {
+      route: ROUTE,
+      errorName: "Error",
+      pgCode: "53100",
+    });
+    expect(JSON.stringify(logged.mock.calls)).not.toContain("patient-cpf.png");
+    expect(JSON.stringify(logged.mock.calls)).not.toContain("52998224725");
   });
 });

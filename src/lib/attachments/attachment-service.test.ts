@@ -1,13 +1,17 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, open, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { NextResponse } from "next/server";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { attachments, auditLogs } from "@/db/schema";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { apiHandler, INSUFFICIENT_STORAGE_MESSAGE } from "@/lib/http/api-handler";
+import { logger } from "@/lib/logger";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
+import type { LocalObjectStoreFs } from "@/lib/storage/local-object-store";
 import { doctorActor, secretaryActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
@@ -206,5 +210,102 @@ describe("Attachment service: storage, RBAC and clinic isolation", () => {
       .from(attachments)
       .where(eq(attachments.clinicId, clinicB.clinicId));
     expect(rows).toEqual([]);
+  });
+
+  it("writes attachments atomically as read-only files and leaves no partial file or DB row on mid-write ENOSPC, responding 507 in pt-BR", async () => {
+    const isolatedDir = await mkdtemp(join(tmpdir(), "clinica-chang-att-enospc-"));
+    const logged = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    try {
+      // First verify normal atomic upload leaves a read-only file and no .partial sibling.
+      const healthyStorage = new LocalFilesystemAttachmentStorage(isolatedDir, "test-atomic");
+      const ok = await uploadAttachment(
+        clinicA.scope,
+        doctorOfA,
+        {
+          patientId: graphA.patientId,
+          fileName: "atomic.png",
+          mimeType: "image/png",
+          data: PNG_BYTES,
+        },
+        CLIENT_META,
+        healthyStorage,
+      );
+      const okInfo = await stat(join(isolatedDir, ok.storageKey));
+      expect(okInfo.mode & 0o222).toBe(0);
+
+      // Now simulate ENOSPC mid-write in a fresh directory and verify cleanup + HTTP 507.
+      const failingDir = await mkdtemp(join(tmpdir(), "clinica-chang-att-enospc-fail-"));
+      try {
+        const enospc = Object.assign(new Error("ENOSPC: no space left on device"), {
+          code: "ENOSPC",
+        });
+        const failingOpen: LocalObjectStoreFs["open"] = async (path, flags, mode) => {
+          const handle = await open(path, flags, mode);
+          return {
+            writeFile: async (data) => {
+              await handle.writeFile(data.subarray(0, 4));
+              throw enospc;
+            },
+            sync: () => handle.sync(),
+            close: () => handle.close(),
+          };
+        };
+        const failingStorage = new LocalFilesystemAttachmentStorage(failingDir, "test-enospc", {
+          open: failingOpen,
+        });
+
+        const beforeRows = await databases.owner
+          .select({ id: attachments.id })
+          .from(attachments)
+          .where(eq(attachments.patientId, graphA.patientId));
+
+        const handler = apiHandler("POST /api/v1/attachments", async () => {
+          const created = await uploadAttachment(
+            clinicA.scope,
+            doctorOfA,
+            {
+              patientId: graphA.patientId,
+              fileName: "falha-disco.png",
+              mimeType: "image/png",
+              data: PNG_BYTES,
+            },
+            CLIENT_META,
+            failingStorage,
+          );
+          return NextResponse.json({ data: created }, { status: 201 });
+        });
+
+        const response = await handler();
+
+        expect(response.status).toBe(507);
+        expect(await response.json()).toEqual({
+          error: {
+            code: "INSUFFICIENT_STORAGE",
+            message: INSUFFICIENT_STORAGE_MESSAGE,
+          },
+        });
+
+        // No final file and no .partial file remain anywhere under failingDir.
+        const categoryDir = join(failingDir, "clinics", clinicA.clinicId, "ultrasound_image");
+        expect(await readdir(categoryDir)).toEqual([]);
+
+        const afterRows = await databases.owner
+          .select({ id: attachments.id })
+          .from(attachments)
+          .where(eq(attachments.patientId, graphA.patientId));
+        expect(afterRows).toHaveLength(beforeRows.length);
+
+        expect(logged).toHaveBeenCalledWith("Insufficient storage space in API route", {
+          route: "POST /api/v1/attachments",
+          errorName: "Error",
+          pgCode: null,
+        });
+      } finally {
+        await rm(failingDir, { recursive: true, force: true });
+      }
+    } finally {
+      logged.mockRestore();
+      await rm(isolatedDir, { recursive: true, force: true });
+    }
   });
 });

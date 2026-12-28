@@ -28,7 +28,9 @@ import { uniqueConflictFor } from "./unique-constraint-conflicts";
  *    again" with `Retry-After` (`database-outage.ts`), logged as a warning;
  * 7. a psychology encryption/decryption failure (`PsychologyCryptoError`) answers 503
  *    `PSYCHOLOGY_KEY_UNAVAILABLE` and is logged as an error with its key id (never plaintext);
- * 8. anything else is logged without PII (route, error class, SQLSTATE) and answers 500.
+ * 8. an out-of-disk-space error (`ENOSPC`, or PostgreSQL `53100`) answers 507 "no storage space on
+ *    the server" and is logged as an error without PII;
+ * 9. anything else is logged without PII (route, error class, SQLSTATE) and answers 500.
  *
  * Next's control-flow errors (`redirect()`, `notFound()`) are rethrown for Next to handle, and a
  * `mapError` that throws falls back to the defaults.
@@ -44,6 +46,8 @@ const CONFLICT_SQLSTATES = new Set(["40001", "40P01", "55P03"]);
 export const CONCURRENT_UPDATE_MESSAGE =
   "Outro usuário alterou este registro. Recarregue e tente novamente.";
 export const INTERNAL_ERROR_MESSAGE = "Erro interno ao processar a solicitação.";
+export const INSUFFICIENT_STORAGE_MESSAGE =
+  "Sem espaço de armazenamento no servidor. Avise a administração.";
 export const SERVICE_UNAVAILABLE_MESSAGE =
   "O sistema está temporariamente indisponível. Aguarde alguns segundos e tente novamente.";
 export const PSYCHOLOGY_KEY_UNAVAILABLE_MESSAGE =
@@ -87,6 +91,17 @@ export function isHttpDomainError(error: unknown): error is Error & HttpDomainEr
 }
 
 const SQLSTATE = /^[0-9A-Z]{5}$/;
+const DISK_FULL_SQLSTATE = "53100";
+
+function isOutOfDiskSpace(error: unknown, depth = 0): boolean {
+  if (depth > 3 || typeof error !== "object" || error === null) {
+    return false;
+  }
+  if ("code" in error && error.code === "ENOSPC") {
+    return true;
+  }
+  return "cause" in error && isOutOfDiskSpace(error.cause, depth + 1);
+}
 
 /**
  * SQLSTATE of the PostgreSQL error behind `error`, thrown directly or wrapped by Drizzle as
@@ -124,6 +139,7 @@ const PROBLEM_TITLES: Readonly<Record<number, string>> = {
   429: "Too Many Requests",
   500: "Internal Server Error",
   503: "Service Unavailable",
+  507: "Insufficient Storage",
 };
 
 interface ErrorBody {
@@ -219,6 +235,17 @@ function defaultErrorResponse(
       { code: "SERVICE_UNAVAILABLE", message: SERVICE_UNAVAILABLE_MESSAGE },
       { "Retry-After": RETRY_AFTER_SECONDS },
     );
+  }
+  if (isOutOfDiskSpace(error) || pgCode === DISK_FULL_SQLSTATE) {
+    logger.error("Insufficient storage space in API route", {
+      route,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      pgCode: pgCode ?? null,
+    });
+    return errorResponse(format, 507, {
+      code: "INSUFFICIENT_STORAGE",
+      message: INSUFFICIENT_STORAGE_MESSAGE,
+    });
   }
   // Only the route, the error's class and its SQLSTATE: messages and details can carry patient data.
   logger.error("Unhandled error in API route", {

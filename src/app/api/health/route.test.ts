@@ -22,6 +22,13 @@ const healthBodySchema = z.object({
     })
     .strict(),
   psychologyEncryption: z.object({ ok: z.boolean() }).strict(),
+  storage: z
+    .object({
+      status: z.enum(["ok", "low", "critical", "unknown"]),
+      freeBytes: z.number().int().nonnegative().nullable(),
+      totalBytes: z.number().int().nonnegative().nullable(),
+    })
+    .strict(),
 });
 type HealthBody = z.infer<typeof healthBodySchema>;
 
@@ -224,5 +231,31 @@ describe("GET /api/health verifies the current psychology encryption key", () =>
     expect(status).toBe(503);
     expect(body.status).toBe("unavailable");
     expect(body.psychologyEncryption).toEqual({ ok: false });
+  });
+});
+
+describe("GET /api/health reports free disk space of the data volume", () => {
+  let storageDir = "";
+
+  beforeEach(async () => {
+    storageDir = await mkdtemp(join(tmpdir(), "health-storage-"));
+  });
+
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await rm(storageDir, { recursive: true, force: true });
+  });
+
+  it("reports freeBytes and totalBytes for the configured storage volume without exposing its path", async () => {
+    vi.stubEnv("ATTACHMENT_STORAGE_DIR", storageDir);
+    const { status, body } = await checkHealth(
+      withSessionRole(inject("testDatabaseUrl"), "clinica_chang_app"),
+    );
+
+    expect(status).toBe(200);
+    expect(["ok", "low", "critical"]).toContain(body.storage.status);
+    expect(body.storage.freeBytes).toBeGreaterThanOrEqual(0);
+    expect(body.storage.totalBytes).toBeGreaterThan(0);
+    expect(JSON.stringify(body)).not.toContain(storageDir);
   });
 });
