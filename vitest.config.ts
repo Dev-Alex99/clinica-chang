@@ -1,8 +1,10 @@
 import path from "node:path";
 import { configDefaults, defineConfig } from "vitest/config";
+import { parseVitestMaxWorkers } from "./src/test/vitest-workers";
 
 /** Tests that change the schema; they run alone on their own database (`src/test/ddl-lane.ts`). */
 const DDL_TESTS = "**/*.ddl.test.ts";
+const maxWorkers = parseVitestMaxWorkers(process.env.VITEST_MAX_WORKERS);
 
 export default defineConfig({
   esbuild: {
@@ -14,6 +16,7 @@ export default defineConfig({
     },
   },
   test: {
+    ...(maxWorkers !== undefined ? { maxWorkers } : {}),
     projects: [
       {
         extends: true,

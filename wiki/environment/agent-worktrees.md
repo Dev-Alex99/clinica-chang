@@ -61,6 +61,12 @@
   - Prefix heavy agent commands (`pnpm verify`, `pnpm test:e2e`, `vitest`, `next build`) with `nice -n 15 ionice -c 3`.
   - Never run `pnpm verify` and `pnpm test:e2e` concurrently in the same worktree (avoids the `.next-e2e/types` race in [e2e-dev-server-compile-stalls.md](./e2e-dev-server-compile-stalls.md)).
 
+### 2026-12-28 — Orphaned test-DB cleanup and `VITEST_MAX_WORKERS` cap
+- On 2026-12-28, added `pnpm db:clean-test-dbs` (`scripts/clean-test-dbs.mjs`) to close the 2026-12-10 gap where removed linked worktrees left behind `clinica_chang_<slug>_<hash>_{test,e2e_test,ddl_test}` databases on the local Postgres server:
+  - Enforces the same local-host and disposable-database guards as `src/db/disposable-database.ts` (`localhost`, `127.0.0.1`, `::1`, or Unix socket, checking `?host=` overrides through `pg-connection-string`) and never touches `clinica_chang_test`, `clinica_chang_e2e_test`, `clinica_chang_ddl_test`, `*_dev`, or any database owned by a worktree in `git worktree list --porcelain`.
+  - Defaults to dry-run; pass `--apply` to drop orphans (terminating idle connections if needed, and refusing databases with active connections unless `--apply --force` is passed).
+- On 2026-12-28, added optional `VITEST_MAX_WORKERS` support in `vitest.config.ts` (parsed by `src/test/vitest-workers.ts`). Setting a positive integer (for example `VITEST_MAX_WORKERS=3 nice -n 15 ionice -c 3 pnpm verify`) caps Vitest worker parallelism cleanly while leaving default behavior unchanged when unset; invalid, zero, or negative values fail fast with a clear error.
+
 ## Related Pages
 - [Main-Checkout E2E and the Tailwind Scan](./main-checkout-e2e-tailwind-scan.md) — 2026-12-12: worktrees under `.claude/worktrees/` rebuilt the main checkout's dev stylesheet; the ratchets merge driver ran ours' schema.
 - [Doctor-First Program](../decisions/doctor-first-program.md)
