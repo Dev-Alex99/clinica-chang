@@ -65,6 +65,8 @@ export const PLATFORM_AUDIT_ACTIONS = [
   "USER_TERMS_ACCEPTED",
   "INVITATION_ACCEPT_FAILED",
   "PLATFORM_ACCOUNT_UPDATED",
+  "CLINIC_EXPORTED",
+  "CLINIC_DELETED",
 ] as const satisfies readonly AuditAction[];
 
 export type PlatformAuditAction = (typeof PLATFORM_AUDIT_ACTIONS)[number];

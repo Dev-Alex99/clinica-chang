@@ -16,6 +16,11 @@ import {
 } from "@/lib/platform/clinic-member-operations";
 import { RehearsalClinicError } from "@/lib/platform/rehearsal-clinic";
 import type { RehearsalTarget } from "@/lib/platform/rehearsal-clinic-profile";
+import { ClinicExportError, exportClinicData } from "@/lib/platform/clinic-export";
+import { ClinicDeletionError, deleteSuspendedClinic } from "@/lib/platform/clinic-deletion";
+import { PsychologyCryptoError } from "@/lib/psychology/crypto";
+import { resolveAttachmentStorageDir } from "@/lib/storage/attachment-object-store";
+import { resolveDocumentStorageDir } from "@/lib/storage/document-object-store";
 import { runRehearsalProvision, runRehearsalTeardown } from "./clinic-admin-rehearsal";
 
 export interface TextSink {
@@ -31,6 +36,10 @@ export interface ClinicAdminDependencies {
   readonly readInput?: () => Promise<string>;
   /** Tests only: their own rehearsal slug and e-mail domain instead of the real ones. */
   readonly rehearsalTarget?: RehearsalTarget;
+  /** Directory of stored PDFs (`DOCUMENT_STORAGE_DIR`); defaults to the environment setting. */
+  readonly documentStorageDir?: string;
+  /** Directory of stored attachments (`ATTACHMENT_STORAGE_DIR`); defaults to the environment setting. */
+  readonly attachmentStorageDir?: string;
 }
 
 export const CLINIC_ADMIN_USAGE = `Usage:
@@ -60,6 +69,15 @@ export const CLINIC_ADMIN_USAGE = `Usage:
       Audited in every clinic of the account.
   clinic-admin list
       Lists every clinic with its id, slug and status.
+  clinic-admin export --slug <slug> --out <dir> [--decrypt-psychology-for <professionalId>]
+      Exports every clinic-scoped table, non-sensitive member metadata and referenced binary
+      files (documents and attachments) into <dir> with a SHA-256 manifest.json (DPA Clause 10).
+      Psychology records stay ciphertext-only by default; pass --decrypt-psychology-for to write
+      a separate decrypted bundle strictly for one CRP psychologist of that clinic.
+  clinic-admin delete --slug <slug> --confirm-slug <slug> --certificate-out <path>
+      Irreversibly purges a SUSPENDED clinic from PostgreSQL (including signed records and
+      clinic-scoped audit logs) and unlinks its binary files, leaving other clinics and shared
+      accounts intact. Writes a verifiable SHA-256 deletion certificate JSON to <path>.
   clinic-admin rehearsal-provision < payload
       Creates or reactivates the rehearsal clinic (docs/14) and sets its four accounts'
       passwords and authenticators from the JSON on stdin, made on the operator's machine by
@@ -88,6 +106,10 @@ const OPTIONS = {
   role: { type: "string", multiple: true },
   "reset-password": { type: "boolean" },
   "force-link": { type: "boolean" },
+  out: { type: "string" },
+  "decrypt-psychology-for": { type: "string" },
+  "confirm-slug": { type: "string" },
+  "certificate-out": { type: "string" },
 } as const;
 
 type OptionName = keyof typeof OPTIONS;
@@ -110,6 +132,8 @@ const COMMAND_OPTIONS: Readonly<Record<string, readonly OptionName[]>> = {
   "update-account": ["email", "name", "new-email", "reset-password"],
   "reset-mfa": ["email"],
   list: [],
+  export: ["slug", "out", "decrypt-psychology-for"],
+  delete: ["slug", "confirm-slug", "certificate-out"],
   "rehearsal-provision": [],
   "rehearsal-teardown": [],
 };
@@ -275,6 +299,47 @@ async function runList(deps: ClinicAdminDependencies): Promise<number> {
   return EXIT_OK;
 }
 
+async function runExport(values: ParsedValues, deps: ClinicAdminDependencies): Promise<number> {
+  const decryptFor = values["decrypt-psychology-for"];
+  const result = await exportClinicData(deps.owner, {
+    slug: required(values, "slug"),
+    outDir: required(values, "out"),
+    documentStorageDir: deps.documentStorageDir ?? resolveDocumentStorageDir(),
+    attachmentStorageDir: deps.attachmentStorageDir ?? resolveAttachmentStorageDir(),
+    ...(decryptFor === undefined ? {} : { decryptPsychologyFor: decryptFor }),
+    source: "cli",
+  });
+  deps.stdout.write(
+    `Clinic exported: id=${result.clinicId} slug=${result.clinicSlug} ` +
+      `rows=${result.totalRows} files=${result.totalFiles} missingFiles=${result.missingFilesCount} ` +
+      `psychologyMode=${result.psychologyMode}\n` +
+      `Manifest SHA-256: ${result.manifestSha256}\n` +
+      `Audit event: ${result.auditEventId}\n` +
+      `Output directory: ${result.outDir}\n`,
+  );
+  return EXIT_OK;
+}
+
+async function runDelete(values: ParsedValues, deps: ClinicAdminDependencies): Promise<number> {
+  const result = await deleteSuspendedClinic(deps.owner, {
+    slug: required(values, "slug"),
+    confirmSlug: required(values, "confirm-slug"),
+    certificateOut: required(values, "certificate-out"),
+    documentStorageDir: deps.documentStorageDir ?? resolveDocumentStorageDir(),
+    attachmentStorageDir: deps.attachmentStorageDir ?? resolveAttachmentStorageDir(),
+    source: "cli",
+  });
+  deps.stdout.write(
+    `Clinic deleted: id=${result.clinicId} slug=${result.clinicSlug} ` +
+      `rows=${result.totalDeletedRows} files=${result.deletedFilesCount} ` +
+      `missingFiles=${result.missingFilesCount}\n` +
+      `Certificate SHA-256: ${result.certificateSha256}\n` +
+      `Audit event: ${result.auditEventId}\n` +
+      `Certificate file: ${result.certificatePath}\n`,
+  );
+  return EXIT_OK;
+}
+
 function runCommand(
   command: string,
   values: ParsedValues,
@@ -295,6 +360,10 @@ function runCommand(
       return runResetMfa(values, deps);
     case "list":
       return runList(deps);
+    case "export":
+      return runExport(values, deps);
+    case "delete":
+      return runDelete(values, deps);
     case "rehearsal-provision":
     case "rehearsal-teardown": {
       const { readInput } = deps;
@@ -351,6 +420,9 @@ export async function runClinicAdmin(
     }
     if (
       error instanceof ClinicProvisioningError ||
+      error instanceof ClinicExportError ||
+      error instanceof ClinicDeletionError ||
+      error instanceof PsychologyCryptoError ||
       error instanceof AdminUserConflictError ||
       error instanceof AdminUserValidationError ||
       error instanceof RehearsalClinicError

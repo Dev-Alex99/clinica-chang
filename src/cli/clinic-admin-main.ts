@@ -1,3 +1,5 @@
+import { resolveAttachmentStorageDir } from "@/lib/storage/attachment-object-store";
+import { resolveDocumentStorageDir } from "@/lib/storage/document-object-store";
 import { runClinicAdmin } from "./clinic-admin";
 import { MissingOwnerCredentialsError, openOwnerDatabase } from "./owner-database";
 
@@ -45,6 +47,8 @@ async function main(): Promise<void> {
       stdout: process.stdout,
       stderr: process.stderr,
       readInput: readStdin,
+      documentStorageDir: resolveDocumentStorageDir(process.env),
+      attachmentStorageDir: resolveAttachmentStorageDir(process.env),
     });
   } catch (error: unknown) {
     process.stderr.write(`Clinic admin failed: ${describeError(error)}\n`);

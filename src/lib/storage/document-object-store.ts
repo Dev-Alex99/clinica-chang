@@ -20,7 +20,7 @@ const documentStorageEnvSchema = z.object({
  */
 type Environment = Readonly<Record<string, string | undefined>>;
 
-function resolveDocumentStorageDir(env: Environment): string {
+export function resolveDocumentStorageDir(env: Environment = process.env): string {
   const parsed = documentStorageEnvSchema.parse({ DOCUMENT_STORAGE_DIR: env.DOCUMENT_STORAGE_DIR });
   return parsed.DOCUMENT_STORAGE_DIR ?? resolve(process.cwd(), "storage", "documents");
 }
