@@ -182,41 +182,50 @@ describe("password login with a second factor", () => {
     expect(await activeSessionCount(owner.id)).toBe(0);
   });
 
-  it("gives an ADMIN without MFA a session that only the enrollment flow accepts", async () => {
-    const admin = await insertStaffUser(db, ["ADMIN", "DOCTOR"]);
+  it.each([
+    ["ADMIN + DOCTOR", ["ADMIN", "DOCTOR"] as const],
+    ["DOCTOR", ["DOCTOR"] as const],
+    ["PSYCHOLOGIST", ["PSYCHOLOGIST"] as const],
+  ])(
+    "gives a %s without MFA a session that only the enrollment flow accepts",
+    async (_label, roles) => {
+      const user = await insertStaffUser(db, [...roles]);
 
-    const outcome = await login(admin);
-    if (outcome.kind !== "SUCCESS") {
-      throw new Error(`expected SUCCESS, got ${outcome.kind}`);
-    }
-    expect(outcome.mfaSetupRequired).toBe(true);
-    const token = outcome.session.token;
+      const outcome = await login(user);
+      if (outcome.kind !== "SUCCESS") {
+        throw new Error(`expected SUCCESS, got ${outcome.kind}`);
+      }
+      expect(outcome.mfaSetupRequired).toBe(true);
+      const token = outcome.session.token;
 
-    expect(await getSessionActor(token, { db })).toBeNull();
-    expect(await getSessionActor(token, { db, includePendingMfaEnrollment: true })).toMatchObject({
-      userId: admin.id,
-    });
+      expect(await getSessionActor(token, { db })).toBeNull();
+      expect(await getSessionActor(token, { db, includePendingMfaEnrollment: true })).toMatchObject(
+        {
+          userId: user.id,
+        },
+      );
 
-    const { secret } = await startMfaEnrollment(admin.actor, deps);
-    await confirmMfaEnrollment(
-      admin.actor,
-      { code: totpCodeAt(decodeBase32(secret), clock.unixSeconds()) },
-      { currentSessionToken: token, clientMeta },
-      deps,
-    );
-    expect(await getSessionActor(token, { db })).toMatchObject({ userId: admin.id });
-  });
+      const { secret } = await startMfaEnrollment(user.actor, deps);
+      await confirmMfaEnrollment(
+        user.actor,
+        { code: totpCodeAt(decodeBase32(secret), clock.unixSeconds()) },
+        { currentSessionToken: token, clientMeta },
+        deps,
+      );
+      expect(await getSessionActor(token, { db })).toMatchObject({ userId: user.id });
+    },
+  );
 
-  it("lets roles without the MFA mandate work without enrolling", async () => {
-    const doctor = await insertStaffUser(db, ["DOCTOR"]);
+  it("lets roles without the MFA mandate (SECRETARY) work without enrolling", async () => {
+    const secretary = await insertStaffUser(db, ["SECRETARY"]);
 
-    const outcome = await login(doctor);
+    const outcome = await login(secretary);
     if (outcome.kind !== "SUCCESS") {
       throw new Error(`expected SUCCESS, got ${outcome.kind}`);
     }
     expect(outcome.mfaSetupRequired).toBe(false);
     expect(await getSessionActor(outcome.session.token, { db })).toMatchObject({
-      userId: doctor.id,
+      userId: secretary.id,
     });
   });
 });

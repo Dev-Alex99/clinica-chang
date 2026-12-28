@@ -73,7 +73,7 @@ describe("MFA enrollment, status and admin reset", () => {
   }
 
   it("enrolls a user with a TOTP app and issues ten single-use recovery codes", async () => {
-    const user = await insertStaffUser(db, ["DOCTOR"]);
+    const user = await insertStaffUser(db, ["SECRETARY"]);
     expect(await getMfaStatus(user.actor, deps)).toEqual({
       enabled: false,
       required: false,
@@ -102,6 +102,18 @@ describe("MFA enrollment, status and admin reset", () => {
       recoveryCodesRemaining: 10,
     });
     expect(await auditActionsFor(user.id)).toContain("MFA_ENROLLED");
+  });
+
+  it("marks MFA as required for ADMIN, PSYCHOLOGIST and DOCTOR, and optional for SECRETARY", async () => {
+    const doctor = await insertStaffUser(db, ["DOCTOR"]);
+    const psychologist = await insertStaffUser(db, ["PSYCHOLOGIST"]);
+    const admin = await insertStaffUser(db, ["ADMIN"]);
+    const secretary = await insertStaffUser(db, ["SECRETARY"]);
+
+    expect((await getMfaStatus(doctor.actor, deps)).required).toBe(true);
+    expect((await getMfaStatus(psychologist.actor, deps)).required).toBe(true);
+    expect((await getMfaStatus(admin.actor, deps)).required).toBe(true);
+    expect((await getMfaStatus(secretary.actor, deps)).required).toBe(false);
   });
 
   it("keeps the enrollment pending and audits the failure when the first code is wrong", async () => {

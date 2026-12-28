@@ -1,5 +1,6 @@
 import { expect, test, type Request } from "./support/test";
 import { resetLoginLimit } from "./support/reset-login-limit";
+import { resetStaffMfa } from "./support/reset-mfa";
 import { openAccountMenu, signIn } from "./support/staff-session";
 
 // QA 06/12: "Sair" from the doctor's queue stops its polls and its live stream before the logout,
@@ -16,7 +17,8 @@ test.afterAll(async () => {
 test("Sair from the doctor's queue leaves without a 401 or the session-expired dialog", async ({
   browser,
 }) => {
-  const doctor = await signIn(browser, DOCTOR, { landsOn: /\/atendimento$/ });
+  await resetStaffMfa([DOCTOR.email]);
+  const doctor = await signIn(browser, DOCTOR, { enrollsMfa: true, landsOn: /\/atendimento$/ });
   await expect(doctor.getByRole("heading", { level: 1, name: "Início" })).toBeVisible();
   const rejected: string[] = [];
   const inFlight = new Set<Request>();

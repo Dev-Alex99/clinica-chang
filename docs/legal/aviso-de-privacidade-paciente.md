@@ -103,7 +103,7 @@ Registros clínicos **assinados não podem ser apagados nem alterados**: correç
 
 ## 10. Como protegemos seus dados
 
-Entre outras medidas: conexão criptografada (HTTPS); senhas individuais guardadas com algoritmo de hash forte; verificação em duas etapas obrigatória para administração e psicologia; bloqueio automático por inatividade; controle de acesso por perfil profissional; isolamento entre clínicas que usam a mesma plataforma; criptografia adicional das notas de psicologia; registros assinados imutáveis com código de integridade; registro de todos os acessos e alterações ao prontuário; cópias de segurança diárias.
+Entre outras medidas: conexão criptografada (HTTPS); senhas individuais guardadas com algoritmo de hash forte; verificação em duas etapas obrigatória para administração, medicina e psicologia; bloqueio automático por inatividade; controle de acesso por perfil profissional; isolamento entre clínicas que usam a mesma plataforma; criptografia adicional das notas de psicologia; registros assinados imutáveis com código de integridade; registro de todos os acessos e alterações ao prontuário; cópias de segurança diárias.
 
 Nenhum sistema é 100% invulnerável. Se ocorrer um incidente de segurança que possa trazer risco ou dano relevante a você, a Clínica comunicará você e a Autoridade Nacional de Proteção de Dados (ANPD), nos termos do art. 48 da LGPD e da Resolução CD/ANPD nº 15/2024.
 

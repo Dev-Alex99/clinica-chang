@@ -113,7 +113,8 @@ test.describe("first-run tour (spec 07, ticket 03)", () => {
     browser,
   }, testInfo) => {
     await resetProductTour([DOCTOR.email]);
-    const page = await signIn(browser, DOCTOR, { landsOn: /\/atendimento$/ });
+    await resetStaffMfa([DOCTOR.email]);
+    const page = await signIn(browser, DOCTOR, { enrollsMfa: true, landsOn: /\/atendimento$/ });
     await page.setViewportSize({ width: 1440, height: 900 });
 
     await test.step("the offer waits beside the page, without taking the focus", async () => {
@@ -203,7 +204,8 @@ test.describe("first-run tour (spec 07, ticket 03)", () => {
   });
 
   test("the spotlight clears the app bar on a scrolled page", async ({ browser }) => {
-    const page = await signIn(browser, DOCTOR, { landsOn: /\/atendimento$/ });
+    await resetStaffMfa([DOCTOR.email]);
+    const page = await signIn(browser, DOCTOR, { enrollsMfa: true, landsOn: /\/atendimento$/ });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.mouse.wheel(0, 130);
     const menu = await openAccountMenu(page);

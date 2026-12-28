@@ -2,7 +2,8 @@ import { expect, test, type Page } from "./support/test";
 import { z } from "zod";
 import { LEGACY_CLINIC_ID } from "../src/db/clinic-id";
 import { CLINIC_CHANG_QUEUE_PATIENT, DEMO_CLINIC_QUEUE_PATIENT } from "../src/db/seed-demo-queues";
-import { openAccountMenu, signIn } from "./support/staff-session";
+import { resetStaffMfa } from "./support/reset-mfa";
+import { enrollAuthenticator, openAccountMenu, signIn } from "./support/staff-session";
 
 // Dev-only accounts created by `src/db/seed.ts` and `src/db/seed-clinics.ts` in the disposable
 // E2E database: clinic A is Clínica Chang (nº 1), clinic B the demo clinic.
@@ -37,10 +38,17 @@ async function searchPatients(page: Page, term: string): Promise<void> {
 }
 
 /** Picks a clinic on the picker; the session then works there and lands on the doctor's queue. */
-async function chooseClinic(page: Page, clinicName: string): Promise<void> {
+async function chooseClinic(
+  page: Page,
+  clinicName: string,
+  options: { readonly enrollsMfa?: boolean } = {},
+): Promise<void> {
   // Waits for the page's load event: a click before its scripts run would be lost.
   await page.waitForURL(/\/selecionar-clinica$/);
   await page.getByRole("button", { name: new RegExp(`^${clinicName}`) }).click();
+  if (options.enrollsMfa === true) {
+    await enrollAuthenticator(page);
+  }
   await expect(page).toHaveURL(/\/atendimento$/);
   await expect(page.getByTitle("Clínica ativa")).toHaveText(clinicName);
 }
@@ -52,6 +60,7 @@ function waitingQueue(page: Page) {
 test("a user of clinic B finds nothing of clinic A, and only a shared link opens one of its documents", async ({
   browser,
 }) => {
+  await resetStaffMfa([CLINIC_B_USER.email]);
   // ADMIN and DOCTOR: lands on Início (spec 05, decision D-C).
   const clinicBUser = await signIn(browser, CLINIC_B_USER, {
     enrollsMfa: true,
@@ -124,10 +133,11 @@ test("a user of clinic B finds nothing of clinic A, and only a shared link opens
 test("a doctor in two clinics works in the chosen one, and a tab left in the other clinic writes nothing", async ({
   browser,
 }) => {
+  await resetStaffMfa([MULTI_CLINIC_USER.email]);
   const firstTab = await signIn(browser, MULTI_CLINIC_USER, { landsOn: /\/selecionar-clinica$/ });
 
   await test.step("choosing clinic A shows clinic A's queue", async () => {
-    await chooseClinic(firstTab, CLINIC_A_NAME);
+    await chooseClinic(firstTab, CLINIC_A_NAME, { enrollsMfa: true });
     await expect(
       waitingQueue(firstTab).getByText(CLINIC_CHANG_QUEUE_PATIENT.fullName),
     ).toBeVisible();

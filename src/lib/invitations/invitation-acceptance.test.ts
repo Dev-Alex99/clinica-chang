@@ -112,8 +112,9 @@ describe("joining a clinic with an invitation code its holder accepts (spec 02, 
   }
 
   /**
-   * A doctor account the admin of B created and whose password that admin knows: B's admin signs
+   * A staff account the admin of B created and whose password that admin knows: B's admin signs
    * in with the temporary password, replaces it with one it also knows, and accepts B's code.
+   * Uses `SECRETARY` so the account can act in B without enrolling a second factor first.
    */
   async function accountMadeByAdminB() {
     const email = `alvo.${suffix()}@clinicachang.local`;
@@ -123,10 +124,9 @@ describe("joining a clinic with an invitation code its holder accepts (spec 02, 
       adminB,
       {
         identifier: email,
-        fullName: "Dra. Alvo",
+        fullName: "Recepção Alvo",
         password: TEMPORARY_PASSWORD,
-        roles: ["DOCTOR"],
-        councilNumber: `B${suffix()}`,
+        roles: ["SECRETARY"],
       },
       clientMeta,
       { now: clock.now },
@@ -307,7 +307,7 @@ describe("joining a clinic with an invitation code its holder accepts (spec 02, 
   it("signs out every other session and replaces a second factor the account already had", async () => {
     const target = await accountMadeByAdminB();
     const enrolling = await signIn(target.email, target.password);
-    const enrollmentActor = actorOf(target.userId, "DOCTOR");
+    const enrollmentActor = actorOf(target.userId, "SECRETARY");
     const { secret } = await startMfaEnrollment(enrollmentActor, loginDeps);
     const key = decodeBase32(secret);
     const { recoveryCodes } = await confirmMfaEnrollment(

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "./support/test";
 import { z } from "zod";
 import { LEGACY_CLINIC_ID } from "../src/db/clinic-id";
+import { resetStaffMfa } from "./support/reset-mfa";
 import { openAccountMenu, signIn } from "./support/staff-session";
 
 // Reliability audit 2026-12-16, tickets 01 and 02. Dra. Mariana writes a consult with the network
@@ -95,7 +96,8 @@ test("an unsaved draft survives a closed tab offline, and a stale signature is r
   const reception = await signIn(browser, SECRETARY);
   await checkIn(reception);
   await reception.context().close();
-  const firstTab = await signIn(browser, DOCTOR, { landsOn: /\/atendimento$/ });
+  await resetStaffMfa([DOCTOR.email]);
+  const firstTab = await signIn(browser, DOCTOR, { enrollsMfa: true, landsOn: /\/atendimento$/ });
   const context = firstTab.context();
   const encounterPath = await openConsult(firstTab);
 

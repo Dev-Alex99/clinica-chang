@@ -83,7 +83,7 @@ const TOURS: readonly RoleTour[] = [
   {
     role: "DOCTOR",
     credentials: DOCTOR,
-    signIn: { landsOn: /\/atendimento$/ },
+    signIn: { enrollsMfa: true, landsOn: /\/atendimento$/ },
     routes: ["/atendimento", "/pacientes", "/atendimento/modelos", DOCTOR_UNRELATED_CHART],
     prepare: giveChartAccessReason,
   },
@@ -220,7 +220,7 @@ async function tour(browser: Browser, tourOf: RoleTour): Promise<void> {
 test.describe("every route fits the desktop, the tablet and the phone", () => {
   test.beforeAll(async () => {
     // An earlier spec of the run may have enrolled these accounts with a key this one never saw.
-    await resetStaffMfa([PSYCHOLOGIST.email, ADMIN_DOCTOR.email]);
+    await resetStaffMfa([DOCTOR.email, PSYCHOLOGIST.email, ADMIN_DOCTOR.email]);
   });
 
   for (const tourOf of TOURS) {
