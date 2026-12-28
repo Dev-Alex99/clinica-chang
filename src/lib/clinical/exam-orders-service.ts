@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { z } from "zod";
+import { lockExamOrder } from "@/db/row-locks";
 import {
   attachments,
   clinicalDocuments,
@@ -9,8 +9,6 @@ import {
   professionals,
   users,
 } from "@/db/schema";
-import type { ExamOrder } from "@/db/schema";
-import { EXAM_ORDER_STATUSES, EXAM_RESULT_CLASSIFICATIONS } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
@@ -18,121 +16,47 @@ import { AuthorizationError } from "@/lib/auth/rbac";
 import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import { chartAccessAuditMetadata, openPatientChart } from "./chart-access";
 import { ClinicalValidationError } from "./clinical-service";
+import {
+  createExamOrderSchema,
+  ExamOrderAlreadyReviewedError,
+  examOrderIdParamSchema,
+  ExamOrderNotFoundError,
+  listExamOrdersQuerySchema,
+  updateExamOrderSchema,
+} from "./exam-order-schemas";
+import type {
+  CreateExamOrderInput,
+  ExamOrderAttachmentMetadata,
+  ExamOrderDetail,
+  ListExamOrdersInput,
+  UpdateExamOrderInput,
+} from "./exam-order-schemas";
+import { examOrderHasCriticalValues, selectCurrentCriticalAnalyteCodes } from "./exam-result-entry";
+import {
+  CRITICAL_VALUES_ACKNOWLEDGMENT_MESSAGE_PT_BR,
+  CRITICAL_VALUES_NOT_ACKNOWLEDGED,
+} from "./lab-critical-values";
 
-const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+export {
+  createExamOrderSchema,
+  ExamOrderAlreadyReviewedError,
+  examOrderIdParamSchema,
+  ExamOrderNotFoundError,
+  listExamOrdersQuerySchema,
+  updateExamOrderSchema,
+};
+export type {
+  CreateExamOrderInput,
+  ExamOrderAttachmentMetadata,
+  ExamOrderDetail,
+  ListExamOrdersInput,
+  UpdateExamOrderInput,
+};
+
 const RECEPTION_VISIBLE_STATUSES = ["PENDING", "RESULT_RECEIVED"] as const;
-
-function normalizeOptionalText(value: unknown): unknown {
-  if (typeof value !== "string") {
-    return value;
-  }
-  const trimmed = value.trim();
-  return trimmed.length === 0 ? null : trimmed;
-}
-
-const optionalNullableText = (maxLength: number) =>
-  z.preprocess(
-    normalizeOptionalText,
-    z.string().max(maxLength, `Deve ter no máximo ${maxLength} caracteres.`).nullable().optional(),
-  );
-
-const optionalNullableIsoDateSchema = z.preprocess(
-  normalizeOptionalText,
-  z.string().regex(ISO_DATE_REGEX, "Data deve estar no formato AAAA-MM-DD.").nullable().optional(),
-);
-
-const optionalNullableUuidSchema = z.preprocess(
-  normalizeOptionalText,
-  z.string().uuid("Identificador inválido.").nullable().optional(),
-);
-
-export const examOrderIdParamSchema = z.string().uuid("Identificador do pedido de exame inválido.");
-
-export const listExamOrdersQuerySchema = z.object({
-  patientId: patientIdParamSchema,
-  status: z
-    .enum(EXAM_ORDER_STATUSES, {
-      errorMap: () => ({ message: "Status do pedido de exame inválido." }),
-    })
-    .optional(),
-});
-
-export const createExamOrderSchema = z.object({
-  patientId: patientIdParamSchema,
-  encounterId: optionalNullableUuidSchema,
-  sourceDocumentId: optionalNullableUuidSchema,
-  examName: z
-    .string()
-    .trim()
-    .min(2, "Nome do exame é obrigatório.")
-    .max(200, "Nome do exame deve ter no máximo 200 caracteres."),
-  examCategory: optionalNullableText(80),
-  clinicalIndication: optionalNullableText(2000),
-});
-
-export const updateExamOrderSchema = z
-  .object({
-    status: z
-      .enum(["RESULT_RECEIVED", "REVIEWED", "CANCELLED"], {
-        errorMap: () => ({ message: "Status de atualização inválido." }),
-      })
-      .optional(),
-    resultSummary: optionalNullableText(4000),
-    resultClassification: z
-      .enum(EXAM_RESULT_CLASSIFICATIONS, {
-        errorMap: () => ({ message: "Classificação do resultado inválida." }),
-      })
-      .nullable()
-      .optional(),
-    resultDate: optionalNullableIsoDateSchema,
-    resultAttachmentId: optionalNullableUuidSchema,
-  })
-  .refine(
-    (data) =>
-      data.status !== undefined ||
-      data.resultSummary !== undefined ||
-      data.resultClassification !== undefined ||
-      data.resultDate !== undefined ||
-      data.resultAttachmentId !== undefined,
-    {
-      message: "Informe ao menos um campo para atualização do pedido de exame.",
-    },
-  );
-
-export type ListExamOrdersInput = z.input<typeof listExamOrdersQuerySchema>;
-export type CreateExamOrderInput = z.input<typeof createExamOrderSchema>;
-export type UpdateExamOrderInput = z.input<typeof updateExamOrderSchema>;
-
-/**
- * Typed domain error mapped to HTTP 404 Not Found when an exam order does not exist.
- */
-export class ExamOrderNotFoundError extends Error {
-  public readonly statusCode = 404 as const;
-  public readonly code = "EXAM_ORDER_NOT_FOUND" as const;
-  public readonly examOrderId: string;
-  public readonly userMessagePtBr = "Pedido de exame não encontrado.";
-
-  constructor(examOrderId: string) {
-    super(`Exam order ${examOrderId} not found`);
-    this.name = "ExamOrderNotFoundError";
-    this.examOrderId = examOrderId;
-  }
-}
-
-export interface ExamOrderAttachmentMetadata {
-  readonly id: string;
-  readonly fileName: string;
-  readonly mimeType: string;
-}
-
-export interface ExamOrderDetail extends ExamOrder {
-  readonly requestedByProfessionalName: string;
-  readonly resultAttachment: ExamOrderAttachmentMetadata | null;
-}
 
 function resolveActorRole(actor: AuthActor): string {
   return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
@@ -152,6 +76,7 @@ function redactForReception(detail: ExamOrderDetail): ExamOrderDetail {
     clinicalIndication: null,
     resultSummary: null,
     resultClassification: null,
+    hasCriticalValues: false,
   };
 }
 
@@ -166,6 +91,7 @@ async function loadExamOrderDetail(
       attachmentId: attachments.id,
       attachmentFileName: attachments.fileName,
       attachmentMimeType: attachments.mimeType,
+      hasCriticalValues: examOrderHasCriticalValues(dbOrTx),
     })
     .from(examOrders)
     .innerJoin(professionals, eq(examOrders.requestedByProfessionalId, professionals.id))
@@ -191,6 +117,7 @@ async function loadExamOrderDetail(
     ...row.order,
     requestedByProfessionalName: row.requestedByProfessionalName,
     resultAttachment,
+    hasCriticalValues: row.hasCriticalValues,
   };
 }
 
@@ -252,6 +179,7 @@ export async function listExamOrders(
         attachmentId: attachments.id,
         attachmentFileName: attachments.fileName,
         attachmentMimeType: attachments.mimeType,
+        hasCriticalValues: examOrderHasCriticalValues(tx),
       })
       .from(examOrders)
       .innerJoin(professionals, eq(examOrders.requestedByProfessionalId, professionals.id))
@@ -293,6 +221,7 @@ export async function listExamOrders(
         ...row.order,
         requestedByProfessionalName: row.requestedByProfessionalName,
         resultAttachment,
+        hasCriticalValues: row.hasCriticalValues,
       };
 
       return receptionOnly ? redactForReception(detail) : detail;
@@ -429,6 +358,7 @@ export async function updateExamOrder(
     const attemptedForbiddenClinicalField =
       parsed.resultSummary !== undefined ||
       parsed.resultClassification !== undefined ||
+      parsed.acknowledgeCriticalValues !== undefined ||
       parsed.status === "CANCELLED" ||
       parsed.status === "REVIEWED";
 
@@ -449,14 +379,9 @@ export async function updateExamOrder(
   }
 
   return scope.run(async (tx) => {
-    const [existing] = await tx
-      .select()
-      .from(examOrders)
-      .where(eq(examOrders.id, examOrderId))
-      .for("update")
-      .limit(1);
+    const existing = await lockExamOrder(tx, examOrderId);
 
-    if (existing === undefined) {
+    if (existing === null) {
       throw new ExamOrderNotFoundError(examOrderId);
     }
     // Reception only attaches a lab PDF; a physician reviews through the chart (spec 03, ticket 20).
@@ -490,6 +415,7 @@ export async function updateExamOrder(
       recordedByUserId: actor.userId,
     };
     const updatedFields: string[] = [];
+    let acknowledgedCriticalAnalyteCodes: readonly string[] = [];
 
     const assign = <K extends keyof typeof examOrders.$inferInsert>(
       key: K,
@@ -509,6 +435,29 @@ export async function updateExamOrder(
     } else if (parsed.status === "CANCELLED") {
       assign("status", "CANCELLED");
     } else {
+      const hasResultEdits =
+        parsed.resultSummary !== undefined ||
+        parsed.resultClassification !== undefined ||
+        parsed.resultDate !== undefined ||
+        parsed.resultAttachmentId !== undefined;
+
+      if (existing.status === "REVIEWED" && !hasResultEdits) {
+        throw new ExamOrderAlreadyReviewedError(examOrderId);
+      }
+
+      // Read active critical values under the order's row lock (T-LAB-6).
+      const criticalAnalyteCodes = await selectCurrentCriticalAnalyteCodes(tx, examOrderId);
+      if (criticalAnalyteCodes.length > 0) {
+        if (parsed.acknowledgeCriticalValues !== true) {
+          throw new ClinicalValidationError(
+            CRITICAL_VALUES_ACKNOWLEDGMENT_MESSAGE_PT_BR,
+            `Exam order ${examOrderId} has active critical values requiring acknowledgment`,
+            CRITICAL_VALUES_NOT_ACKNOWLEDGED,
+          );
+        }
+        acknowledgedCriticalAnalyteCodes = criticalAnalyteCodes;
+      }
+
       if (parsed.resultSummary !== undefined) {
         assign("resultSummary", parsed.resultSummary);
       }
@@ -550,6 +499,12 @@ export async function updateExamOrder(
         previousStatus: existing.status,
         status: updated.status,
         updatedFields,
+        ...(acknowledgedCriticalAnalyteCodes.length > 0
+          ? {
+              criticalValuesAcknowledged: true,
+              criticalAnalyteCodes: acknowledgedCriticalAnalyteCodes,
+            }
+          : {}),
       },
     });
 

@@ -22,6 +22,7 @@ const examOrderSchema = z.object({
     .nullable(),
   /** A result the patient brought without an order ("Registrar resultado externo"). */
   externalRequest: z.boolean().optional(),
+  hasCriticalValues: z.boolean().default(false),
   reviewedAt: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),

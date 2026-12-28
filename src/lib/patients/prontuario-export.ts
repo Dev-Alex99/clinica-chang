@@ -3,11 +3,9 @@ import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import type { PDFFont, PDFPage, RGB } from "pdf-lib";
 import {
-  attachments,
   clinicalDocuments,
   clinicalRecordAddendums,
   clinicalRecords,
-  examOrders,
   patientAllergies,
   patientConditions,
   patientMedications,
@@ -27,8 +25,6 @@ import type {
   BiologicalSex,
   ClinicalDocumentType,
   ConditionStatus,
-  ExamOrderStatus,
-  ExamResultClassification,
   RaceColor,
 } from "@/db/schema/enums";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
@@ -48,6 +44,8 @@ import {
   describeExportAllergyReport,
   loadExportAllergyReports,
 } from "./prontuario-export-allergy-reports";
+import { describeExportExamOrder, loadExportExamOrders } from "./prontuario-export-exam-orders";
+import type { ExportExamOrderItem } from "./prontuario-export-exam-orders";
 import {
   exportRecordDetailLinesPtBr,
   loadExportRecordFiles,
@@ -124,19 +122,6 @@ const CONDITION_STATUS_PT: Readonly<Record<ConditionStatus, string>> = {
   RESOLVED: "Resolvida",
 };
 
-const EXAM_STATUS_PT: Readonly<Record<ExamOrderStatus, string>> = {
-  PENDING: "Pendente",
-  RESULT_RECEIVED: "Resultado recebido",
-  REVIEWED: "Revisado pelo médico",
-  CANCELLED: "Cancelado",
-};
-
-const EXAM_CLASSIFICATION_PT: Readonly<Record<ExamResultClassification, string>> = {
-  NORMAL: "Normal",
-  ABNORMAL: "Alterado",
-  INCONCLUSIVE: "Inconclusivo",
-};
-
 export interface IntegralProntuarioExportResult {
   readonly pdfBytes: Uint8Array;
   readonly filename: string;
@@ -178,21 +163,6 @@ interface ExportSignedRecordItem {
   readonly contentHash: string | null;
   readonly professional: ExportProfessionalIdentity;
   readonly addendums: readonly ExportAddendumItem[];
-}
-
-interface ExportExamOrderItem {
-  readonly id: string;
-  readonly examName: string;
-  readonly examCategory: string | null;
-  readonly clinicalIndication: string | null;
-  readonly status: ExamOrderStatus;
-  readonly resultSummary: string | null;
-  readonly resultClassification: ExamResultClassification | null;
-  readonly resultDate: string | null;
-  readonly createdAt: Date;
-  readonly reviewedAt: Date | null;
-  readonly requestedByName: string;
-  readonly attachmentFileName: string | null;
 }
 
 interface ExportDocumentSummaryItem {
@@ -891,27 +861,7 @@ export async function exportPatientIntegralProntuarioPdf(
       addendums: addendumsByRecordId.get(row.id) ?? [],
     }));
 
-    const examOrderRows = await tx
-      .select({
-        id: examOrders.id,
-        examName: examOrders.examName,
-        examCategory: examOrders.examCategory,
-        clinicalIndication: examOrders.clinicalIndication,
-        status: examOrders.status,
-        resultSummary: examOrders.resultSummary,
-        resultClassification: examOrders.resultClassification,
-        resultDate: examOrders.resultDate,
-        createdAt: examOrders.createdAt,
-        reviewedAt: examOrders.reviewedAt,
-        requestedByName: users.fullName,
-        attachmentFileName: attachments.fileName,
-      })
-      .from(examOrders)
-      .innerJoin(professionals, eq(examOrders.requestedByProfessionalId, professionals.id))
-      .innerJoin(users, eq(professionals.userId, users.id))
-      .leftJoin(attachments, eq(examOrders.resultAttachmentId, attachments.id))
-      .where(eq(examOrders.patientId, patientId))
-      .orderBy(desc(examOrders.createdAt));
+    const examOrderRows = await loadExportExamOrders(tx, patientId);
 
     // Strictly exclude PSYCHOLOGY_DECLARATION documents (CFP Res. 01/2009 & 06/2019)
     const documentRows = await tx
@@ -1642,28 +1592,8 @@ async function renderIntegralProntuarioPdfBytes(
     drawEmptyNotice("Nenhum pedido de exame registrado.");
   } else {
     for (const exam of input.examOrders) {
-      const catPart = exam.examCategory !== null ? ` (${exam.examCategory})` : "";
-      const header = `• ${exam.examName}${catPart} — Status: ${EXAM_STATUS_PT[exam.status]}`;
-      const details: string[] = [
-        `Solicitado por ${exam.requestedByName} em ${formatDateTimeBahiaPtBr(exam.createdAt)}`,
-      ];
-      if (exam.clinicalIndication !== null && exam.clinicalIndication.trim().length > 0) {
-        details.push(`Indicação: ${exam.clinicalIndication.trim()}`);
-      }
-      if (exam.resultDate !== null) {
-        details.push(`Data do resultado: ${formatDatePtBr(exam.resultDate)}`);
-      }
-      if (exam.resultClassification !== null) {
-        details.push(`Classificação: ${EXAM_CLASSIFICATION_PT[exam.resultClassification]}`);
-      }
-      if (exam.resultSummary !== null && exam.resultSummary.trim().length > 0) {
-        details.push(`Resumo do resultado: ${exam.resultSummary.trim()}`);
-      }
-      if (exam.attachmentFileName !== null) {
-        details.push(`Anexo: ${exam.attachmentFileName}`);
-      }
-
-      drawBulletEntry(header, `  ${details.join("  |  ")}`, TEXT_DARK);
+      const { header, detail } = describeExportExamOrder(exam);
+      drawBulletEntry(header, detail, TEXT_DARK);
     }
   }
 

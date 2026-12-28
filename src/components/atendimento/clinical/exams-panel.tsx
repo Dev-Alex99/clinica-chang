@@ -1,25 +1,22 @@
 "use client";
 
-import { DateField } from "@/components/ui/date-field";
 import { Form } from "@/components/ui/form";
 import { ExamsPanelHeader } from "./exams-panel-header";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ChangeEvent, FormEvent } from "react";
+import type { FormEvent } from "react";
 import { AutocompleteInput } from "@/components/shared/autocomplete-input";
-import { getTodayBahiaDateString } from "@/components/shared/quick-schedule-modal";
-import type { ExamResultClassification } from "@/db/schema/enums";
+import { CriticalBadge } from "@/components/shared/status-badge";
 import { searchExams } from "@/lib/catalogs/br-clinical-catalogs";
 import type { BrExamCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 import { extractApiErrorMessage, formatBirthDatePtBr, formatDateTimeBahia } from "./types";
 import { apiFetch } from "@/lib/client/api-fetch";
-import { uploadAttachment } from "./attachment-upload";
 import {
   CLASSIFICATION_BADGE_CLASSES,
   CLASSIFICATION_LABELS,
-  CLASSIFICATION_OPTIONS,
   examOrdersResponseSchema,
 } from "./exam-results/exam-order-dto";
 import type { ExamOrderDto } from "./exam-results/exam-order-dto";
+import { ExamOrderReviewForm } from "./exam-results/exam-order-review-form";
 import { ExamResultValuesEditor } from "./exam-results/exam-result-values-editor";
 import { ExternalExamResultEditor } from "./exam-results/external-exam-result-editor";
 import { formatExamForSoap } from "./exam-soap-text";
@@ -58,14 +55,6 @@ export function ExamsPanel({
 
   // Inline "Lançar Resultado" form state
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
-  const [resultDate, setResultDate] = useState<string>(() => getTodayBahiaDateString());
-  const [resultClassification, setResultClassification] = useState<ExamResultClassification | null>(
-    "NORMAL",
-  );
-  const [resultSummary, setResultSummary] = useState("");
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [isSavingResult, setIsSavingResult] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Per-analyte lab values (spec 04, D4): the order whose table is open, or the external result form.
   const [valuesOrderId, setValuesOrderId] = useState<string | null>(null);
@@ -125,21 +114,10 @@ export function ExamsPanel({
   function openResultEditor(order: ExamOrderDto): void {
     setErrorMessage(null);
     setEditingOrderId(order.id);
-    setResultDate(order.resultDate ?? getTodayBahiaDateString());
-    setResultClassification(order.resultClassification ?? "NORMAL");
-    setResultSummary(order.resultSummary ?? "");
-    setSelectedFile(null);
-    if (fileInputRef.current !== null) {
-      fileInputRef.current.value = "";
-    }
   }
 
   function closeResultEditor(): void {
     setEditingOrderId(null);
-    setSelectedFile(null);
-    if (fileInputRef.current !== null) {
-      fileInputRef.current.value = "";
-    }
   }
 
   async function handleCreateExamOrder(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -185,81 +163,6 @@ export function ExamsPanel({
     }
   }
 
-  async function handleSaveResult(
-    event: FormEvent<HTMLFormElement>,
-    order: ExamOrderDto,
-  ): Promise<void> {
-    event.preventDefault();
-    setIsSavingResult(true);
-    setErrorMessage(null);
-
-    try {
-      let uploadedAttachmentId: string | undefined;
-
-      if (selectedFile !== null) {
-        const upload = await uploadAttachment(
-          {
-            file: selectedFile,
-            patientId,
-            encounterId,
-            clinicalRecordId,
-            category: "EXTERNAL_EXAM",
-          },
-          "Não foi possível enviar o arquivo do resultado.",
-        );
-        if (!upload.ok) {
-          setErrorMessage(upload.message);
-          return;
-        }
-        uploadedAttachmentId = upload.attachmentId ?? undefined;
-      }
-
-      const patchBody: {
-        status: "REVIEWED";
-        resultDate: string | null;
-        resultClassification: ExamResultClassification | null;
-        resultSummary: string | null;
-        resultAttachmentId?: string;
-      } = {
-        status: "REVIEWED",
-        resultDate: resultDate.trim().length > 0 ? resultDate.trim() : null,
-        resultClassification,
-        resultSummary: resultSummary.trim().length > 0 ? resultSummary.trim() : null,
-      };
-
-      if (uploadedAttachmentId !== undefined) {
-        patchBody.resultAttachmentId = uploadedAttachmentId;
-      }
-
-      const response = await apiFetch(`/api/v1/exam-orders/${order.id}`, {
-        method: "PATCH",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patchBody),
-      });
-
-      const json: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        setErrorMessage(
-          extractApiErrorMessage(json, "Não foi possível salvar o resultado do exame."),
-        );
-        return;
-      }
-
-      closeResultEditor();
-      await loadOrders();
-    } catch {
-      setErrorMessage("Erro de comunicação ao salvar resultado do exame.");
-    } finally {
-      setIsSavingResult(false);
-    }
-  }
-
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>): void {
-    const file = event.target.files?.[0] ?? null;
-    setSelectedFile(file);
-  }
-
   function handleInsertClick(order: ExamOrderDto): void {
     if (!canInsertToSoap || onInsertToSoap === undefined) {
       return;
@@ -283,119 +186,6 @@ export function ExamsPanel({
     ...awaitingOrders.filter((order) => order.status === "PENDING"),
   ];
   const reviewedOrders = orders.filter((order) => order.status === "REVIEWED");
-
-  function renderResultForm(order: ExamOrderDto) {
-    return (
-      <Form
-        onSubmit={(event) => {
-          void handleSaveResult(event, order);
-        }}
-        className="mt-2.5 space-y-2.5 rounded-lg border border-neutral-200 bg-neutral-50 p-2.5"
-      >
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor={`exam-result-date-${order.id}`}
-              className="mb-0.5 block text-sm font-medium text-neutral-800"
-            >
-              Data do resultado
-            </label>
-            <DateField
-              id={`exam-result-date-${order.id}`}
-              value={resultDate}
-              onValueChange={setResultDate}
-              className="w-full rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
-            />
-          </div>
-
-          <div>
-            <span className="mb-0.5 block text-sm font-medium text-neutral-800">Classificação</span>
-            <div className="flex flex-wrap gap-1">
-              {CLASSIFICATION_OPTIONS.map((option) => {
-                const isSelected = resultClassification === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => {
-                      setResultClassification(option.value);
-                    }}
-                    className={`rounded-lg border px-2 py-1 text-xs font-semibold transition-colors ${
-                      isSelected
-                        ? option.activeClasses
-                        : "border-neutral-200 bg-white text-neutral-900 hover:bg-primary-50"
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        <div>
-          <label
-            htmlFor={`exam-result-summary-${order.id}`}
-            className="mb-0.5 block text-sm font-medium text-neutral-800"
-          >
-            Resumo / Valores
-          </label>
-          <textarea
-            id={`exam-result-summary-${order.id}`}
-            rows={2}
-            maxLength={4000}
-            value={resultSummary}
-            onChange={(event) => {
-              setResultSummary(event.target.value);
-            }}
-            placeholder="Ex.: Hb 13,4 g/dL, Leuco 6.800, Plaq 240.000; TSH 2,1 mUI/L..."
-            className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor={`exam-result-file-${order.id}`}
-            className="mb-0.5 block text-sm font-medium text-neutral-800"
-          >
-            Anexar laudo / PDF (opcional)
-          </label>
-          <input
-            ref={fileInputRef}
-            id={`exam-result-file-${order.id}`}
-            type="file"
-            accept="application/pdf,image/jpeg,image/png,image/webp"
-            onChange={handleFileChange}
-            className="block w-full text-xs text-neutral-900 file:mr-2 file:rounded-md file:border file:border-primary-300 file:bg-white file:px-2 file:py-1 file:text-xs file:font-semibold file:text-primary-700 hover:file:bg-primary-50"
-          />
-          {selectedFile !== null && (
-            <p className="mt-0.5 truncate text-xs text-primary-700">
-              Selecionado: {selectedFile.name}
-            </p>
-          )}
-        </div>
-
-        <div className="flex items-center justify-end gap-1.5">
-          <button
-            type="button"
-            disabled={isSavingResult}
-            onClick={closeResultEditor}
-            className="rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-xs font-semibold text-neutral-900 hover:bg-neutral-50 disabled:opacity-60"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            disabled={isSavingResult}
-            className="rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
-          >
-            {isSavingResult ? "Salvando..." : "Salvar Resultado"}
-          </button>
-        </div>
-      </Form>
-    );
-  }
 
   function renderOrderCard(order: ExamOrderDto) {
     const isEditing = editingOrderId === order.id;
@@ -433,6 +223,7 @@ export function ExamsPanel({
           </div>
 
           <div className="flex shrink-0 flex-col items-end gap-1">
+            {order.hasCriticalValues && <CriticalBadge />}
             {order.status === "PENDING" && (
               <span className="inline-flex items-center rounded-full border border-warning-300 bg-warning-50 px-2 py-0.5 text-xs font-semibold text-warning-900">
                 Aguardando Resultado
@@ -547,7 +338,20 @@ export function ExamsPanel({
           )}
         </div>
 
-        {isEditing && renderResultForm(order)}
+        {isEditing && (
+          <ExamOrderReviewForm
+            order={order}
+            patientId={patientId}
+            encounterId={encounterId}
+            clinicalRecordId={clinicalRecordId}
+            onError={setErrorMessage}
+            onCancel={closeResultEditor}
+            onSaved={async () => {
+              closeResultEditor();
+              await loadOrders();
+            }}
+          />
+        )}
         {valuesOrderId === order.id && (
           <ExamResultValuesEditor
             examOrderId={order.id}

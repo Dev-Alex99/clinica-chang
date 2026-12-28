@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
+import {
+  buildCriticalAckConfirmRequest,
+  criticalAckRequiredSchema,
+} from "@/components/atendimento/clinical/exam-results/critical-acknowledgment";
 import { ExamResultValuesEditor } from "@/components/atendimento/clinical/exam-results/exam-result-values-editor";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
@@ -15,6 +19,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { LoadingState } from "@/components/ui/loading-state";
 import { Panel } from "@/components/ui/panel";
+import { useConfirm } from "@/components/ui/use-confirm";
 
 const BAHIA_TIMEZONE = "America/Bahia";
 
@@ -110,6 +115,7 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
   /** The exam order whose result table is open under its item (spec 04, D4). */
   const [valuesOrderId, setValuesOrderId] = useState<string | null>(null);
   const beginRequest = useLatestRequest();
+  const { confirm, confirmDialog } = useConfirm();
 
   const showItems = useCallback((next: readonly InboxItem[]) => {
     setItems(next);
@@ -150,6 +156,16 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
   async function markReviewed(
     item: Extract<InboxItem, { kind: "EXAM_RESULT_TO_REVIEW" }>,
   ): Promise<void> {
+    const confirmCritical = () =>
+      confirm(buildCriticalAckConfirmRequest(`O resultado de exame de ${item.patientDisplayName}`));
+    let acknowledged = false;
+    if (item.criticalValues) {
+      if (!(await confirmCritical())) {
+        return;
+      }
+      acknowledged = true;
+    }
+
     setBusyKey(itemKey(item));
     setNotice(null);
     try {
@@ -167,14 +183,36 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
         });
         return;
       }
-      const response = await apiFetch(
-        `/api/v1/exam-orders/${encodeURIComponent(item.examOrderId)}`,
-        {
+      const sendReview = (acknowledgeCriticalValues: boolean) =>
+        apiFetch(`/api/v1/exam-orders/${encodeURIComponent(item.examOrderId)}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: "REVIEWED" }),
-        },
-      );
+          body: JSON.stringify(
+            acknowledgeCriticalValues
+              ? { status: "REVIEWED", acknowledgeCriticalValues: true }
+              : { status: "REVIEWED" },
+          ),
+        });
+      let response = await sendReview(acknowledged);
+      if (response.status === 422 && !acknowledged) {
+        const body: unknown = await response.json().catch(() => null);
+        if (criticalAckRequiredSchema.safeParse(body).success) {
+          if (!(await confirmCritical())) {
+            void loadInbox();
+            return;
+          }
+          response = await sendReview(true);
+        } else {
+          const parsedError = errorResponseSchema.safeParse(body);
+          setNotice({
+            kind: "error",
+            message: parsedError.success
+              ? parsedError.data.error.message
+              : "Não foi possível marcar como revisado.",
+          });
+          return;
+        }
+      }
       if (!response.ok) {
         setNotice({
           kind: "error",
@@ -502,6 +540,7 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
           })
         )}
       </div>
+      {confirmDialog}
     </Panel>
   );
 }
