@@ -227,7 +227,25 @@ describe("identity across clinics: login, active clinic and the request seam", (
     const token = await signedInToken(account);
 
     await selectActiveClinic(token, clinicA.clinicId, clientMeta, databases.app);
+    const doctorActor = {
+      userId: account.id,
+      roles: ["DOCTOR"] as const,
+      isActive: true,
+      professionalId: null,
+      councilType: null,
+      councilNumber: null,
+    };
+    const { secret } = await startMfaEnrollment(doctorActor, deps);
+    clock.advanceSeconds(30);
+    await confirmMfaEnrollment(
+      doctorActor,
+      { code: totpCodeAt(decodeBase32(secret), clock.unixSeconds()) },
+      { currentSessionToken: token, clientMeta },
+      deps,
+    );
+
     const defaultA = await requireTenantContext(apiRequest(token), databases.app);
+    expect(defaultA.ok).toBe(true);
     expect(defaultA.ok && defaultA.shellClinic.voiceDictationEnabled).toBe(false);
 
     await databases.owner
@@ -240,6 +258,7 @@ describe("identity across clinics: login, active clinic and the request seam", (
 
       await selectActiveClinic(token, clinicB.clinicId, clientMeta, databases.app);
       const stillOffB = await requireTenantContext(apiRequest(token), databases.app);
+      expect(stillOffB.ok).toBe(true);
       expect(stillOffB.ok && stillOffB.shellClinic.voiceDictationEnabled).toBe(false);
     } finally {
       await databases.owner
