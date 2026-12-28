@@ -516,8 +516,15 @@
     {
       "idx": 73,
       "version": "7",
+      "when": 1798478251716,
+      "tag": "0073_data_subject_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
       "when": 1798479159031,
-      "tag": "0073_user_terms_acceptances",
+      "tag": "0074_user_terms_acceptances",
       "breakpoints": true
     }
   ]

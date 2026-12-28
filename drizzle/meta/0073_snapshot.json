@@ -1,5 +1,5 @@
 {
-  "id": "4bfe999b-d469-4d34-b0b4-aa5fba521d2f",
+  "id": "e1b21654-7986-4b33-8752-da8c600735a7",
   "prevId": "a8e37519-f022-4246-987d-2be8e7310c61",
   "version": "7",
   "dialect": "postgresql",
@@ -639,95 +639,6 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.user_terms_acceptances": {
-      "name": "user_terms_acceptances",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "terms_version": {
-          "name": "terms_version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "accepted_at": {
-          "name": "accepted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "ip_address": {
-          "name": "ip_address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "user_agent": {
-          "name": "user_agent",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "idx_user_terms_acceptances_user_id": {
-          "name": "idx_user_terms_acceptances_user_id",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "user_terms_acceptances_user_id_users_id_fk": {
-          "name": "user_terms_acceptances_user_id_users_id_fk",
-          "tableFrom": "user_terms_acceptances",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "uq_user_terms_acceptances_user_version": {
-          "name": "uq_user_terms_acceptances_user_version",
-          "nullsNotDistinct": false,
-          "columns": [
-            "user_id",
-            "terms_version"
-          ]
-        }
-      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -9751,6 +9662,239 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.data_subject_requests": {
+      "name": "data_subject_requests",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "clinic_id": {
+          "name": "clinic_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "app_current_clinic_id()"
+        },
+        "patient_id": {
+          "name": "patient_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "right_type": {
+          "name": "right_type",
+          "type": "data_subject_right_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "data_subject_request_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'OPEN'"
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "due_at": {
+          "name": "due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now() + interval '15 days'"
+        },
+        "identity_verified_at": {
+          "name": "identity_verified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "identity_verification_method": {
+          "name": "identity_verification_method",
+          "type": "varchar(240)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_notes": {
+          "name": "request_notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "response_summary": {
+          "name": "response_summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "responded_at": {
+          "name": "responded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by_user_id": {
+          "name": "created_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "handled_by_user_id": {
+          "name": "handled_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_data_subject_requests_clinic_status_due": {
+          "name": "idx_data_subject_requests_clinic_status_due",
+          "columns": [
+            {
+              "expression": "clinic_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "due_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_data_subject_requests_clinic_patient": {
+          "name": "idx_data_subject_requests_clinic_patient",
+          "columns": [
+            {
+              "expression": "clinic_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "patient_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "data_subject_requests_clinic_id_clinics_id_fk": {
+          "name": "data_subject_requests_clinic_id_clinics_id_fk",
+          "tableFrom": "data_subject_requests",
+          "tableTo": "clinics",
+          "columnsFrom": [
+            "clinic_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "data_subject_requests_created_by_user_id_users_id_fk": {
+          "name": "data_subject_requests_created_by_user_id_users_id_fk",
+          "tableFrom": "data_subject_requests",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "data_subject_requests_handled_by_user_id_users_id_fk": {
+          "name": "data_subject_requests_handled_by_user_id_users_id_fk",
+          "tableFrom": "data_subject_requests",
+          "tableTo": "users",
+          "columnsFrom": [
+            "handled_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "fk_data_subject_requests_patient_id": {
+          "name": "fk_data_subject_requests_patient_id",
+          "tableFrom": "data_subject_requests",
+          "tableTo": "patients",
+          "columnsFrom": [
+            "clinic_id",
+            "patient_id"
+          ],
+          "columnsTo": [
+            "clinic_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chk_data_subject_requests_due_after_requested": {
+          "name": "chk_data_subject_requests_due_after_requested",
+          "value": "\"data_subject_requests\".\"due_at\" >= \"data_subject_requests\".\"requested_at\""
+        },
+        "chk_data_subject_requests_identity_pair": {
+          "name": "chk_data_subject_requests_identity_pair",
+          "value": "(\"data_subject_requests\".\"identity_verified_at\" IS NULL) = (\"data_subject_requests\".\"identity_verification_method\" IS NULL)"
+        },
+        "chk_data_subject_requests_closed_state": {
+          "name": "chk_data_subject_requests_closed_state",
+          "value": "(\n        \"data_subject_requests\".\"status\" IN ('OPEN', 'IN_PROGRESS')\n        AND \"data_subject_requests\".\"responded_at\" IS NULL\n      ) OR (\n        \"data_subject_requests\".\"status\" IN ('FULFILLED', 'DENIED')\n        AND \"data_subject_requests\".\"identity_verified_at\" IS NOT NULL\n        AND \"data_subject_requests\".\"identity_verification_method\" IS NOT NULL\n        AND \"data_subject_requests\".\"response_summary\" IS NOT NULL\n        AND length(btrim(\"data_subject_requests\".\"response_summary\")) > 0\n        AND \"data_subject_requests\".\"responded_at\" IS NOT NULL\n        AND \"data_subject_requests\".\"handled_by_user_id\" IS NOT NULL\n      )"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.patient_privacy_records": {
       "name": "patient_privacy_records",
       "schema": "",
@@ -10399,6 +10543,30 @@
       "values": [
         "COMPLETED",
         "DISMISSED"
+      ]
+    },
+    "public.data_subject_request_status": {
+      "name": "data_subject_request_status",
+      "schema": "public",
+      "values": [
+        "OPEN",
+        "IN_PROGRESS",
+        "FULFILLED",
+        "DENIED"
+      ]
+    },
+    "public.data_subject_right_type": {
+      "name": "data_subject_right_type",
+      "schema": "public",
+      "values": [
+        "CONFIRMATION_ACCESS",
+        "CORRECTION",
+        "ANONYMIZATION_BLOCK_DELETION",
+        "PORTABILITY",
+        "DELETION_CONSENT",
+        "SHARING_INFO",
+        "CONSENT_REVOCATION",
+        "OTHER"
       ]
     },
     "public.privacy_declarant": {
