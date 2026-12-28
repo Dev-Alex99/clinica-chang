@@ -24,10 +24,11 @@ export async function POST(request: NextRequest) {
     const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
 
     if (token !== undefined && token.trim().length > 0) {
-      // Attribute the logout even when the session still owes a password change or MFA enrollment.
+      // Attribute the logout even when the session still owes a password change, terms acceptance or MFA enrollment.
       const session = await resolveSessionContext(token, {
         includeLocked: true,
         includePendingPasswordChange: true,
+        includePendingTermsAcceptance: true,
         includePendingMfaEnrollment: true,
       });
       const actor =

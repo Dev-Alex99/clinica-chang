@@ -1,10 +1,11 @@
 import type { AppDatabase, PlatformDb } from "@/db";
 import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import type { ClinicId } from "@/db/clinic-id";
-import { userRoles, users } from "@/db/schema";
+import { userRoles, userTermsAcceptances, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { hashPassword } from "@/lib/auth/password";
 import type { AuthActor, Role } from "@/lib/auth/roles";
+import { CURRENT_PLATFORM_TERMS_VERSION } from "@/lib/privacy/platform-terms-content";
 import { createPostgresRateLimitStore } from "@/lib/rate-limit/rate-limit-store";
 import { createMfaAttemptLimiter } from "./attempt-limiter";
 import type { MfaDependencies } from "./mfa-service";
@@ -24,6 +25,7 @@ export async function insertStaffUser(
   db: AppDatabase,
   roles: readonly Role[],
   clinicId: ClinicId = LEGACY_CLINIC_ID,
+  options: { readonly acceptTerms?: boolean } = {},
 ): Promise<StaffFixture> {
   const id = generateUuidV7();
   const email = `mfa.${id.replace(/-/g, "").slice(-12)}@clinicachang.local`;
@@ -35,6 +37,12 @@ export async function insertStaffUser(
     fullName: "Usuário de Teste MFA",
   });
   await db.insert(userRoles).values(roles.map((role) => ({ clinicId, userId: id, role })));
+  if (options.acceptTerms !== false) {
+    await db.insert(userTermsAcceptances).values({
+      userId: id,
+      termsVersion: CURRENT_PLATFORM_TERMS_VERSION,
+    });
+  }
   return {
     id,
     email,

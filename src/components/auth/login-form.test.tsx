@@ -18,6 +18,7 @@ const loginBodySchema = z.object({ email: z.string(), password: z.string() }).pa
 const SIGNED_IN = {
   actor: { userId: "0193a1b2-0000-7000-8000-000000000001", roles: ["DOCTOR"] },
   mustChangePassword: false,
+  termsAcceptanceRequired: false,
   mfaSetupRequired: false,
   clinicSelectionRequired: false,
 };
@@ -178,7 +179,7 @@ describe("LoginForm", () => {
 
   it("changes the password first, even with a page to return to", async () => {
     const user = userEvent.setup();
-    stubLogin(200, { ...SIGNED_IN, mustChangePassword: true });
+    stubLogin(200, { ...SIGNED_IN, mustChangePassword: true, termsAcceptanceRequired: true });
     render(<LoginForm platformName="CuraDesk" nextPath="/recepcao/agenda/semana" />);
 
     await user.type(emailField(), "pessoa@clinica.com.br");
@@ -186,6 +187,27 @@ describe("LoginForm", () => {
     await user.click(screen.getByRole("button", { name: "Entrar" }));
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/trocar-senha"));
+  });
+
+  it("routes to /aceitar-termos before clinic selection and MFA, preserving safe next=", async () => {
+    const user = userEvent.setup();
+    stubLogin(200, {
+      ...SIGNED_IN,
+      termsAcceptanceRequired: true,
+      clinicSelectionRequired: true,
+      mfaSetupRequired: true,
+    });
+    render(<LoginForm platformName="CuraDesk" nextPath="/recepcao/agenda/semana" />);
+
+    await user.type(emailField(), "pessoa@clinica.com.br");
+    await user.type(passwordField(), "segredo-forte");
+    await user.click(screen.getByRole("button", { name: "Entrar" }));
+
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith(
+        "/aceitar-termos?next=%2Frecepcao%2Fagenda%2Fsemana",
+      ),
+    );
   });
 
   it("starts a new session period, so a 401 from before the logout opens no re-login dialog", async () => {

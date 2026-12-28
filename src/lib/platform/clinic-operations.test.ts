@@ -16,7 +16,9 @@ import { createMfaTestDependencies, createTestClock } from "@/lib/auth/mfa/test-
 import { changeOwnPassword } from "@/lib/auth/password-change-service";
 import { getSessionActor } from "@/lib/auth/session";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { acceptPlatformTerms } from "@/lib/auth/terms-acceptance-service";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
+import { CURRENT_PLATFORM_TERMS_VERSION } from "@/lib/privacy/platform-terms-content";
 import { hashOnboardingToken, validateOnboardingToken } from "@/lib/onboarding/onboarding-service";
 import { getTvDeviceByToken, hashTvDeviceToken } from "@/lib/painel/tv-device-service";
 import { openTestDatabases, verificationPrefixPicker } from "@/test/test-clinic";
@@ -87,6 +89,7 @@ describe("clinic operations", () => {
     const actor = await getSessionActor(login.session.token, {
       db: databases.app,
       includePendingPasswordChange: true,
+      includePendingTermsAcceptance: true,
     });
     if (actor === null) {
       throw new Error("Expected the secretary's session to resolve");
@@ -97,6 +100,12 @@ describe("clinic operations", () => {
       { currentPassword: temporaryPassword, newPassword: "Secretaria!2026" },
       clientMeta,
       databases.app,
+    );
+    await acceptPlatformTerms(
+      login.session.token,
+      { version: CURRENT_PLATFORM_TERMS_VERSION, accepted: true },
+      clientMeta,
+      { db: databases.app },
     );
     return { userId: member.userId, token: login.session.token };
   }

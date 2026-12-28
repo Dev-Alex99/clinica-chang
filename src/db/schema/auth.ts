@@ -7,6 +7,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
   varchar,
@@ -131,7 +132,36 @@ export const sessions = pgTable(
   ],
 );
 
+/**
+ * Append-only record of each account's acceptance of a version of the Platform Terms of Use
+ * (LGPD / docs/legal ticket 6). Global/platform table: one account may belong to several clinics.
+ * PostgreSQL triggers prohibit UPDATE, DELETE and TRUNCATE.
+ */
+export const userTermsAcceptances = pgTable(
+  "user_terms_acceptances",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    termsVersion: text("terms_version").notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+  },
+  (table) => [
+    unique("uq_user_terms_acceptances_user_version").on(table.userId, table.termsVersion),
+    index("idx_user_terms_acceptances_user_id").on(table.userId),
+  ],
+);
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type UserRoleRow = typeof userRoles.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
+export type UserTermsAcceptance = typeof userTermsAcceptances.$inferSelect;
+export type NewUserTermsAcceptance = typeof userTermsAcceptances.$inferInsert;

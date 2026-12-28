@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { hashPassword } from "../lib/auth/password";
+import { CURRENT_PLATFORM_TERMS_VERSION } from "../lib/privacy/platform-terms-content";
 import { LEGACY_CLINIC_ID } from "./clinic-id";
 import {
   professionalSpecialties,
@@ -7,6 +8,7 @@ import {
   rooms,
   specialties,
   userRoles,
+  userTermsAcceptances,
   users,
 } from "./schema";
 import type { CouncilType, UserRole } from "./schema";
@@ -151,6 +153,13 @@ export async function seedDevStaff(db: TenantTx): Promise<DevDemoContext> {
       throw new Error(`Expected seeded user not found: ${staff.email}`);
     }
     userIdByEmail.set(staff.email, userRow.id);
+
+    await db
+      .insert(userTermsAcceptances)
+      .values({ userId: userRow.id, termsVersion: CURRENT_PLATFORM_TERMS_VERSION })
+      .onConflictDoNothing({
+        target: [userTermsAcceptances.userId, userTermsAcceptances.termsVersion],
+      });
 
     for (const role of staff.roles) {
       await db

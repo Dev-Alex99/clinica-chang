@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
-import { clinicInvitations, clinics, users } from "@/db/schema";
+import { clinicInvitations, clinics, userTermsAcceptances, users } from "@/db/schema";
 import { CLINIC_LOCATORS, locateTenantScope } from "@/db/tenant-scope";
 import type { ClinicLocator } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
@@ -25,6 +25,7 @@ import { validateOnboardingToken } from "@/lib/onboarding/onboarding-service";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import { getTvDeviceByToken } from "@/lib/painel/tv-device-service";
 import { getPublicPrivacyNotice } from "@/lib/privacy/privacy-notice-service";
+import { CURRENT_PLATFORM_TERMS_VERSION } from "@/lib/privacy/platform-terms-content";
 import {
   createPsychologyRecord,
   getPsychologyRecordById,
@@ -234,6 +235,12 @@ describe("cross-tenant isolation: tokens, queue events and psychology (clinica_c
         .update(users)
         .set({ mustChangePassword: false })
         .where(eq(users.id, userId));
+      await databases.owner
+        .insert(userTermsAcceptances)
+        .values({ userId, termsVersion: CURRENT_PLATFORM_TERMS_VERSION })
+        .onConflictDoNothing({
+          target: [userTermsAcceptances.userId, userTermsAcceptances.termsVersion],
+        });
       return { userId, code: invitation.code };
     }
 

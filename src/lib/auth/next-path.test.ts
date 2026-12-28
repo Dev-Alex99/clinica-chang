@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loginPathFor, safeNextPath } from "./next-path";
+import { loginPathFor, safeNextPath, termsAcceptancePathFor } from "./next-path";
 
 describe("safeNextPath", () => {
   it.each([
@@ -28,6 +28,7 @@ describe("safeNextPath", () => {
     ["a newline", "/recepcao\nSet-Cookie: x=1"],
     ["malformed encoding", "/%E0%A4%A"],
     ["the login page itself", "/login?next=/recepcao"],
+    ["the terms acceptance page itself", "/aceitar-termos?next=/recepcao"],
     ["an API route", "/api/auth/logout"],
     ["an empty value", ""],
     ["no value", null],
@@ -51,5 +52,20 @@ describe("loginPathFor", () => {
     expect(loginPathFor(null)).toBe("/login");
     expect(loginPathFor("/")).toBe("/login");
     expect(loginPathFor("//evil.example")).toBe("/login");
+  });
+});
+
+describe("termsAcceptancePathFor", () => {
+  it("adds the requested page as next=", () => {
+    expect(termsAcceptancePathFor("/recepcao/agenda/semana?data=2026-12-14")).toBe(
+      "/aceitar-termos?next=%2Frecepcao%2Fagenda%2Fsemana%3Fdata%3D2026-12-14",
+    );
+  });
+
+  it("is the bare /aceitar-termos without a page worth returning to", () => {
+    expect(termsAcceptancePathFor(null)).toBe("/aceitar-termos");
+    expect(termsAcceptancePathFor("/")).toBe("/aceitar-termos");
+    expect(termsAcceptancePathFor("//evil.example")).toBe("/aceitar-termos");
+    expect(termsAcceptancePathFor("/aceitar-termos")).toBe("/aceitar-termos");
   });
 });

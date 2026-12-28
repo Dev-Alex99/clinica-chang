@@ -19,6 +19,7 @@ export const AUDIT_ACTIONS = {
   CLINIC_SELECTED: "Entrada no contexto da clínica",
   PASSWORD_CHANGED: "Senha alterada",
   PASSWORD_CHANGE_FAILED: "Falha ao alterar senha",
+  USER_TERMS_ACCEPTED: "Termos de Uso da Plataforma aceitos",
   MFA_ENROLLED: "Verificação em duas etapas ativada",
   MFA_VERIFICATION_FAILED: "Falha na verificação em duas etapas",
   MFA_RATE_LIMITED: "Verificação em duas etapas bloqueada por excesso de tentativas",

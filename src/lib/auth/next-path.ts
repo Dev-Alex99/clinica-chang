@@ -33,7 +33,13 @@ function looksExternal(value: string): boolean {
 
 function isOwnEntryPoint(pathname: string): boolean {
   const lower = pathname.toLowerCase();
-  return lower === "/login" || lower.startsWith("/login/") || lower.startsWith("/api/");
+  return (
+    lower === "/login" ||
+    lower.startsWith("/login/") ||
+    lower === "/aceitar-termos" ||
+    lower.startsWith("/aceitar-termos/") ||
+    lower.startsWith("/api/")
+  );
 }
 
 /**
@@ -78,4 +84,12 @@ export function safeNextPath(raw: string | null | undefined): string | null {
 export function loginPathFor(requestedPath: string | null): string {
   const next = safeNextPath(requestedPath);
   return next === null || next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`;
+}
+
+/** `/aceitar-termos`, with `?next=` the page that asked for it when that page is worth returning to. */
+export function termsAcceptancePathFor(requestedPath: string | null): string {
+  const next = safeNextPath(requestedPath);
+  return next === null || next === "/"
+    ? "/aceitar-termos"
+    : `/aceitar-termos?next=${encodeURIComponent(next)}`;
 }

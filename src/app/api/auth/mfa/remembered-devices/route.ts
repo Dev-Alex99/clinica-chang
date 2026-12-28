@@ -1,10 +1,5 @@
 import type { NextRequest, NextResponse } from "next/server";
-import {
-  getMfaRouteCaller,
-  mfaErrorResponse,
-  mfaJsonResponse,
-  mfaUnauthenticatedResponse,
-} from "@/lib/auth/mfa/mfa-http";
+import { getMfaRouteCaller, mfaErrorResponse, mfaJsonResponse } from "@/lib/auth/mfa/mfa-http";
 import { defaultMfaDependencies } from "@/lib/auth/mfa/mfa-service";
 import {
   forgetRememberedDevices,
@@ -16,8 +11,8 @@ import { extractRequestClientMetadata } from "@/lib/auth/session";
 export async function GET(): Promise<NextResponse> {
   try {
     const caller = await getMfaRouteCaller();
-    if (caller === null) {
-      return mfaUnauthenticatedResponse();
+    if (!caller.ok) {
+      return caller.response;
     }
     const { db, clock } = defaultMfaDependencies();
     const devices = await listRememberedDevices(db, caller.actor.userId, clock());
@@ -31,8 +26,8 @@ export async function GET(): Promise<NextResponse> {
 export async function DELETE(request: NextRequest): Promise<NextResponse> {
   try {
     const caller = await getMfaRouteCaller();
-    if (caller === null) {
-      return mfaUnauthenticatedResponse();
+    if (!caller.ok) {
+      return caller.response;
     }
     const forgotten = await forgetRememberedDevices(
       defaultMfaDependencies().db,

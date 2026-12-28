@@ -14,7 +14,7 @@ Este documento define el modelo entidad-relación (MER), el esquema físico en *
    - **CFM (Res. nº 1.821/2007 y Lei nº 13.787/2018)**: Retención mínima de **20 años** e inmutabilidad estricta del prontuário médico tras la firma (`SIGNED`), permitiendo únicamente correcciones *append-only* mediante `clinical_record_addendums`.
    - **CRP (Res. CFP nº 001/2009 y nº 006/2019)**: Aislamiento físico y lógico de `psychology_records` con acceso restringido exclusivamente a profesionales de Psicología autorizados y cifrado adicional a nivel de aplicación.
    - **LGPD (Lei nº 13.709/2018, Art. 11 y Art. 37)**: Registro inmutable de accesos y mutaciones sobre datos sensibles de salud (`audit_logs`).
-5. **Multi-clínica (tenencia por `clinic_id`)**: la plataforma sirve a varias clínicas (ADR [0001](./adr/0001-multi-tenancy-por-pertenencia-y-rls-transaccional.md), spec 02). Cada tabla de datos de una clínica lleva `clinic_id NOT NULL` hacia `clinics(id)` y RLS con la política *restrictive* `tenant_isolation`, que compara `clinic_id` con `app_current_clinic_id()` (el ajuste de transacción `app.clinic_id` que abre `TenantScope`). Solo son globales `clinics`, las tablas de identidad (`users`, `sessions`, `user_mfa_recovery_codes`), los catálogos (`cid10_codes`, `ciap2_codes`, `payload_schemas`, `observation_codes`, `observation_code_reference_ranges`, `observation_panels`, `observation_panel_members`), `rate_limit_counters` y `tv_pairing_requests`. `audit_logs` es mixta: `clinic_id` anulable, `NULL` = evento de plataforma. Ver §3.0.
+5. **Multi-clínica (tenencia por `clinic_id`)**: la plataforma sirve a varias clínicas (ADR [0001](./adr/0001-multi-tenancy-por-pertenencia-y-rls-transaccional.md), spec 02). Cada tabla de datos de una clínica lleva `clinic_id NOT NULL` hacia `clinics(id)` y RLS con la política *restrictive* `tenant_isolation`, que compara `clinic_id` con `app_current_clinic_id()` (el ajuste de transacción `app.clinic_id` que abre `TenantScope`). Solo son globales `clinics`, las tablas de identidad (`users`, `sessions`, `user_mfa_recovery_codes`, `user_remembered_devices`, `user_terms_acceptances`), los catálogos (`cid10_codes`, `ciap2_codes`, `payload_schemas`, `observation_codes`, `observation_code_reference_ranges`, `observation_panels`, `observation_panel_members`), `rate_limit_counters` y `tv_pairing_requests`. `audit_logs` es mixta: `clinic_id` anulable, `NULL` = evento de plataforma. Ver §3.0.
 6. **Extensibilidad sin Facturación en MVP**: El MVP no incluye módulos financieros ni pagos; sin embargo, `appointments` y `encounters` actúan como anclas limpias a las que en fases futuras podrán vincularse tablas de `health_insurances`, `price_tables` o `invoices` sin refactorizar el núcleo clínico.
 
 ---
@@ -24,6 +24,7 @@ Este documento define el modelo entidad-relación (MER), el esquema físico en *
 ```mermaid
 erDiagram
     users ||--o{ user_roles : has
+    users ||--o{ user_terms_acceptances : accepts
     users ||--o| professionals : is_profile_of
     professionals }o--o{ specialties : practices
     professionals }o--o| rooms : default_room
@@ -139,6 +140,21 @@ Asignación de roles por usuario (permite roles compuestos, p. ej., médico que 
 - **Restricciones e Índices**: `UNIQUE (clinic_id, user_id, role)`. Ser miembro de una clínica es tener al menos un rol en ella (spec 02, D2): la misma cuenta puede ser `DOCTOR` en una clínica y solo `SECRETARY` en otra.
 - **Mapeo con documentación funcional (`03`)**: `ADMIN` = `ADMIN`, `SECRETARY` = `SECRETARIA`, `DOCTOR` = `MEDICO`, `PSYCHOLOGIST` = `PSICOLOGO`.
 - **Nota CRP/LGPD**: El rol `ADMIN` **no** otorga acceso automático al contenido de `clinical_records` ni de `psychology_records`; únicamente administra cuentas, agenda, consultorios y auditoría.
+
+#### `user_terms_acceptances`
+Registro global y *append-only* de aceptación de los *Termos de Uso da Plataforma* por cuenta y versión (LGPD, ticket legal 6, migración `0074`). Tabla global de identidad (sin `clinic_id`): una misma cuenta puede trabajar en varias clínicas.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `user_id` | `UUID` | `FK -> users(id) NOT NULL` | Cuenta que aceptó la versión vigente |
+| `terms_version` | `TEXT` | `NOT NULL` | Código de versión aceptada (p. ej., `0.1-2026-12-28`) |
+| `accepted_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha y hora UTC de aceptación |
+| `ip_address` | `TEXT` | `NULL` | Dirección IP registrada en el momento de aceptación |
+| `user_agent` | `TEXT` | `NULL` | User-Agent acotado del navegador |
+
+- **Restricciones e Índices**: `UNIQUE (user_id, terms_version)` (`uq_user_terms_acceptances_user_version`) e `INDEX idx_user_terms_acceptances_user_id (user_id)`.
+- **Inmutabilidad y privilegios**: triggers `trg_user_terms_acceptances_append_only` (`BEFORE UPDATE OR DELETE`) y `trg_user_terms_acceptances_no_truncate` (`BEFORE TRUNCATE`) con `prevent_append_only_mutation()`; el rol `clinica_chang_app` solo tiene `SELECT, INSERT`. Cada nueva aceptación escribe atómicamente el evento de plataforma `USER_TERMS_ACCEPTED` en `audit_logs` (`clinic_id` NULL, sin PII). Subir `CURRENT_PLATFORM_TERMS_VERSION` vuelve a exigir aceptación antes de continuar.
 
 #### `specialties`
 Catálogo extensible de especialidades ofrecidas por la clínica.

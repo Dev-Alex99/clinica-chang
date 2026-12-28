@@ -1,11 +1,6 @@
 import type { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import {
-  getMfaRouteCaller,
-  mfaErrorResponse,
-  mfaJsonResponse,
-  mfaUnauthenticatedResponse,
-} from "@/lib/auth/mfa/mfa-http";
+import { getMfaRouteCaller, mfaErrorResponse, mfaJsonResponse } from "@/lib/auth/mfa/mfa-http";
 import { defaultMfaDependencies } from "@/lib/auth/mfa/mfa-service";
 import { forgetRememberedDevices } from "@/lib/auth/remembered-devices/remembered-device-service";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
@@ -20,8 +15,8 @@ const deviceIdSchema = z.string().uuid();
 export async function DELETE(request: NextRequest, context: RouteContext): Promise<NextResponse> {
   try {
     const caller = await getMfaRouteCaller();
-    if (caller === null) {
-      return mfaUnauthenticatedResponse();
+    if (!caller.ok) {
+      return caller.response;
     }
     const deviceId = deviceIdSchema.safeParse((await context.params).id);
     if (!deviceId.success) {

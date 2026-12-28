@@ -193,6 +193,7 @@ export async function POST(request: NextRequest) {
             /** Several clinics and none chosen: the UI continues at /selecionar-clinica. */
             clinicSelectionRequired: outcome.clinic === null,
             mustChangePassword: outcome.mustChangePassword,
+            termsAcceptanceRequired: outcome.termsAcceptanceRequired,
             mfaSetupRequired: outcome.mfaSetupRequired,
           },
           { status: 200, headers: NO_STORE_HEADERS },

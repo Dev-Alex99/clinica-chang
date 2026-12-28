@@ -1,12 +1,13 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auditLogs } from "@/db/schema";
+import { auditLogs, userTermsAcceptances } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { getAuditActionLabel } from "@/lib/audit/audit-actions";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { AuthActor } from "@/lib/auth/roles";
 import { createSession, selectActiveClinic } from "@/lib/auth/session";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { CURRENT_PLATFORM_TERMS_VERSION } from "@/lib/privacy/platform-terms-content";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { listAuditLogs } from "./audit-console-service";
@@ -152,6 +153,12 @@ describe("audit console of two clinics", () => {
       resourceType: "session",
     });
 
+    await databases.owner
+      .insert(userTermsAcceptances)
+      .values({ userId: memberId, termsVersion: CURRENT_PLATFORM_TERMS_VERSION })
+      .onConflictDoNothing({
+        target: [userTermsAcceptances.userId, userTermsAcceptances.termsVersion],
+      });
     const session = await createSession(
       memberId,
       CLIENT_META.ipAddress,

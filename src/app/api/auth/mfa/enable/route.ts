@@ -1,10 +1,5 @@
 import type { NextRequest, NextResponse } from "next/server";
-import {
-  getMfaRouteCaller,
-  mfaErrorResponse,
-  mfaJsonResponse,
-  mfaUnauthenticatedResponse,
-} from "@/lib/auth/mfa/mfa-http";
+import { getMfaRouteCaller, mfaErrorResponse, mfaJsonResponse } from "@/lib/auth/mfa/mfa-http";
 import { confirmMfaEnrollment, mfaCodeSchema } from "@/lib/auth/mfa/mfa-service";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
 
@@ -12,8 +7,8 @@ import { extractRequestClientMetadata } from "@/lib/auth/session";
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const caller = await getMfaRouteCaller();
-    if (caller === null) {
-      return mfaUnauthenticatedResponse();
+    if (!caller.ok) {
+      return caller.response;
     }
     const parsed = mfaCodeSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {

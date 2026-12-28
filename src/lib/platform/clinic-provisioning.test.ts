@@ -9,6 +9,8 @@ import { createMfaTestDependencies, createTestClock } from "@/lib/auth/mfa/test-
 import { changeOwnPassword } from "@/lib/auth/password-change-service";
 import { getSessionActor } from "@/lib/auth/session";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { acceptPlatformTerms } from "@/lib/auth/terms-acceptance-service";
+import { CURRENT_PLATFORM_TERMS_VERSION } from "@/lib/privacy/platform-terms-content";
 import { openTestDatabases, verificationPrefixPicker } from "@/test/test-clinic";
 import type { TestDatabases } from "@/test/test-clinic";
 import { provisionClinic } from "./clinic-provisioning";
@@ -80,6 +82,7 @@ describe("clinic provisioning", () => {
     const pendingActor = await getSessionActor(login.session.token, {
       db: databases.app,
       includePendingPasswordChange: true,
+      includePendingTermsAcceptance: true,
       includePendingMfaEnrollment: true,
     });
     if (pendingActor === null) {
@@ -94,6 +97,14 @@ describe("clinic provisioning", () => {
       databases.app,
     );
     expect(changed).toBe(true);
+    expect(
+      await acceptPlatformTerms(
+        login.session.token,
+        { version: CURRENT_PLATFORM_TERMS_VERSION, accepted: true },
+        clientMeta,
+        { db: databases.app },
+      ),
+    ).toMatchObject({ kind: "ACCEPTED" });
 
     const actor = await getSessionActor(login.session.token, {
       db: databases.app,

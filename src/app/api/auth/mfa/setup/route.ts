@@ -1,18 +1,13 @@
 import type { NextResponse } from "next/server";
-import {
-  getMfaRouteCaller,
-  mfaErrorResponse,
-  mfaJsonResponse,
-  mfaUnauthenticatedResponse,
-} from "@/lib/auth/mfa/mfa-http";
+import { getMfaRouteCaller, mfaErrorResponse, mfaJsonResponse } from "@/lib/auth/mfa/mfa-http";
 import { startMfaEnrollment } from "@/lib/auth/mfa/mfa-service";
 
 /** Starts (or restarts) an enrollment; the secret goes to the user once and is never logged. */
 export async function POST(): Promise<NextResponse> {
   try {
     const caller = await getMfaRouteCaller();
-    if (caller === null) {
-      return mfaUnauthenticatedResponse();
+    if (!caller.ok) {
+      return caller.response;
     }
     return mfaJsonResponse({ enrollment: await startMfaEnrollment(caller.actor) }, 200);
   } catch (error: unknown) {

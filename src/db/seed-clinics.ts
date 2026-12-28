@@ -1,12 +1,20 @@
 import { and, eq } from "drizzle-orm";
 import { hashPassword } from "../lib/auth/password";
+import { CURRENT_PLATFORM_TERMS_VERSION } from "../lib/privacy/platform-terms-content";
 import { addClinicMember } from "../lib/platform/clinic-operations";
 import { provisionClinic } from "../lib/platform/clinic-provisioning";
 import { seedClinicTemplate } from "../lib/platform/clinic-template";
 import { LEGACY_CLINIC_ID, parseClinicId } from "./clinic-id";
 import type { ClinicId } from "./clinic-id";
 import type { AppDatabase } from "./index";
-import { clinics, professionalSpecialties, professionals, specialties, users } from "./schema";
+import {
+  clinics,
+  professionalSpecialties,
+  professionals,
+  specialties,
+  userTermsAcceptances,
+  users,
+} from "./schema";
 import {
   CLINIC_CHANG_QUEUE_PATIENT,
   DEMO_CLINIC_QUEUE_PATIENT,
@@ -55,6 +63,19 @@ async function upsertDevAccount(
       target: users.email,
       set: { passwordHash, mustChangePassword: false, mfaRequired: false, updatedAt: new Date() },
     });
+  const [userRow] = await owner
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.email, account.email))
+    .limit(1);
+  if (userRow !== undefined) {
+    await owner
+      .insert(userTermsAcceptances)
+      .values({ userId: userRow.id, termsVersion: CURRENT_PLATFORM_TERMS_VERSION })
+      .onConflictDoNothing({
+        target: [userTermsAcceptances.userId, userTermsAcceptances.termsVersion],
+      });
+  }
 }
 
 async function ensureDemoClinic(owner: AppDatabase): Promise<void> {

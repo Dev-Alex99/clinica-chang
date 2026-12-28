@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auditLogs, clinics, userRoles, users } from "@/db/schema";
+import { auditLogs, clinics, userRoles, userTermsAcceptances, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { confirmMfaEnrollment, startMfaEnrollment } from "@/lib/auth/mfa/mfa-service";
 import type { MfaDependencies } from "@/lib/auth/mfa/mfa-service";
@@ -12,6 +12,7 @@ import { hashPassword } from "@/lib/auth/password";
 import { canAccessResource } from "@/lib/auth/rbac";
 import { selectActiveClinic } from "@/lib/auth/session";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { CURRENT_PLATFORM_TERMS_VERSION } from "@/lib/privacy/platform-terms-content";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { loginWithPassword } from "./login-service";
@@ -50,6 +51,7 @@ describe("identity across clinics: login, active clinic and the request seam", (
   /** A global account (identity table) with a real password and no clinic yet. */
   async function createAccount(
     email = `conta.${randomBytes(6).toString("hex")}@clinicachang.local`,
+    options: { readonly acceptTerms?: boolean } = {},
   ): Promise<Account> {
     const id = generateUuidV7();
     const password = `Senha-Teste-${randomBytes(4).toString("hex")}`;
@@ -59,6 +61,12 @@ describe("identity across clinics: login, active clinic and the request seam", (
       passwordHash: await hashPassword(password),
       fullName: "Profissional Multiclínica",
     });
+    if (options.acceptTerms !== false) {
+      await databases.owner.insert(userTermsAcceptances).values({
+        userId: id,
+        termsVersion: CURRENT_PLATFORM_TERMS_VERSION,
+      });
+    }
     return { id, email, password };
   }
 
