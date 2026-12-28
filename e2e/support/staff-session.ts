@@ -8,7 +8,7 @@ export interface StaffCredentials {
 }
 
 export interface SignInOptions {
-  /** ADMIN accounts must set up TOTP on first login. */
+  /** ADMIN, PSYCHOLOGIST and DOCTOR accounts must set up TOTP on first login. */
   readonly enrollsMfa?: boolean;
   /**
    * Where the login lands (spec 05, D3): reception staff on Recepção (the default), clinicians
@@ -69,7 +69,7 @@ export async function openAccountMenu(page: Page): Promise<Locator> {
 }
 
 /** Plays the authenticator app with the key the enrollment page shows; returns the recovery codes. */
-async function enrollAuthenticator(page: Page, audits: boolean): Promise<readonly string[]> {
+export async function enrollAuthenticator(page: Page, audits = false): Promise<readonly string[]> {
   await expect(page).toHaveURL(/\/configurar-mfa$/);
   if (audits) {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

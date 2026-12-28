@@ -21,7 +21,7 @@ A relação comercial entre o CuraDesk e cada clínica é regida pelo **Contrato
 
 2.2. A senha deve ter no mínimo 10 caracteres e não pode ser reutilizada de outros serviços. Uma senha temporária definida pela administração deve ser trocada no primeiro acesso.
 
-2.3. A **verificação em duas etapas** (aplicativo autenticador) é **obrigatória** para os perfis de Administração e Psicologia e **recomendada** para os demais. Os códigos de recuperação devem ser guardados em local seguro.
+2.3. A **verificação em duas etapas** (aplicativo autenticador) é **obrigatória** para os perfis de Administração, Medicina e Psicologia e **recomendada** para os demais. Os códigos de recuperação devem ser guardados em local seguro.
 
 2.4. A sessão é bloqueada por inatividade e encerrada após o limite de tempo da jornada. O Usuário deve bloquear ou sair da Plataforma ao se afastar do computador, especialmente em terminais compartilhados da recepção.
 

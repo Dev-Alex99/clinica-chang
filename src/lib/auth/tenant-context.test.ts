@@ -4,8 +4,10 @@ import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { auditLogs, clinics, userRoles, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
-import { createMfaTestDependencies, createTestClock } from "@/lib/auth/mfa/test-fixtures";
+import { confirmMfaEnrollment, startMfaEnrollment } from "@/lib/auth/mfa/mfa-service";
 import type { MfaDependencies } from "@/lib/auth/mfa/mfa-service";
+import { createMfaTestDependencies, createTestClock } from "@/lib/auth/mfa/test-fixtures";
+import { decodeBase32, totpCodeAt } from "@/lib/auth/mfa/totp";
 import { hashPassword } from "@/lib/auth/password";
 import { canAccessResource } from "@/lib/auth/rbac";
 import { selectActiveClinic } from "@/lib/auth/session";
@@ -29,13 +31,14 @@ interface Account {
 
 describe("identity across clinics: login, active clinic and the request seam", () => {
   let databases: TestDatabases;
+  const clock = createTestClock();
   let deps: MfaDependencies;
   let clinicA: TestClinic;
   let clinicB: TestClinic;
 
   beforeAll(async () => {
     databases = openTestDatabases();
-    deps = createMfaTestDependencies(databases.app, createTestClock());
+    deps = createMfaTestDependencies(databases.app, clock);
     clinicA = await createTestClinic(databases);
     clinicB = await createTestClinic(databases);
   });
@@ -182,7 +185,26 @@ describe("identity across clinics: login, active clinic and the request seam", (
     const account = await doctorInAAndSecretaryInB();
     const token = await signedInToken(account);
 
-    await selectActiveClinic(token, clinicA.clinicId, clientMeta, databases.app);
+    const selectedA = await selectActiveClinic(token, clinicA.clinicId, clientMeta, databases.app);
+    expect(selectedA).toMatchObject({ kind: "SELECTED", mfaSetupRequired: true });
+    // DOCTOR requires MFA before working in clinic A.
+    const doctorActor = {
+      userId: account.id,
+      roles: ["DOCTOR"] as const,
+      isActive: true,
+      professionalId: null,
+      councilType: null,
+      councilNumber: null,
+    };
+    const { secret } = await startMfaEnrollment(doctorActor, deps);
+    clock.advanceSeconds(30);
+    await confirmMfaEnrollment(
+      doctorActor,
+      { code: totpCodeAt(decodeBase32(secret), clock.unixSeconds()) },
+      { currentSessionToken: token, clientMeta },
+      deps,
+    );
+
     const inA = await requireTenantContext(apiRequest(token), databases.app);
     if (!inA.ok) {
       throw new Error("expected a tenant context in clinic A");

@@ -64,13 +64,13 @@
 11. **Plan de respuesta a incidentes** en `docs/` (runbook: detección, contención, aviso al controlador en 24 h, plantilla de comunicación ANPD/titulares, registro de 5 años).
 12. **Registro de operaciones (art. 37) y RIPD** del CuraDesk como documentos en `docs/legal/`.
 13. **Política de retención de `audit_logs` y de registros de acceso** a enlaces públicos (hoy no hay plazo definido).
-14. **MFA obligatorio para `DOCTOR`** (pendiente en `docs/11`): refuerza el Anexo II del DPA.
+14. **MFA obligatorio para `DOCTOR`** (pendiente en `docs/11`): refuerza el Anexo II del DPA. **Implementado 2026-12-28**: `DOCTOR` añadido a `MFA_REQUIRED_ROLES` (`ADMIN`, `PSYCHOLOGIST`, `DOCTOR`); solo `SECRETARY` queda con MFA opcional.
 
 ## 6. Hechos verificados en el repositorio
 
 - Multi-tenant con RLS forzada, papel de aplicación restringido (`docs/07`, `wiki/compliance/brazil-healthcare-invariants.md`).
 - Psicología cifrada AES-256-GCM en aplicación (`src/lib/psychology/crypto.ts`, `PSYCHOLOGY_ENCRYPTION_KEY`).
-- MFA TOTP obligatorio para `ADMIN` y `PSYCHOLOGIST`; Argon2id; inactividad 30/15 min, 12 h absoluta (`docs/07` §seguridad).
+- MFA TOTP obligatorio para `ADMIN`, `PSYCHOLOGIST` y `DOCTOR` (opcional para `SECRETARY`); Argon2id; inactividad 30/15 min, 12 h absoluta (`docs/07` §seguridad).
 - Backups: diarios locales 30 días **sin cifrar**; réplica GPG/AES-256 + `rclone` a R2/S3 **aún desactivada** (`docs/09` §5, `docs/13`).
 - Enlaces: pre-cadastro y TCLE 24 h; documentos 72 h por defecto, máximo 30 días, últimos 4 dígitos del CPF, 5 intentos (`src/lib/documents/share-service.ts`, `src/lib/consents/consent-issuance.ts`).
 - WhatsApp: solo enlaces `wa.me` que abre la recepción (`src/lib/client/patient-messages.ts`); no hay integración.

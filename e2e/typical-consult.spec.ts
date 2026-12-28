@@ -3,11 +3,12 @@ import { LEGACY_CLINIC_ID } from "../src/db/clinic-id";
 import { DEMO_IDS } from "../src/db/seed-demo-ids";
 import { expectNoSeriousAccessibilityViolations } from "./support/accessibility";
 import { ActionCounter, type CountableTarget } from "./support/action-counter";
+import { resetStaffMfa } from "./support/reset-mfa";
 import { signIn } from "./support/staff-session";
 
 // Dev-only staff created by `src/db/seed.ts` in the disposable E2E database. Dra. Mariana also
-// attends Clínica Geral and, unlike the ADMIN doctor, signs in without enrolling an authenticator,
-// so this scenario does not depend on the order the spec files run in.
+// attends Clínica Geral; `beforeEach` resets her MFA so each scenario enrolls cleanly and does not
+// depend on the order the spec files run in.
 const SECRETARY = { email: "secretaria@clinicachang.local", password: "DevOnly!Secretary2026" };
 const DOCTOR = { email: "medico.usg@clinicachang.local", password: "DevOnly!Doctor2026" };
 const DOCTOR_NAME = "Dra. Mariana Oliveira";
@@ -133,11 +134,15 @@ function report(actions: ActionCounter, scenario: string): void {
  * patient in itself, so the keyboard one also runs alone (`--grep keyboard`).
  */
 test.describe("typical Clínica Geral consult", () => {
+  test.beforeEach(async () => {
+    await resetStaffMfa([DOCTOR.email]);
+  });
+
   test("the doctor's action count from call to signature stays within the ceiling", async ({
     browser,
   }) => {
     await checkInWithTriage(browser, { checksAccessibility: false });
-    const doctor = await signIn(browser, DOCTOR, { landsOn: /\/atendimento$/ });
+    const doctor = await signIn(browser, DOCTOR, { enrollsMfa: true, landsOn: /\/atendimento$/ });
 
     await test.step("before the consult, the doctor keeps a normal-exam snippet in Meus modelos", async () => {
       await doctor.goto("/atendimento/modelos");
@@ -280,7 +285,7 @@ test.describe("typical Clínica Geral consult", () => {
     browser,
   }) => {
     await checkInWithTriage(browser, { checksAccessibility: true, priority: "Urgência" });
-    const doctor = await signIn(browser, DOCTOR, { landsOn: /\/atendimento$/ });
+    const doctor = await signIn(browser, DOCTOR, { enrollsMfa: true, landsOn: /\/atendimento$/ });
     await createSnippet(doctor, "exk");
     const actions = new ActionCounter();
     const keyboard = keyboardOf(doctor);

@@ -4,6 +4,7 @@ import { LEGACY_CLINIC_ID } from "../src/db/clinic-id";
 import { DEMO_IDS } from "../src/db/seed-demo-ids";
 import { expectNoSeriousAccessibilityViolations } from "./support/accessibility";
 import { ActionCounter } from "./support/action-counter";
+import { resetStaffMfa } from "./support/reset-mfa";
 import { signIn } from "./support/staff-session";
 
 // Dev-only staff created by `src/db/seed.ts` in the disposable E2E database (see typical-consult).
@@ -112,6 +113,10 @@ function report(actions: ActionCounter, scenario: string): void {
   test.info().annotations.push({ type: "action-count", description: String(actions.count) });
 }
 
+test.beforeEach(async () => {
+  await resetStaffMfa([DOCTOR.email]);
+});
+
 /**
  * Spec 04, costura 6: a received blood count's values are typed from the doctor's inbox, the
  * result reads "Valores alterados", and the consult that follows shows the point flagged in
@@ -127,7 +132,7 @@ test("the doctor records a received blood count from the inbox and the next cons
     specialty: "Clínica Geral",
     room: "Consultório 2",
   });
-  const doctor = await signIn(browser, DOCTOR, { landsOn: /\/atendimento$/ });
+  const doctor = await signIn(browser, DOCTOR, { enrollsMfa: true, landsOn: /\/atendimento$/ });
 
   await test.step("the doctor's hemograma order receives its PDF, registered by the reception", async () => {
     // Set up through the API: the order of an earlier consult and the lab report's PDF (only a
@@ -234,7 +239,7 @@ test("the Pediatria, Gineco, Alergologia and USG screens have no serious axe vio
   browser,
 }) => {
   const reception = await signIn(browser, SECRETARY);
-  const doctor = await signIn(browser, DOCTOR, { landsOn: /\/atendimento$/ });
+  const doctor = await signIn(browser, DOCTOR, { enrollsMfa: true, landsOn: /\/atendimento$/ });
 
   const child = "Pedro Henrique Oliveira Rocha";
   await checkIn(reception, { patientName: child, specialty: "Pediatria", room: "Consultório 2" });

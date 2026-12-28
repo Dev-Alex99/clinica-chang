@@ -148,7 +148,7 @@ Lista das medidas **efetivamente implementadas** na Plataforma em 13/12/2026, sa
 **A. Acesso e autenticação**
 
 1. Contas individuais por e-mail; senhas com mínimo de 10 caracteres, armazenadas com hash **Argon2id**; senha temporária definida pela administração obriga a troca no próximo acesso.
-2. **Verificação em duas etapas (TOTP)** obrigatória para Administração e Psicologia e opcional para os demais perfis; segredo guardado cifrado (AES-256-GCM); códigos de recuperação guardados como hash e de uso único.
+2. **Verificação em duas etapas (TOTP)** obrigatória para Administração, Medicina e Psicologia e opcional para os demais perfis; segredo guardado cifrado (AES-256-GCM); códigos de recuperação guardados como hash e de uso único.
 3. Limitação de tentativas de login por conta e por IP e de códigos de verificação por usuário.
 4. Bloqueio de tela aplicado no servidor por inatividade (30 minutos nos consultórios, 15 minutos na recepção) e expiração absoluta da sessão em 12 horas; troca de senha encerra as demais sessões.
 

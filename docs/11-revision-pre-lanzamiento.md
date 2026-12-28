@@ -43,11 +43,11 @@ Resultado de la auditoría de seguridad/API, frontend UI/UX y datos/despliegue, 
 1. **Configurar la réplica off-site** (variables en [09](09-despliegue-coolify-hostinger.md)) y probar una restauración desde el bucket. Guardar offline `PSYCHOLOGY_ENCRYPTION_KEY` y `BACKUP_PASSPHRASE`.
 2. Revisión visual manual de modales, TV real (audio), tablet, bloqueo con dos pestañas y caducidad de sesión.
 3. **Configurar el horario de atención de cada profesional** (Agenda → "Horários"). Un profesional sin horario no tiene disponibilidad: la grilla muestra "Agenda não configurada" y solo admite encaixes.
-4. Cerrado para quien tiene MFA: la contraseña temporal que define un `ADMIN` ya no reinicia la MFA del titular, así que sin su segundo factor no se entra. `ADMIN` y `PSYCHOLOGIST` la tienen obligatoria. Un `DOCTOR` o una `SECRETARY` sin MFA siguen expuestos (queda auditado y el titular lo nota al no poder entrar).
+4. Cerrado para quien tiene MFA: la contraseña temporal que define un `ADMIN` ya no reinicia la MFA del titular, así que sin su segundo factor no se entra. `ADMIN`, `PSYCHOLOGIST` y `DOCTOR` la tienen obligatoria. Solo una `SECRETARY` sin MFA sigue expuesta (queda auditado y el titular lo nota al no poder entrar).
 
 ## Pendiente posterior
 
-- Decidir si la MFA pasa a ser obligatoria también para `DOCTOR`. Rotación de `MFA_ENCRYPTION_KEY` y regeneración de códigos de recuperación por el propio usuario.
+- MFA obligatoria para `DOCTOR` implementada (2026-12-28). Pendiente: rotación de `MFA_ENCRYPTION_KEY` y regeneración de códigos de recuperación por el propio usuario.
 - Auditoría de las demás lecturas de listados (consentimientos, agenda, pagos).
 - `zod` 4 (aviso de memoria; mitigado por el límite de tamaño).
 - Paginación de listados y dividir los componentes de más de 2000 líneas.

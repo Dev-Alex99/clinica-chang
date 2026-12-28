@@ -8,7 +8,7 @@ import type { RateLimitDecision, RateLimitStore } from "@/lib/rate-limit/rate-li
 /** Second-factor attempts allowed per user in each window (TOTP and recovery codes alike). */
 export const MFA_MAX_ATTEMPTS = 5;
 export const MFA_ATTEMPT_WINDOW_MS = 15 * 60_000;
-const MFA_ATTEMPT_SCOPE = "mfa:second-factor";
+export const MFA_ATTEMPT_SCOPE = "mfa:second-factor";
 
 /**
  * Counts one second-factor attempt for `userId`. Every code check (login, enrollment,
