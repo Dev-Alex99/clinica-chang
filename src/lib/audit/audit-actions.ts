@@ -182,6 +182,8 @@ export const AUDIT_ACTIONS = {
   PLATFORM_CLINIC_REACTIVATED: "Clínica reativada pela plataforma",
   PLATFORM_ACCOUNT_UPDATED: "Conta atualizada pela plataforma",
   PLATFORM_ADMIN_BOOTSTRAPPED: "Administrador inicial criado na implantação",
+  CLINIC_EXPORTED: "Dados completos da clínica exportados pela plataforma",
+  CLINIC_DELETED: "Clínica e seus dados eliminados pela plataforma",
 } as const satisfies Readonly<Record<string, string>>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

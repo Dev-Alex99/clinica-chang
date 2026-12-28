@@ -206,6 +206,8 @@ const ACTION_CATEGORY: Readonly<Record<AuditAction, AuditActionCategory>> = {
   PLATFORM_CLINIC_REACTIVATED: "admin",
   PLATFORM_ACCOUNT_UPDATED: "admin",
   PLATFORM_ADMIN_BOOTSTRAPPED: "admin",
+  CLINIC_EXPORTED: "admin",
+  CLINIC_DELETED: "admin",
 };
 
 /** The registered action a stored code stands for (a legacy code reads as its replacement). */

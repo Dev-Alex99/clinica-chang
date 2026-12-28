@@ -34,6 +34,8 @@
     "clinic:update-account": "tsx src/cli/clinic-admin-main.ts update-account",
     "clinic:reset-mfa": "tsx src/cli/clinic-admin-main.ts reset-mfa",
     "clinic:list": "tsx src/cli/clinic-admin-main.ts list",
+    "clinic:export": "tsx src/cli/clinic-admin-main.ts export",
+    "clinic:delete": "tsx src/cli/clinic-admin-main.ts delete",
     "clinic:rehearsal-provision": "tsx src/cli/clinic-admin-main.ts rehearsal-provision",
     "clinic:rehearsal-teardown": "tsx src/cli/clinic-admin-main.ts rehearsal-teardown",
     "rehearsal:credentials": "tsx src/cli/rehearsal-credentials-main.ts",

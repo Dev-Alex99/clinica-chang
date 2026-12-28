@@ -526,6 +526,13 @@
       "when": 1798479159031,
       "tag": "0074_user_terms_acceptances",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798488675178,
+      "tag": "0075_clinic_verifiable_deletion",
+      "breakpoints": true
     }
   ]
 }
