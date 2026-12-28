@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -49,5 +51,56 @@ describe("docker-compose.coolify.yml", () => {
 
     expect(dockerfile).toMatch(/^FROM postgres:16-alpine$/m);
     expect(dockerfile).toMatch(/^COPY init\.prod\.sql \/docker-entrypoint-initdb\.d\/init\.sql$/m);
+  });
+
+  it("configures daily orphan reconciliation in the backup service in report-only mode by default", () => {
+    const compose = readFileSync(composeFile, "utf8");
+    const backupDockerfile = readFileSync(path.join(repoRoot, "docker/backup.Dockerfile"), "utf8");
+
+    expect(backupDockerfile).toContain("src/cli/documents-maintenance-main.ts");
+    expect(backupDockerfile).toMatch(/apk add --no-cache.*nodejs/);
+    expect(backupDockerfile).toContain("/usr/local/lib/documents-maintenance.cjs");
+
+    expect(compose).toContain("RECONCILE_ORPHANS_APPLY: ${RECONCILE_ORPHANS_APPLY:-false}");
+    expect(compose).toContain("DOCUMENT_STORAGE_DIR: /data/documents");
+    expect(compose).toContain("ATTACHMENT_STORAGE_DIR: /data/attachments");
+    expect(compose).toContain("- clinica_chang_attachments:/data/attachments\n");
+    expect(compose).toContain("- clinica_chang_documents:/data/documents\n");
+  });
+
+  it("backup.sh passes shell syntax checks and only passes --apply when RECONCILE_ORPHANS_APPLY=true", () => {
+    const backupScript = path.join(repoRoot, "docker/backup.sh");
+    execFileSync("/bin/sh", ["-n", backupScript]);
+
+    const tempDir = mkdtempSync(path.join(tmpdir(), "clinica-chang-backup-sh-"));
+    try {
+      const stubCli = path.join(tempDir, "stub-cli.cjs");
+      writeFileSync(stubCli, "process.stdout.write(JSON.stringify(process.argv.slice(2)));\n");
+
+      const runReconcile = (applyValue?: string): string => {
+        const env: NodeJS.ProcessEnv = {
+          ...process.env,
+          RECONCILE_ORPHANS_CLI: stubCli,
+          DATABASE_URL: "postgresql://app:pw@db:5432/clinica_chang",
+          MIGRATION_DATABASE_URL: "postgresql://owner:pw@db:5432/clinica_chang",
+        };
+        if (applyValue === undefined) {
+          delete env.RECONCILE_ORPHANS_APPLY;
+        } else {
+          env.RECONCILE_ORPHANS_APPLY = applyValue;
+        }
+        return execFileSync("/bin/sh", [backupScript, "--reconcile-only"], {
+          env,
+          encoding: "utf8",
+        });
+      };
+
+      expect(runReconcile(undefined)).toContain('["reconcile-orphans","--all-clinics"]');
+      expect(runReconcile("false")).toContain('["reconcile-orphans","--all-clinics"]');
+      expect(runReconcile("yes")).toContain('["reconcile-orphans","--all-clinics"]');
+      expect(runReconcile("true")).toContain('["reconcile-orphans","--all-clinics","--apply"]');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });
