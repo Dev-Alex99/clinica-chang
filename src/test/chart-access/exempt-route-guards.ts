@@ -26,6 +26,10 @@ export const EXEMPT_API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   "GET /api/v1/admin/overview": exempt(ADMIN_ONLY),
   "PATCH /api/v1/admin/overview": exempt(ADMIN_ONLY),
   "POST /api/v1/admin/overview": exempt(ADMIN_ONLY),
+  "GET /api/v1/admin/privacy-requests": exempt(ADMIN_ONLY),
+  "POST /api/v1/admin/privacy-requests": exempt(ADMIN_ONLY),
+  "GET /api/v1/admin/privacy-requests/[id]": exempt(ADMIN_ONLY),
+  "PATCH /api/v1/admin/privacy-requests/[id]": exempt(ADMIN_ONLY),
   "GET /api/v1/admin/reports/daily": exempt("aggregate counts for ADMIN, no patient rows"),
   "DELETE /api/v1/admin/rooms/[id]": exempt(ADMIN_ONLY),
   "PATCH /api/v1/admin/rooms/[id]": exempt(ADMIN_ONLY),
@@ -96,6 +100,9 @@ export const EXEMPT_API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   ),
   "POST /api/v1/patients/[id]/privacy": exempt(
     "privacy notice acknowledgement and consents recorded by reception, no clinical content",
+  ),
+  "GET /api/v1/patients/[id]/privacy-declaration": exempt(
+    "LGPD Art. 19 II administrative declaration (ADMIN or active-CRM DOCTOR), zero clinical or psychology content, audited",
   ),
   "GET /api/v1/patients/[id]/psychology-records": exempt(PSYCHOLOGY),
   "POST /api/v1/patients/[id]/psychology-records": exempt(PSYCHOLOGY),

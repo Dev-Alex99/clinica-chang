@@ -24,6 +24,7 @@ describe("AdminSectionNav", () => {
       ["Clínica", "/admin/clinica"],
       ["Consultórios e especialidades", "/admin/consultorios"],
       ["Registro de atividades", "/admin/auditoria"],
+      ["Privacidade", "/admin/privacidade"],
     ]);
     expect(
       links

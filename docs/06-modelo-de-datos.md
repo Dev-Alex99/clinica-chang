@@ -32,6 +32,7 @@ erDiagram
     patients ||--o{ patient_allergies : has
     patients ||--o{ patient_allergy_reports : declares
     patients ||--o{ patient_privacy_records : acknowledges
+    patients ||--o{ data_subject_requests : exercises_lgpd_rights
     patients ||--o{ patient_conditions : has
     patients ||--o{ appointments : schedules
     patients ||--o{ encounters : attends
@@ -326,6 +327,31 @@ Ciencia del Aviso de Privacidad y consentimientos opcionales del paciente (LGPD;
 - **Reglas** (`src/lib/privacy/patient-privacy-service.ts`): la ciencia de la misma versión no se repite; conceder un consentimiento ya concedido o revocar uno que no lo está es un 409. El pre-registro registra la ciencia (obligatoria) y los consentimientos marcados para un paciente nuevo o una coincidencia completa por CPF/CNS; una coincidencia incompleta no registra nada. La recepción (SECRETARY o DOCTOR, permiso `patients/update`) registra y revoca en Recepção › Pacientes › Privacidade; ADMIN solo lee.
 - **Auditoría**: la lectura se audita como `PATIENT_PRIVACY_RECORDS_VIEWED` y cada registro como `PATIENT_PRIVACY_RECORDED` (metadata: canal, declarante, versión y `SUBJECT:ACTION`). `ONBOARDING_LINK_COMPLETED` añade `privacyRecorded`.
 - **Aviso público**: `/privacidade/[clinicSlug]` lo localiza con la función `SECURITY DEFINER` `locate_clinic_by_slug(text)` (solo clínicas `ACTIVE`). `/privacidade` no enumera clínicas (publicaría la lista de clientes de la plataforma): explica que cada clínica da el enlace a su aviso (pie del pre-registro y documentos emitidos), el papel de la plataforma como operadora y su contacto (`PLATFORM_PRIVACY_EMAIL`). La migración `0071` eliminó `list_public_privacy_notices()`, que el índice usaba antes.
+
+#### `data_subject_requests`
+Flujo de solicitudes de titulares de derechos LGPD (Art. 18) y seguimiento del plazo legal de 15 días del Art. 19, II (`docs/legal/00-nota-para-alejandro.md` §5, ticket 5; migración `0073`). Las actualizaciones de verificación de identidad, estado y respuesta quedan auditadas; la eliminación física (`DELETE` / `TRUNCATE`) está bloqueada por trigger y por privilegios mínimos para conservar la trazabilidad de cumplimiento.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `clinic_id` | `UUID` | `NOT NULL DEFAULT app_current_clinic_id() FK -> clinics(id)` | Clínica |
+| `patient_id` | `UUID` | `FK (clinic_id, patient_id) -> patients NOT NULL` | Paciente titular |
+| `right_type` | `data_subject_right_type` | `NOT NULL` (`CONFIRMATION_ACCESS`, `CORRECTION`, `ANONYMIZATION_BLOCK_DELETION`, `PORTABILITY`, `DELETION_CONSENT`, `SHARING_INFO`, `CONSENT_REVOCATION`, `OTHER`) | Derecho del Art. 18 ejercido |
+| `status` | `data_subject_request_status` | `NOT NULL DEFAULT 'OPEN'` (`OPEN`, `IN_PROGRESS`, `FULFILLED`, `DENIED`) | Estado del trámite |
+| `requested_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha/hora del registro de la solicitud |
+| `due_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW() + INTERVAL '15 days'` | Plazo legal de respuesta (LGPD Art. 19, II) |
+| `identity_verified_at` | `TIMESTAMPTZ` | `NULL` | Fecha/hora de verificación de identidad del titular o representante |
+| `identity_verification_method` | `VARCHAR(240)` | `NULL` | Medio utilizado (p. ej. documento oficial presencial, procuração) |
+| `request_notes` | `TEXT` | `NULL` | Resumen administrativo de la solicitud (sin contenido clínico) |
+| `response_summary` | `TEXT` | `NULL` | Resumen de la respuesta entregada o fundamento del indeferimento |
+| `responded_at` | `TIMESTAMPTZ` | `NULL` | Fecha/hora de cierre (`FULFILLED` o `DENIED`) |
+| `created_by_user_id` | `UUID` | `FK -> users(id) NOT NULL` | Administrador que registró la solicitud |
+| `handled_by_user_id` | `UUID` | `FK -> users(id) NULL` | Administrador que tramitó o cerró la solicitud |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Última actualización |
+
+- **Índices**: `INDEX idx_data_subject_requests_clinic_status_due (clinic_id, status, due_at)` y `INDEX idx_data_subject_requests_clinic_patient (clinic_id, patient_id, requested_at)`.
+- **Integridad**: `chk_data_subject_requests_due_after_requested` exige `due_at >= requested_at`; `chk_data_subject_requests_identity_pair` exige que `identity_verified_at` e `identity_verification_method` sean ambos nulos o ambos presentes; `chk_data_subject_requests_closed_state` exige verificación de identidad, `response_summary` no vacío, `responded_at` y `handled_by_user_id` cuando el estado es `FULFILLED` o `DENIED`. Los triggers `trg_data_subject_requests_no_delete` y `trg_data_subject_requests_no_truncate` (`prevent_append_only_mutation()`) bloquean `DELETE` y `TRUNCATE`; `clinica_chang_app` solo tiene `SELECT`, `INSERT` y `UPDATE`. RLS `tenant_isolation`.
+- **Acceso, exportación y auditoría**: gestión exclusiva de `ADMIN` (recurso RBAC `privacy_requests`, bandeja `/admin/privacidade`, endpoints `/api/v1/admin/privacy-requests` y `[id]`). La declaración completa administrativa (LGPD Art. 19, II) se emite en `GET /api/v1/patients/[id]/privacy-declaration` para `ADMIN` y `DOCTOR` con CRM activo, sin datos clínicos ni psicológicos (`PATIENT_PRIVACY_DECLARATION_EXPORTED`). La exportación estructurada para portabilidad (`GET /api/v1/patients/[id]/export?format=json`, `schemaVersion: "1.0"`) mantiene el RBAC exclusivo de `DOCTOR` con CRM activo y la exclusión total de `psychology_records` y `PSYCHOLOGY_DECLARATION` (`PATIENT_RECORD_EXPORTED` con `format: "json"`). Las operaciones sobre solicitudes auditan `DATA_SUBJECT_REQUEST_CREATED`, `DATA_SUBJECT_REQUESTS_LISTED`, `DATA_SUBJECT_REQUEST_VIEWED` y `DATA_SUBJECT_REQUEST_UPDATED` sin PII.
 
 #### `patient_conditions`
 Lista persistente de problemas, diagnósticos crónicos y comorbilidades (resumen clínico longitudinal).

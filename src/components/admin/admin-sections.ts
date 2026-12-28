@@ -1,5 +1,5 @@
 /** The sections of Administração, each at its own URL (spec 05, ticket 13). */
-export type AdminSectionKey = "overview" | "team" | "clinic" | "rooms" | "audit";
+export type AdminSectionKey = "overview" | "team" | "clinic" | "rooms" | "audit" | "privacy";
 
 export interface AdminSection {
   readonly href: string;
@@ -34,6 +34,11 @@ export const ADMIN_SECTION: Readonly<Record<AdminSectionKey, AdminSection>> = {
     title: "Registro de atividades",
     description: "Quem fez o quê e quando na clínica, para auditoria.",
   },
+  privacy: {
+    href: "/admin/privacidade",
+    title: "Privacidade",
+    description: "Solicitações de titulares (LGPD, Art. 18) e prazos de resposta.",
+  },
 };
 
 /** The navigation order. */
@@ -43,4 +48,5 @@ export const ADMIN_SECTION_ORDER: readonly AdminSectionKey[] = [
   "clinic",
   "rooms",
   "audit",
+  "privacy",
 ];

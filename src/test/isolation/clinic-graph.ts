@@ -49,6 +49,7 @@ import {
 import { buildValidCpf } from "../cpf";
 import type { TestClinic } from "../test-clinic";
 import { insertPaperwork } from "./clinic-graph-paperwork";
+import type { PaperworkRows } from "./clinic-graph-paperwork";
 
 export const GRAPH_CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -59,7 +60,7 @@ const DUMMY_PASSWORD_HASH =
   "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
 /** Ids of one row in every clinic table, all written inside the clinic's scope. */
-export interface ClinicGraphIds {
+export interface ClinicGraphIds extends PaperworkRows {
   readonly adminUserId: string;
   readonly secretaryUserId: string;
   readonly doctorUserId: string;
@@ -81,21 +82,10 @@ export interface ClinicGraphIds {
   readonly clinicalRecordId: string;
   readonly psychologyEncounterId: string;
   readonly psychologyRecordId: string;
-  readonly documentId: string;
-  readonly shareLinkId: string;
-  readonly attachmentId: string;
-  readonly consentTermId: string;
-  readonly referralId: string;
-  readonly templateId: string;
-  readonly examOrderId: string;
   /** An external result: its exam order and lab values have no encounter (review N17). */
   readonly externalExamOrderId: string;
   /** The signed record's report image. */
   readonly reportImageId: string;
-  readonly servicePriceId: string;
-  readonly paymentId: string;
-  readonly scheduleBlockId: string;
-  readonly tvDeviceId: string;
   readonly invitationId: string;
   readonly immunotherapyCourseId: string;
   /** A dose still awaiting its reaction (another dose of the course has one). */

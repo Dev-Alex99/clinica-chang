@@ -45,6 +45,8 @@ export const APP_ROLE_TABLE_PRIVILEGES: ReadonlyMap<string, readonly TablePrivil
   // A clinic edits its own settings; clinics are created and removed by the operator CLI only.
   ["clinics", ["SELECT", "UPDATE"]],
   ["consent_terms", READ_WRITE],
+  // LGPD Art. 18 data subject requests: status/response updated and audited, never deleted (trigger).
+  ["data_subject_requests", ["SELECT", "INSERT", "UPDATE"]],
   ["document_issuance_requests", APPEND_ONLY],
   ["document_share_links", READ_WRITE],
   // Edited while the patient waits, frozen by a trigger once locked; never deleted.

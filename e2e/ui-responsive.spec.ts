@@ -116,6 +116,7 @@ const TOURS: readonly RoleTour[] = [
       "/admin/clinica",
       "/admin/consultorios",
       "/admin/auditoria",
+      "/admin/privacidade",
     ],
   },
 ];

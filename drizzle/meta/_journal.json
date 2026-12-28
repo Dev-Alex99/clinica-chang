@@ -512,6 +512,13 @@
       "when": 1798477662158,
       "tag": "0072_clinic_lgpd_feature_flags",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798478251716,
+      "tag": "0073_data_subject_requests",
+      "breakpoints": true
     }
   ]
 }
