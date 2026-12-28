@@ -16,14 +16,14 @@
     "src/lib/encounters/encounter-service.ts": 738,
     "src/lib/finance/finance-service.ts": 734,
     "src/lib/finance/receipt-pdf.ts": 746,
-    "src/lib/patients/prontuario-export.ts": 1702,
+    "src/lib/patients/prontuario-export.ts": 1358,
     "src/lib/psychology/psychology-service.ts": 804,
     "src/lib/schedules/schedule-blocks-service.test.ts": 620,
     "src/lib/schedules/schedule-service.test.ts": 716,
     "src/lib/schedules/schedule-service.ts": 1264,
     "src/lib/templates/template-service.ts": 682,
     "src/test/chart-access/route-guards.ts": 701,
-    "src/test/isolation/clinic-graph.ts": 631
+    "src/test/isolation/clinic-graph.ts": 621
   },
   "apiJsonCasts": {},
   "rawDbImports": {

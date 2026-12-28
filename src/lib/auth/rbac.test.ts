@@ -408,4 +408,19 @@ describe("RBAC Policy Engine — Role Matrix & Immutability", () => {
       }),
     ).toBe(false);
   });
+
+  it("restricts privacy_requests (LGPD Art. 18) strictly to active ADMIN actors", () => {
+    expect(canAccessResource(adminOnlyActor, "privacy_requests", "create")).toBe(true);
+    expect(canAccessResource(adminOnlyActor, "privacy_requests", "read")).toBe(true);
+    expect(canAccessResource(adminOnlyActor, "privacy_requests", "update")).toBe(true);
+    expect(canAccessResource(adminOnlyActor, "privacy_requests", "export")).toBe(true);
+    expect(canAccessResource(adminOnlyActor, "privacy_requests", "delete")).toBe(false);
+    expect(canAccessResource(adminOnlyActor, "privacy_requests", "sign")).toBe(false);
+
+    expect(canAccessResource(dualAdminDoctorActor, "privacy_requests", "create")).toBe(true);
+    expect(canAccessResource(secretaryActor, "privacy_requests", "read")).toBe(false);
+    expect(canAccessResource(secretaryActor, "privacy_requests", "create")).toBe(false);
+    expect(canAccessResource(doctorActor, "privacy_requests", "read")).toBe(false);
+    expect(canAccessResource(psychologistActor, "privacy_requests", "read")).toBe(false);
+  });
 });

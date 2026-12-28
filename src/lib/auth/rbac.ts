@@ -14,6 +14,7 @@ export const RESOURCES = [
   "internal_referrals",
   "audit_logs",
   "clinic_config",
+  "privacy_requests",
 ] as const;
 
 export type Resource = (typeof RESOURCES)[number];
@@ -443,6 +444,19 @@ export function canAccessResource(
           return isAdmin || hasRole(actor, "DOCTOR") || hasRole(actor, "PSYCHOLOGIST");
         case "sign":
         case "export":
+          return false;
+      }
+    }
+
+    case "privacy_requests": {
+      switch (action) {
+        case "create":
+        case "read":
+        case "update":
+        case "export":
+          return isAdmin;
+        case "delete":
+        case "sign":
           return false;
       }
     }

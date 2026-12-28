@@ -1,18 +1,11 @@
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import type { PDFFont, PDFPage, RGB } from "pdf-lib";
-import {
-  clinicalDocuments,
-  clinicalRecordAddendums,
-  clinicalRecords,
+import type {
   patientAllergies,
   patientConditions,
   patientMedications,
   patients,
-  professionals,
-  specialties,
-  users,
 } from "@/db/schema";
 import type { TenantScope } from "@/db/tenant-scope";
 import {
@@ -23,37 +16,31 @@ import type {
   AllergySeverity,
   AllergyStatus,
   BiologicalSex,
-  ClinicalDocumentType,
   ConditionStatus,
   RaceColor,
 } from "@/db/schema/enums";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import { AuthorizationError } from "@/lib/auth/rbac";
-import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { openPatientChart } from "@/lib/clinical/chart-access";
-import {
-  DOCUMENT_TITLE_PT,
-  formatDateTimeBahiaPtBr,
-  formatFormalDateBahiaPtBr,
-} from "@/lib/documents/pdf-renderer";
-import { getClinicBranding } from "@/lib/clinic/clinic-branding";
+import { formatDateTimeBahiaPtBr, formatFormalDateBahiaPtBr } from "@/lib/documents/pdf-renderer";
 import type { ClinicProfile } from "@/lib/clinic/clinic-profile";
-import {
-  describeExportAllergyReport,
-  loadExportAllergyReports,
-} from "./prontuario-export-allergy-reports";
-import { describeExportExamOrder, loadExportExamOrders } from "./prontuario-export-exam-orders";
-import type { ExportExamOrderItem } from "./prontuario-export-exam-orders";
-import {
-  exportRecordDetailLinesPtBr,
-  loadExportRecordFiles,
-} from "./prontuario-export-record-details";
-import type { ExportRecordFile } from "./prontuario-export-record-details";
+import { describeExportAllergyReport } from "./prontuario-export-allergy-reports";
 import type { ExportAllergyReportItem } from "./prontuario-export-allergy-reports";
-import { patientIdParamSchema } from "./patient-schemas";
-import { PatientNotFoundError } from "./patient-service";
+import {
+  assertDoctorIntegralExportAccess,
+  formatBahiaDateCompact,
+  formatCouncilRegistration,
+  loadIntegralProntuarioSnapshot,
+  resolveExportActorRole,
+} from "./prontuario-export-data";
+import type {
+  ExportDocumentSummaryItem,
+  ExportProfessionalIdentity,
+  ExportSignedRecordItem,
+} from "./prontuario-export-data";
+import { describeExportExamOrder } from "./prontuario-export-exam-orders";
+import type { ExportExamOrderItem } from "./prontuario-export-exam-orders";
+import { exportRecordDetailLinesPtBr } from "./prontuario-export-record-details";
 
 /**
  * CuraDesk brand palette (Deep Slate Navy & Coastal Aqua).
@@ -74,18 +61,6 @@ const PAGE_HEIGHT = 841.89;
 const MARGIN_X = 44;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2;
 const FOOTER_SAFE_Y = 74;
-
-/**
- * Medical-only document types. `PSYCHOLOGY_DECLARATION` is strictly excluded
- * per CFP Res. 01/2009 & CFP Res. 06/2019 segregation invariants.
- */
-const MEDICAL_DOCUMENT_TYPES: readonly ClinicalDocumentType[] = [
-  "PRESCRIPTION",
-  "MEDICAL_CERTIFICATE",
-  "REFERRAL",
-  "EXAM_REQUEST",
-  "ULTRASOUND_REPORT",
-];
 
 const BIOLOGICAL_SEX_PT: Readonly<Record<BiologicalSex, string>> = {
   FEMALE: "Feminino",
@@ -125,64 +100,6 @@ const CONDITION_STATUS_PT: Readonly<Record<ConditionStatus, string>> = {
 export interface IntegralProntuarioExportResult {
   readonly pdfBytes: Uint8Array;
   readonly filename: string;
-}
-
-interface ExportProfessionalIdentity {
-  readonly fullName: string;
-  readonly signatureTitlePt: string;
-  readonly councilType: string;
-  readonly councilNumber: string;
-  readonly councilUf: string;
-  readonly rqeNumber: string | null;
-}
-
-interface ExportAddendumItem {
-  readonly id: string;
-  readonly clinicalRecordId: string;
-  readonly reason: string;
-  readonly content: string;
-  readonly createdAt: Date;
-  readonly author: ExportProfessionalIdentity;
-}
-
-interface ExportSignedRecordItem {
-  readonly id: string;
-  readonly specialtyNamePt: string;
-  readonly subjective: string | null;
-  readonly objective: string | null;
-  readonly assessment: string | null;
-  readonly plan: string | null;
-  readonly vitalSigns: Record<string, unknown> | null;
-  readonly specialtyPayload: Record<string, unknown>;
-  readonly files: readonly ExportRecordFile[];
-  readonly primaryCid10Code: string | null;
-  readonly secondaryCid10Codes: readonly string[];
-  readonly ciap2Codes: readonly string[];
-  readonly signedAt: Date | null;
-  readonly createdAt: Date;
-  readonly contentHash: string | null;
-  readonly professional: ExportProfessionalIdentity;
-  readonly addendums: readonly ExportAddendumItem[];
-}
-
-interface ExportDocumentSummaryItem {
-  readonly id: string;
-  readonly documentType: ClinicalDocumentType;
-  readonly titlePt: string;
-  readonly verificationCode: string;
-  readonly issuedAt: Date;
-  readonly revokedAt: Date | null;
-  readonly revocationReason: string | null;
-  readonly professionalName: string;
-  readonly councilLine: string;
-}
-
-function resolveActorRole(actor: AuthActor): string {
-  return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
-}
-
-function isDoctorWithActiveCrm(actor: AuthActor): boolean {
-  return hasRole(actor, "DOCTOR") && hasActiveCouncil(actor, "CRM");
 }
 
 /**
@@ -296,34 +213,6 @@ function computeAgePtBr(birthDateIso: string, referenceDate: Date): string | nul
     return "< 1 ano";
   }
   return age === 1 ? "1 ano" : `${age} anos`;
-}
-
-function formatCouncilRegistration(
-  councilType: string,
-  councilNumber: string,
-  councilUf: string,
-): string {
-  const typeUpper = councilType.trim().toUpperCase();
-  const ufUpper = councilUf.trim().toUpperCase();
-  const num = councilNumber.trim();
-  if (typeUpper === "CRP" && ufUpper === "BA") {
-    return num.startsWith("03/") ? `CRP-${num}` : `CRP-03/${num}`;
-  }
-  return `${typeUpper}-${ufUpper} ${num}`;
-}
-
-function formatBahiaDateCompact(date: Date): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Bahia",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-
-  const y = parts.find((p) => p.type === "year")?.value ?? "2026";
-  const m = parts.find((p) => p.type === "month")?.value ?? "01";
-  const d = parts.find((p) => p.type === "day")?.value ?? "01";
-  return `${y}${m}${d}`;
 }
 
 function wrapParagraph(text: string, font: PDFFont, fontSize: number, maxWidth: number): string[] {
@@ -613,17 +502,6 @@ function drawPageFooter(
   }
 }
 
-function extractDocumentTitleFromPayload(
-  documentType: ClinicalDocumentType,
-  payload: Record<string, unknown>,
-): string {
-  const rawTitle = payload.title;
-  if (typeof rawTitle === "string" && rawTitle.trim().length > 0) {
-    return rawTitle.trim();
-  }
-  return DOCUMENT_TITLE_PT[documentType];
-}
-
 function buildPatientAddress(patient: {
   readonly addressStreet: string | null;
   readonly addressNumber: string | null;
@@ -671,286 +549,64 @@ export async function exportPatientIntegralProntuarioPdf(
   rawPatientId: string,
   clientMeta?: RequestClientMetadata,
 ): Promise<IntegralProntuarioExportResult> {
-  const parsedPatientIdCheck = patientIdParamSchema.safeParse(rawPatientId);
-  const safeAuditPatientId = parsedPatientIdCheck.success ? parsedPatientIdCheck.data : null;
-
-  if (!isDoctorWithActiveCrm(actor)) {
-    await scope.run((tx) =>
-      recordAuditEvent(tx, {
-        actorId: actor.userId,
-        actorRole: resolveActorRole(actor),
-        action: "ACCESS_DENIED",
-        resourceType: "patient_integral_record",
-        resourceId: safeAuditPatientId,
-        patientId: safeAuditPatientId,
-        ipAddress: clientMeta?.ipAddress ?? null,
-        userAgent: clientMeta?.userAgent ?? null,
-        metadata: { reason: "Only active-CRM DOCTOR may export integral medical record PDF" },
-      }),
-    );
-
-    throw new AuthorizationError({
-      actorId: actor.userId,
-      resource: "clinical_records",
-      action: "export",
-      userMessagePtBr:
-        "Acesso negado: apenas médicos com registro CRM ativo podem exportar a cópia integral do prontuário médico.",
-    });
-  }
-
-  const patientId = patientIdParamSchema.parse(rawPatientId);
+  const patientId = await assertDoctorIntegralExportAccess({
+    scope,
+    actor,
+    rawPatientId,
+    format: "pdf",
+    clientMeta,
+  });
   const exportedAt = new Date();
 
   const snapshot = await scope.run(async (tx) => {
-    const [patient] = await tx.select().from(patients).where(eq(patients.id, patientId)).limit(1);
-    if (patient === undefined) {
-      throw new PatientNotFoundError(patientId);
-    }
-    const chart = await openPatientChart(tx, actor, patientId);
-
-    const clinic = await getClinicBranding(tx);
-
-    // Load exporting doctor details (if professionalId is present)
-    let exportingDoctor: ExportProfessionalIdentity | null = null;
-    if (actor.professionalId !== null) {
-      const [docRow] = await tx
-        .select({
-          fullName: users.fullName,
-          signatureTitlePt: professionals.signatureTitlePt,
-          councilType: professionals.councilType,
-          councilNumber: professionals.councilNumber,
-          councilUf: professionals.councilUf,
-          rqeNumber: professionals.rqeNumber,
-        })
-        .from(professionals)
-        .innerJoin(users, eq(professionals.userId, users.id))
-        .where(eq(professionals.id, actor.professionalId))
-        .limit(1);
-
-      if (docRow !== undefined) {
-        exportingDoctor = docRow;
-      }
-    }
-
-    const allergiesRows = await tx
-      .select()
-      .from(patientAllergies)
-      .where(eq(patientAllergies.patientId, chart.patientId))
-      .orderBy(asc(patientAllergies.status), desc(patientAllergies.recordedAt));
-    const allergyReports = await loadExportAllergyReports(tx, chart.patientId);
-
-    const conditionsRows = await tx
-      .select()
-      .from(patientConditions)
-      .where(eq(patientConditions.patientId, chart.patientId))
-      .orderBy(asc(patientConditions.clinicalStatus), desc(patientConditions.createdAt));
-
-    const medicationsRows = await tx
-      .select()
-      .from(patientMedications)
-      .where(eq(patientMedications.patientId, chart.patientId))
-      .orderBy(desc(patientMedications.isActive), desc(patientMedications.createdAt));
-
-    // Load ONLY SIGNED medical clinical_records (never drafts, never psychology_records)
-    const signedRecordRows = await tx
-      .select({
-        id: clinicalRecords.id,
-        encounterId: clinicalRecords.encounterId,
-        specialtyPayload: clinicalRecords.specialtyPayload,
-        specialtyNamePt: specialties.namePt,
-        subjective: clinicalRecords.subjective,
-        objective: clinicalRecords.objective,
-        assessment: clinicalRecords.assessment,
-        plan: clinicalRecords.plan,
-        vitalSigns: clinicalRecords.vitalSigns,
-        primaryCid10Code: clinicalRecords.primaryCid10Code,
-        secondaryCid10Codes: clinicalRecords.secondaryCid10Codes,
-        ciap2Codes: clinicalRecords.ciap2Codes,
-        signedAt: clinicalRecords.signedAt,
-        createdAt: clinicalRecords.createdAt,
-        contentHash: clinicalRecords.contentHash,
-        profFullName: users.fullName,
-        profSignatureTitlePt: professionals.signatureTitlePt,
-        profCouncilType: professionals.councilType,
-        profCouncilNumber: professionals.councilNumber,
-        profCouncilUf: professionals.councilUf,
-        profRqeNumber: professionals.rqeNumber,
-      })
-      .from(clinicalRecords)
-      .innerJoin(specialties, eq(clinicalRecords.specialtyId, specialties.id))
-      .innerJoin(professionals, eq(clinicalRecords.professionalId, professionals.id))
-      .innerJoin(users, eq(professionals.userId, users.id))
-      .where(
-        and(eq(clinicalRecords.patientId, chart.patientId), eq(clinicalRecords.status, "SIGNED")),
-      )
-      .orderBy(asc(clinicalRecords.signedAt), asc(clinicalRecords.createdAt));
-
-    const signedRecordIds = signedRecordRows.map((r) => r.id);
-    const filesByRecordId = await loadExportRecordFiles(tx, signedRecordRows);
-    const addendumsByRecordId = new Map<string, ExportAddendumItem[]>();
-
-    if (signedRecordIds.length > 0) {
-      const addendumRows = await tx
-        .select({
-          id: clinicalRecordAddendums.id,
-          clinicalRecordId: clinicalRecordAddendums.clinicalRecordId,
-          reason: clinicalRecordAddendums.reason,
-          content: clinicalRecordAddendums.content,
-          createdAt: clinicalRecordAddendums.createdAt,
-          authorFullName: users.fullName,
-          authorSignatureTitlePt: professionals.signatureTitlePt,
-          authorCouncilType: professionals.councilType,
-          authorCouncilNumber: professionals.councilNumber,
-          authorCouncilUf: professionals.councilUf,
-          authorRqeNumber: professionals.rqeNumber,
-        })
-        .from(clinicalRecordAddendums)
-        .innerJoin(
-          professionals,
-          eq(clinicalRecordAddendums.authorProfessionalId, professionals.id),
-        )
-        .innerJoin(users, eq(professionals.userId, users.id))
-        .where(inArray(clinicalRecordAddendums.clinicalRecordId, signedRecordIds))
-        .orderBy(asc(clinicalRecordAddendums.createdAt));
-
-      for (const row of addendumRows) {
-        const list = addendumsByRecordId.get(row.clinicalRecordId) ?? [];
-        list.push({
-          id: row.id,
-          clinicalRecordId: row.clinicalRecordId,
-          reason: row.reason,
-          content: row.content,
-          createdAt: row.createdAt,
-          author: {
-            fullName: row.authorFullName,
-            signatureTitlePt: row.authorSignatureTitlePt,
-            councilType: row.authorCouncilType,
-            councilNumber: row.authorCouncilNumber,
-            councilUf: row.authorCouncilUf,
-            rqeNumber: row.authorRqeNumber,
-          },
-        });
-        addendumsByRecordId.set(row.clinicalRecordId, list);
-      }
-    }
-
-    const signedRecords: ExportSignedRecordItem[] = signedRecordRows.map((row) => ({
-      id: row.id,
-      specialtyNamePt: row.specialtyNamePt,
-      subjective: row.subjective,
-      objective: row.objective,
-      assessment: row.assessment,
-      plan: row.plan,
-      vitalSigns: row.vitalSigns,
-      specialtyPayload: row.specialtyPayload,
-      files: filesByRecordId.get(row.id) ?? [],
-      primaryCid10Code: row.primaryCid10Code,
-      secondaryCid10Codes: row.secondaryCid10Codes,
-      ciap2Codes: row.ciap2Codes,
-      signedAt: row.signedAt,
-      createdAt: row.createdAt,
-      contentHash: row.contentHash,
-      professional: {
-        fullName: row.profFullName,
-        signatureTitlePt: row.profSignatureTitlePt,
-        councilType: row.profCouncilType,
-        councilNumber: row.profCouncilNumber,
-        councilUf: row.profCouncilUf,
-        rqeNumber: row.profRqeNumber,
-      },
-      addendums: addendumsByRecordId.get(row.id) ?? [],
-    }));
-
-    const examOrderRows = await loadExportExamOrders(tx, patientId);
-
-    // Strictly exclude PSYCHOLOGY_DECLARATION documents (CFP Res. 01/2009 & 06/2019)
-    const documentRows = await tx
-      .select({
-        id: clinicalDocuments.id,
-        documentType: clinicalDocuments.documentType,
-        payload: clinicalDocuments.payload,
-        verificationCode: clinicalDocuments.verificationCode,
-        issuedAt: clinicalDocuments.issuedAt,
-        revokedAt: clinicalDocuments.revokedAt,
-        revocationReason: clinicalDocuments.revocationReason,
-        profFullName: users.fullName,
-        profCouncilType: professionals.councilType,
-        profCouncilNumber: professionals.councilNumber,
-        profCouncilUf: professionals.councilUf,
-      })
-      .from(clinicalDocuments)
-      .innerJoin(professionals, eq(clinicalDocuments.professionalId, professionals.id))
-      .innerJoin(users, eq(professionals.userId, users.id))
-      .where(
-        and(
-          eq(clinicalDocuments.patientId, patientId),
-          inArray(clinicalDocuments.documentType, [...MEDICAL_DOCUMENT_TYPES]),
-          ne(clinicalDocuments.documentType, "PSYCHOLOGY_DECLARATION"),
-        ),
-      )
-      .orderBy(desc(clinicalDocuments.issuedAt));
-
-    const medicalDocuments: ExportDocumentSummaryItem[] = documentRows.map((row) => ({
-      id: row.id,
-      documentType: row.documentType,
-      titlePt: extractDocumentTitleFromPayload(row.documentType, row.payload),
-      verificationCode: row.verificationCode,
-      issuedAt: row.issuedAt,
-      revokedAt: row.revokedAt,
-      revocationReason: row.revocationReason,
-      professionalName: row.profFullName,
-      councilLine: formatCouncilRegistration(
-        row.profCouncilType,
-        row.profCouncilNumber,
-        row.profCouncilUf,
-      ),
-    }));
+    const data = await loadIntegralProntuarioSnapshot(tx, actor, patientId);
 
     const pdfBytes = await renderIntegralProntuarioPdfBytes({
-      clinic,
-      patient,
-      exportingDoctor,
+      clinic: data.clinic,
+      patient: data.patient,
+      exportingDoctor: data.exportingDoctor,
       exportedAt,
-      allergies: allergiesRows,
-      allergyReports,
-      conditions: conditionsRows,
-      medications: medicationsRows,
-      signedRecords,
-      examOrders: examOrderRows,
-      documents: medicalDocuments,
+      allergies: data.allergies,
+      allergyReports: data.allergyReports,
+      conditions: data.conditions,
+      medications: data.medications,
+      signedRecords: data.signedRecords,
+      examOrders: data.examOrders,
+      documents: data.documents,
     });
 
-    const totalAddendums = signedRecords.reduce((acc, rec) => acc + rec.addendums.length, 0);
+    const totalAddendums = data.signedRecords.reduce((acc, rec) => acc + rec.addendums.length, 0);
     const pdfSha256 = createHash("sha256").update(pdfBytes).digest("hex");
 
     // Fail-closed audit log inside the same transaction (CODING_STANDARDS.md §3.3)
     await recordAuditEvent(tx, {
       actorId: actor.userId,
-      actorRole: resolveActorRole(actor),
+      actorRole: resolveExportActorRole(actor),
       action: "PATIENT_RECORD_EXPORTED",
       resourceType: "patient_integral_record",
-      resourceId: patient.id,
-      patientId: patient.id,
+      resourceId: data.patient.id,
+      patientId: data.patient.id,
       ipAddress: clientMeta?.ipAddress ?? null,
       userAgent: clientMeta?.userAgent ?? null,
       metadata: {
+        format: "pdf",
         exportFormat: "PDF",
         legalBasis: "LGPD_ART_18_CFM_1821_2007",
         excludedPsychologyRecords: true,
-        allergiesCount: allergiesRows.length,
-        allergyReportsCount: allergyReports.length,
-        conditionsCount: conditionsRows.length,
-        medicationsCount: medicationsRows.length,
-        signedRecordsCount: signedRecords.length,
+        allergiesCount: data.allergies.length,
+        allergyReportsCount: data.allergyReports.length,
+        conditionsCount: data.conditions.length,
+        medicationsCount: data.medications.length,
+        signedRecordsCount: data.signedRecords.length,
         addendumsCount: totalAddendums,
-        examOrdersCount: examOrderRows.length,
-        documentsCount: medicalDocuments.length,
+        examOrdersCount: data.examOrders.length,
+        documentsCount: data.documents.length,
         pdfSha256,
       },
     });
 
     const dateCompact = formatBahiaDateCompact(exportedAt);
-    const safeIdPrefix = patient.id.replace(/[^a-f0-9-]/gi, "").slice(0, 8);
+    const safeIdPrefix = data.patient.id.replace(/[^a-f0-9-]/gi, "").slice(0, 8);
     const filename = `prontuario-integral-${safeIdPrefix}-${dateCompact}.pdf`;
 
     return { pdfBytes, filename };

@@ -1,16 +1,23 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { ZodError } from "zod";
+import { z, ZodError } from "zod";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
 import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
 import { exportPatientIntegralProntuarioPdf } from "@/lib/patients/prontuario-export";
+import { exportPatientIntegralProntuarioJson } from "@/lib/patients/prontuario-export-json";
 import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
 } as const;
+
+const exportFormatSchema = z
+  .enum(["pdf", "json"], {
+    errorMap: () => ({ message: "Formato de exportação inválido. Use pdf ou json." }),
+  })
+  .default("pdf");
 
 function jsonResponse(body: unknown, status: number): NextResponse {
   return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
@@ -32,7 +39,32 @@ export const GET = apiHandler(
     try {
       const { id } = await context.params;
       const patientId = patientIdParamSchema.parse(id);
+      const rawFormat = request.nextUrl.searchParams.get("format");
+      const format = exportFormatSchema.parse(
+        rawFormat === null || rawFormat.trim().length === 0
+          ? undefined
+          : rawFormat.trim().toLowerCase(),
+      );
       const clientMeta = extractRequestClientMetadata(request.headers);
+
+      if (format === "json") {
+        const { jsonString, filename } = await exportPatientIntegralProntuarioJson(
+          scope,
+          actor,
+          patientId,
+          clientMeta,
+        );
+
+        return new NextResponse(jsonString, {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Content-Disposition": `attachment; filename="${filename}"`,
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+          },
+        });
+      }
 
       const { pdfBytes, filename } = await exportPatientIntegralProntuarioPdf(
         scope,
@@ -63,7 +95,7 @@ export const GET = apiHandler(
           {
             error: {
               code: "VALIDATION_ERROR",
-              message: "Identificador de paciente inválido.",
+              message: error.issues[0]?.message ?? "Parâmetros de exportação inválidos.",
             },
           },
           422,

@@ -41,6 +41,7 @@ const SECTIONS = [
   { path: "/admin/clinica", load: () => import("./clinica/page") },
   { path: "/admin/consultorios", load: () => import("./consultorios/page") },
   { path: "/admin/auditoria", load: () => import("./auditoria/page") },
+  { path: "/admin/privacidade", load: () => import("./privacidade/page") },
 ] as const;
 
 async function outcome(load: (typeof SECTIONS)[number]["load"]): Promise<string> {

@@ -6,6 +6,7 @@ import {
   clinicalDocuments,
   clinicalTemplates,
   consentTerms,
+  dataSubjectRequests,
   documentIssuanceRequests,
   documentShareLinks,
   examOrders,
@@ -50,6 +51,7 @@ export interface PaperworkRows {
   readonly paymentId: string;
   readonly scheduleBlockId: string;
   readonly tvDeviceId: string;
+  readonly dataSubjectRequestId: string;
 }
 
 export async function insertPaperwork(
@@ -207,6 +209,15 @@ export async function insertPaperwork(
     declarant: "PATIENT",
     recordedByUserId: team.secretaryUserId,
   });
+  const dataSubjectRequestId = generateUuidV7();
+  await tx.insert(dataSubjectRequests).values({
+    id: dataSubjectRequestId,
+    patientId,
+    rightType: "CONFIRMATION_ACCESS",
+    status: "OPEN",
+    requestNotes: `Solicitação LGPD ${tag}`,
+    createdByUserId: team.adminUserId,
+  });
   return {
     documentId,
     shareLinkId,
@@ -219,5 +230,6 @@ export async function insertPaperwork(
     paymentId,
     scheduleBlockId,
     tvDeviceId,
+    dataSubjectRequestId,
   };
 }

@@ -6,10 +6,15 @@ import {
   inet,
   pgEnum,
   pgTable,
+  text,
   timestamp,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
+import {
+  DATA_SUBJECT_REQUEST_STATUSES,
+  DATA_SUBJECT_RIGHT_TYPES,
+} from "../../lib/privacy/data-subject-request-kinds";
 import {
   PRIVACY_DECLARANTS,
   PRIVACY_RECORD_ACTIONS,
@@ -94,3 +99,87 @@ export const patientPrivacyRecords = pgTable(
 );
 
 export type PatientPrivacyRecord = typeof patientPrivacyRecords.$inferSelect;
+
+export const dataSubjectRightTypeEnum = pgEnum("data_subject_right_type", DATA_SUBJECT_RIGHT_TYPES);
+export const dataSubjectRequestStatusEnum = pgEnum(
+  "data_subject_request_status",
+  DATA_SUBJECT_REQUEST_STATUSES,
+);
+
+/**
+ * LGPD Art. 18 data subject requests handled by clinic administration, with the 15-day statutory
+ * deadline of LGPD Art. 19, II (`due_at`). Status and response updates are audited; physical
+ * deletion is prohibited by trigger (`prevent_append_only_mutation` on DELETE/TRUNCATE) and by
+ * least-privilege grants (no DELETE for `clinica_chang_app`) to preserve the LGPD accountability
+ * trail.
+ */
+export const dataSubjectRequests = pgTable(
+  "data_subject_requests",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
+    patientId: uuid("patient_id").notNull(),
+    rightType: dataSubjectRightTypeEnum("right_type").notNull(),
+    status: dataSubjectRequestStatusEnum("status").notNull().default("OPEN"),
+    requestedAt: timestamp("requested_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+    dueAt: timestamp("due_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .default(sql`now() + interval '15 days'`),
+    identityVerifiedAt: timestamp("identity_verified_at", { withTimezone: true, mode: "date" }),
+    identityVerificationMethod: varchar("identity_verification_method", { length: 240 }),
+    requestNotes: text("request_notes"),
+    responseSummary: text("response_summary"),
+    respondedAt: timestamp("responded_at", { withTimezone: true, mode: "date" }),
+    createdByUserId: uuid("created_by_user_id")
+      .notNull()
+      .references(() => users.id),
+    handledByUserId: uuid("handled_by_user_id").references(() => users.id),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: "fk_data_subject_requests_patient_id",
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    index("idx_data_subject_requests_clinic_status_due").on(
+      table.clinicId,
+      table.status,
+      table.dueAt,
+    ),
+    index("idx_data_subject_requests_clinic_patient").on(
+      table.clinicId,
+      table.patientId,
+      table.requestedAt,
+    ),
+    check(
+      "chk_data_subject_requests_due_after_requested",
+      sql`${table.dueAt} >= ${table.requestedAt}`,
+    ),
+    check(
+      "chk_data_subject_requests_identity_pair",
+      sql`(${table.identityVerifiedAt} IS NULL) = (${table.identityVerificationMethod} IS NULL)`,
+    ),
+    check(
+      "chk_data_subject_requests_closed_state",
+      sql`(
+        ${table.status} IN ('OPEN', 'IN_PROGRESS')
+        AND ${table.respondedAt} IS NULL
+      ) OR (
+        ${table.status} IN ('FULFILLED', 'DENIED')
+        AND ${table.identityVerifiedAt} IS NOT NULL
+        AND ${table.identityVerificationMethod} IS NOT NULL
+        AND ${table.responseSummary} IS NOT NULL
+        AND length(btrim(${table.responseSummary})) > 0
+        AND ${table.respondedAt} IS NOT NULL
+        AND ${table.handledByUserId} IS NOT NULL
+      )`,
+    ),
+  ],
+);
+
+export type DataSubjectRequest = typeof dataSubjectRequests.$inferSelect;

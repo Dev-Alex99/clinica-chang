@@ -20,6 +20,8 @@ export const AUDIT_RESOURCE_TYPES = {
   patient_onboarding_link: "Link de pré-cadastro",
   patient_integral_record: "Prontuário integral do paciente",
   patient_privacy_record: "Ciência e consentimentos LGPD",
+  patient_privacy_declaration: "Declaração completa (LGPD Art. 19, II)",
+  data_subject_request: "Solicitação de titular (LGPD)",
 
   // Appointments and reception queue
   appointment: "Agendamento",

@@ -12,6 +12,7 @@ import {
 } from "@/lib/finance/finance-service";
 import { listMyPatients } from "@/lib/patients/my-patients-service";
 import { exportPatientIntegralProntuarioPdf } from "@/lib/patients/prontuario-export";
+import { exportPatientIntegralProntuarioJson } from "@/lib/patients/prontuario-export-json";
 import { createPatient, getPatientById, updatePatient } from "@/lib/patients/patient-service";
 import { searchPatients } from "@/lib/patients/patient-search";
 import { runAsPsychologist } from "@/lib/psychology/psychologist-scope";
@@ -91,6 +92,13 @@ export const PATIENT_PROBES: readonly ServiceProbe[] = [
     expect: "notFound",
     run: (w) =>
       exportPatientIntegralProntuarioPdf(w.scope, w.actors.doctor, w.target.patientId, META),
+  },
+  {
+    operation: exportPatientIntegralProntuarioJson,
+    scenario: "exports the other clinic's patient record as structured JSON",
+    expect: "notFound",
+    run: (w) =>
+      exportPatientIntegralProntuarioJson(w.scope, w.actors.doctor, w.target.patientId, META),
   },
   {
     operation: listPatientPsychologyRecords,
