@@ -117,15 +117,16 @@ async function main(): Promise<number> {
 
     log("clinic-admin rehearsal-teardown");
     run("pnpm", ["exec", "tsx", "src/cli/clinic-admin-main.ts", "rehearsal-teardown"], env);
-    // The root loading.tsx streams the page, so a missing notice is a 200 with the not-found
-    // page: what matters is that the notice itself is gone.
-    const notice = await (await fetch(`${baseUrl}/privacidade/${REHEARSAL_TARGET.slug}`)).text();
+    const noticeResponse = await fetch(`${baseUrl}/privacidade/${REHEARSAL_TARGET.slug}`);
+    const notice = await noticeResponse.text();
     const stillPublic = notice.includes("Aviso de Privacidade para Pacientes");
     log(
-      `after teardown, the notice at /privacidade/${REHEARSAL_TARGET.slug} is ${stillPublic ? "STILL PUBLIC" : "gone"}`,
+      `after teardown, /privacidade/${REHEARSAL_TARGET.slug} answered ${String(noticeResponse.status)} and notice is ${stillPublic ? "STILL PUBLIC" : "gone"}`,
     );
-    if (stillPublic) {
-      throw new Error("The suspended rehearsal clinic still has a public privacy notice.");
+    if (noticeResponse.status !== 404 || stillPublic) {
+      throw new Error(
+        `Expected 404 without privacy notice for suspended rehearsal clinic, got ${String(noticeResponse.status)}.`,
+      );
     }
   } finally {
     if (server.pid !== undefined) {

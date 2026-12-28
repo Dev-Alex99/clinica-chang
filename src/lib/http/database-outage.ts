@@ -7,6 +7,13 @@
  * by the system error code or by the driver's fixed message. Drizzle wraps them as `cause`.
  */
 
+/** Message shown to the user on every 503 database-outage response (pt-BR). */
+export const SERVICE_UNAVAILABLE_MESSAGE =
+  "O sistema está temporariamente indisponível. Aguarde alguns segundos e tente novamente.";
+
+/** Seconds a client should wait before retrying a 503 database-outage response. */
+export const SERVICE_UNAVAILABLE_RETRY_AFTER_SECONDS = "5";
+
 /** SQLSTATE class 08 (connection exception) plus shutdown, startup and "too many clients". */
 const OUTAGE_SQLSTATES = new Set(["57P01", "57P02", "57P03", "53300"]);
 

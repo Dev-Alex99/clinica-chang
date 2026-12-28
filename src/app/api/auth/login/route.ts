@@ -13,6 +13,11 @@ import {
   extractRequestClientMetadata,
   getSessionCookieOptions,
 } from "@/lib/auth/session";
+import {
+  isDatabaseUnavailable,
+  SERVICE_UNAVAILABLE_MESSAGE,
+  SERVICE_UNAVAILABLE_RETRY_AFTER_SECONDS,
+} from "@/lib/http/database-outage";
 import { logger } from "@/lib/logger";
 import {
   LOGIN_ACCOUNT_RATE_LIMIT_ROUTE,
@@ -208,6 +213,23 @@ export async function POST(request: NextRequest) {
       }
     }
   } catch (error: unknown) {
+    if (isDatabaseUnavailable(error)) {
+      logger.warn("Database unavailable during login", {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+
+      return NextResponse.json(
+        { error: SERVICE_UNAVAILABLE_MESSAGE, code: "SERVICE_UNAVAILABLE" },
+        {
+          status: 503,
+          headers: {
+            ...NO_STORE_HEADERS,
+            "Retry-After": SERVICE_UNAVAILABLE_RETRY_AFTER_SECONDS,
+          },
+        },
+      );
+    }
+
     logger.error("Unexpected error during login", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
