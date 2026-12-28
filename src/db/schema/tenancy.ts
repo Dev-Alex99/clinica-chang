@@ -38,6 +38,10 @@ export const clinics = pgTable(
     timezone: varchar("timezone", { length: 64 }).notNull().default("America/Bahia"),
     /** Whether reception may record pre-triage (docs/03); doctors always may (spec 03, D3). */
     receptionPreTriageEnabled: boolean("reception_pre_triage_enabled").notNull().default(true),
+    /** Whether the waiting-room TV may display patient full names (LGPD opt-in, default off). */
+    tvShowFullNamesEnabled: boolean("tv_show_full_names_enabled").notNull().default(false),
+    /** Whether browser speech dictation is offered in clinical screens (LGPD opt-in, default off). */
+    voiceDictationEnabled: boolean("voice_dictation_enabled").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },

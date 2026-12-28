@@ -505,6 +505,13 @@
       "when": 1797475314262,
       "tag": "0071_drop_privacy_notice_listing",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798477662158,
+      "tag": "0072_clinic_lgpd_feature_flags",
+      "breakpoints": true
     }
   ]
 }

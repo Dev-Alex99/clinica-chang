@@ -2,8 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { FeatureFlagsProvider } from "@/components/layout/feature-flags";
 import { DEFAULT_IDLE_TIMEOUT_MS, InactivityLock } from "@/components/layout/inactivity-lock";
 import { SessionExpiredDialog } from "@/components/layout/session-expired-dialog";
 import { ActiveClinicProvider } from "@/components/layout/active-clinic";
@@ -56,6 +57,10 @@ export function AppShell({ actor, accountName, clinic, children }: AppShellProps
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const { confirm, confirmDialog } = useConfirm();
   const productTour = useProductTourHost(actor, clinic.clinicId);
+  const featureFlags = useMemo(
+    () => ({ voiceDictation: clinic.voiceDictationEnabled }),
+    [clinic.voiceDictationEnabled],
+  );
 
   const isClinician = hasAnyRole(actor, ["DOCTOR", "PSYCHOLOGIST"]);
   const council = councilLabel(actor);
@@ -93,79 +98,81 @@ export function AppShell({ actor, accountName, clinic, children }: AppShellProps
 
   return (
     <ActiveClinicProvider displayName={clinic.displayName}>
-      <div className="min-h-screen bg-neutral-50 text-neutral-900">
-        <a
-          href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-primary-600 focus:px-3.5 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-accent"
-        >
-          Pular para o conteúdo principal
-        </a>
-        <AppHeader
-          actor={actor}
-          accountName={accountName}
-          clinicName={clinic.displayName}
-          isLoggingOut={isLoggingOut}
-          onSearch={() => {
-            setIsSearchOpen(true);
-          }}
-          onChangePassword={() => {
-            setAccountDialog("password");
-          }}
-          onMfaSettings={() => {
-            setAccountDialog("mfa");
-          }}
-          onShortcuts={() => {
-            setIsHelpOpen(true);
-          }}
-          onReviewTour={productTour.review}
-          onLock={() => {
-            setIsScreenLocked(true);
-          }}
-          onLogout={() => {
-            void handleLogout();
-          }}
-        />
+      <FeatureFlagsProvider flags={featureFlags}>
+        <div className="min-h-screen bg-neutral-50 text-neutral-900">
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-primary-600 focus:px-3.5 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-accent"
+          >
+            Pular para o conteúdo principal
+          </a>
+          <AppHeader
+            actor={actor}
+            accountName={accountName}
+            clinicName={clinic.displayName}
+            isLoggingOut={isLoggingOut}
+            onSearch={() => {
+              setIsSearchOpen(true);
+            }}
+            onChangePassword={() => {
+              setAccountDialog("password");
+            }}
+            onMfaSettings={() => {
+              setAccountDialog("mfa");
+            }}
+            onShortcuts={() => {
+              setIsHelpOpen(true);
+            }}
+            onReviewTour={productTour.review}
+            onLock={() => {
+              setIsScreenLocked(true);
+            }}
+            onLogout={() => {
+              void handleLogout();
+            }}
+          />
 
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className="mx-auto max-w-[1600px] px-4 py-4 focus:outline-none sm:px-6"
-        >
-          {children}
-        </main>
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="mx-auto max-w-[1600px] px-4 py-4 focus:outline-none sm:px-6"
+          >
+            {children}
+          </main>
 
-        {confirmDialog}
-        {accountDialog === "password" && <ChangePasswordDialog onClose={closeAccountDialog} />}
-        {accountDialog === "mfa" && <MfaSettingsDialog onClose={closeAccountDialog} />}
+          {confirmDialog}
+          {accountDialog === "password" && <ChangePasswordDialog onClose={closeAccountDialog} />}
+          {accountDialog === "mfa" && <MfaSettingsDialog onClose={closeAccountDialog} />}
 
-        <ClinicContextChangedDialog
-          onReload={() => {
-            window.location.reload();
-          }}
-        />
+          <ClinicContextChangedDialog
+            onReload={() => {
+              window.location.reload();
+            }}
+          />
 
-        <SessionExpiredDialog
-          userId={actor.userId}
-          onLeave={() => {
-            void handleLogout();
-          }}
-        />
+          <SessionExpiredDialog
+            userId={actor.userId}
+            onLeave={() => {
+              void handleLogout();
+            }}
+          />
 
-        <InactivityLock
-          userId={actor.userId}
-          actorLabel={lockLabel.length > 0 ? lockLabel : "Equipe Clínica"}
-          idleTimeoutMs={DEFAULT_IDLE_TIMEOUT_MS}
-          isLocked={isScreenLocked}
-          onLockChange={setIsScreenLocked}
-        />
-        {productTour.node}
-        <ShortcutsHelp isOpen={isHelpOpen} onOpenChange={setIsHelpOpen} />
-        <PatientSearchPalette
-          audience={isClinician ? "CLINICIAN" : "RECEPTION"}
-          isOpen={isSearchOpen}
-          onOpenChange={setIsSearchOpen}
-        />
-      </div>
+          <InactivityLock
+            userId={actor.userId}
+            actorLabel={lockLabel.length > 0 ? lockLabel : "Equipe Clínica"}
+            idleTimeoutMs={DEFAULT_IDLE_TIMEOUT_MS}
+            isLocked={isScreenLocked}
+            onLockChange={setIsScreenLocked}
+          />
+          {productTour.node}
+          <ShortcutsHelp isOpen={isHelpOpen} onOpenChange={setIsHelpOpen} />
+          <PatientSearchPalette
+            audience={isClinician ? "CLINICIAN" : "RECEPTION"}
+            isOpen={isSearchOpen}
+            onOpenChange={setIsSearchOpen}
+          />
+        </div>
+      </FeatureFlagsProvider>
     </ActiveClinicProvider>
   );
 }

@@ -28,13 +28,11 @@ services:
       # Schema owner (clinica_chang_owner: BYPASSRLS, not a superuser): migrations, bootstrap and the
       # operator CLIs only; removed before the server starts. See docs/09 for existing instances.
       MIGRATION_DATABASE_URL: postgresql://clinica_chang_owner:${OWNER_DB_PASSWORD:?Defina OWNER_DB_PASSWORD (openssl rand -hex 32)}@db:5432/${POSTGRES_DB:-clinica_chang}
-      VOICE_DICTATION_ENABLED: ${VOICE_DICTATION_ENABLED:-false}
-      TV_SHOW_FULL_NAMES: ${TV_SHOW_FULL_NAMES:-false}
       PSYCHOLOGY_ENCRYPTION_KEY_ID: ${PSYCHOLOGY_ENCRYPTION_KEY_ID:-}
       PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS: ${PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS:-}
       PSYCHOLOGY_ENCRYPTION_KEY: ${PSYCHOLOGY_ENCRYPTION_KEY:?Defina PSYCHOLOGY_ENCRYPTION_KEY (openssl rand -hex 32)}
       MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?Defina MFA_ENCRYPTION_KEY (openssl rand -hex 32)}
-      # Clinic data (name, CNPJ, address...) lives in the database (clinics), edited in Configurações.
+      # Clinic data and LGPD opt-in flags (TV full names, voice dictation) live in `clinics` (Configurações).
       # First admin of clinic nº 1, created once on an empty database; all four are needed together.
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
       BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-}

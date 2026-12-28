@@ -1,8 +1,10 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { VoiceDictationButton } from "@/components/atendimento/clinical/voice-dictation-button";
 import { parseClinicId } from "@/db/clinic-id";
 import type { AuthActor, Role } from "@/lib/auth/roles";
+import type { ShellClinic } from "@/lib/client/clinic-context";
 import { registerUnsavedWork } from "@/lib/client/unsaved-changes";
 import { AppShell } from "./app-shell";
 
@@ -13,10 +15,11 @@ vi.mock("next/navigation", () => ({
   usePathname: () => navigation.pathname,
 }));
 
-const CLINIC = {
+const CLINIC: ShellClinic = {
   clinicId: parseClinicId("0193a1b2-0000-7000-8000-0000000000c1"),
   displayName: "Clínica Aurora",
   canSwitchClinic: false,
+  voiceDictationEnabled: false,
 };
 
 function actorWith(roles: readonly Role[]): AuthActor {
@@ -298,5 +301,52 @@ describe("AppShell inbox badge", () => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
     expect(countCalls()).toBe(before + 1);
+  });
+});
+
+describe("AppShell per-clinic voice dictation feature flag", () => {
+  class FakeSpeechRecognition {
+    lang = "";
+    continuous = false;
+    interimResults = false;
+    onresult = null;
+    onerror = null;
+    onend = null;
+    start() {}
+    stop() {}
+    abort() {}
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, "SpeechRecognition");
+  });
+
+  it("hides VoiceDictationButton when the clinic has voice dictation off, and shows it when enabled", () => {
+    Reflect.set(window, "SpeechRecognition", FakeSpeechRecognition);
+
+    const { rerender } = render(
+      <AppShell actor={actorWith(["DOCTOR"])} accountName="Ana Souza" clinic={CLINIC}>
+        <VoiceDictationButton onTranscript={() => {}} />
+      </AppShell>,
+    );
+    expect(screen.queryByRole("button", { name: "Ditar por voz" })).toBeNull();
+
+    rerender(
+      <AppShell
+        actor={actorWith(["DOCTOR"])}
+        accountName="Ana Souza"
+        clinic={{ ...CLINIC, voiceDictationEnabled: true }}
+      >
+        <VoiceDictationButton onTranscript={() => {}} />
+      </AppShell>,
+    );
+    expect(screen.getByRole("button", { name: "Ditar por voz" })).toBeDefined();
+  });
+
+  it("defaults voice dictation to disabled outside AppShell", () => {
+    Reflect.set(window, "SpeechRecognition", FakeSpeechRecognition);
+
+    render(<VoiceDictationButton onTranscript={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Ditar por voz" })).toBeNull();
   });
 });

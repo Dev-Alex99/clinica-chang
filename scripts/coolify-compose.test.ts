@@ -28,6 +28,12 @@ describe("docker-compose.coolify.yml", () => {
     expect(repositoryBindMounts(readFileSync(composeFile, "utf8"))).toEqual([]);
   });
 
+  it("does not pass the retired global LGPD flag env vars (moved to per-clinic settings)", () => {
+    const compose = readFileSync(composeFile, "utf8");
+    expect(compose).not.toMatch(/^\s*TV_SHOW_FULL_NAMES\s*:/m);
+    expect(compose).not.toMatch(/^\s*VOICE_DICTATION_ENABLED\s*:/m);
+  });
+
   it("detects both syntaxes of a relative bind mount", () => {
     const compose = [
       "    volumes:",

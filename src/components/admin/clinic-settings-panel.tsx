@@ -10,6 +10,7 @@ import { InlineAlert } from "@/components/ui/inline-alert";
 import { LoadingState } from "@/components/ui/loading-state";
 import { Panel } from "@/components/ui/panel";
 import { adminRequest } from "./admin-request";
+import { ClinicPrivacyFlagsPanel } from "./clinic-privacy-flags-panel";
 import { CLINIC_SETTINGS_SCOPE_NOTICE_PT } from "./clinic-settings-notices";
 
 const LOAD_ERROR = "Não foi possível carregar os dados da clínica.";
@@ -35,6 +36,8 @@ const clinicSettingsSchema = z.object({
   dpoPhone: z.string().nullable(),
   verificationPrefix: z.string(),
   receptionPreTriageEnabled: z.boolean(),
+  tvShowFullNamesEnabled: z.boolean(),
+  voiceDictationEnabled: z.boolean(),
   updatedAt: z.string(),
 });
 
@@ -43,7 +46,12 @@ const clinicSettingsResponseSchema = z.object({ settings: clinicSettingsSchema }
 type ClinicSettingsDto = z.infer<typeof clinicSettingsSchema>;
 type FormField = Exclude<
   keyof ClinicSettingsDto,
-  "clinicId" | "slug" | "updatedAt" | "receptionPreTriageEnabled"
+  | "clinicId"
+  | "slug"
+  | "updatedAt"
+  | "receptionPreTriageEnabled"
+  | "tvShowFullNamesEnabled"
+  | "voiceDictationEnabled"
 >;
 type FormValues = Record<FormField, string>;
 
@@ -257,6 +265,8 @@ export function ClinicSettingsPanel() {
   const [settings, setSettings] = useState<ClinicSettingsDto | null>(null);
   const [values, setValues] = useState<FormValues>(EMPTY_FORM);
   const [receptionPreTriageEnabled, setReceptionPreTriageEnabled] = useState(true);
+  const [tvShowFullNamesEnabled, setTvShowFullNamesEnabled] = useState(false);
+  const [voiceDictationEnabled, setVoiceDictationEnabled] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -268,6 +278,8 @@ export function ClinicSettingsPanel() {
     setSettings(next);
     setValues(toFormValues(next));
     setReceptionPreTriageEnabled(next.receptionPreTriageEnabled);
+    setTvShowFullNamesEnabled(next.tvShowFullNamesEnabled);
+    setVoiceDictationEnabled(next.voiceDictationEnabled);
   }, []);
 
   useEffect(() => {
@@ -297,7 +309,15 @@ export function ClinicSettingsPanel() {
       "/api/v1/admin/settings",
       clinicSettingsResponseSchema,
       "Não foi possível salvar os dados da clínica.",
-      { method: "PATCH", body: { ...toRequestBody(values), receptionPreTriageEnabled } },
+      {
+        method: "PATCH",
+        body: {
+          ...toRequestBody(values),
+          receptionPreTriageEnabled,
+          tvShowFullNamesEnabled,
+          voiceDictationEnabled,
+        },
+      },
     );
     setIsSaving(false);
     if (!result.ok) {
@@ -410,6 +430,13 @@ export function ClinicSettingsPanel() {
           O médico sempre pode registrar a triagem. Não se aplica a atendimentos de Psicologia.
         </p>
       </Panel>
+
+      <ClinicPrivacyFlagsPanel
+        tvShowFullNamesEnabled={tvShowFullNamesEnabled}
+        onTvShowFullNamesChange={setTvShowFullNamesEnabled}
+        voiceDictationEnabled={voiceDictationEnabled}
+        onVoiceDictationChange={setVoiceDictationEnabled}
+      />
 
       <div className="flex flex-col gap-3">
         {feedback === null ? null : <InlineAlert tone="success">{feedback}</InlineAlert>}

@@ -200,6 +200,33 @@ describe("identity across clinics: login, active clinic and the request seam", (
     expect(canAccessResource(inB.actor, "patients", "create")).toBe(true);
   });
 
+  it("populates shellClinic.voiceDictationEnabled from the active clinic only", async () => {
+    const account = await doctorInAAndSecretaryInB();
+    const token = await signedInToken(account);
+
+    await selectActiveClinic(token, clinicA.clinicId, clientMeta, databases.app);
+    const defaultA = await requireTenantContext(apiRequest(token), databases.app);
+    expect(defaultA.ok && defaultA.shellClinic.voiceDictationEnabled).toBe(false);
+
+    await databases.owner
+      .update(clinics)
+      .set({ voiceDictationEnabled: true })
+      .where(eq(clinics.id, clinicA.clinicId));
+    try {
+      const enabledA = await requireTenantContext(apiRequest(token), databases.app);
+      expect(enabledA.ok && enabledA.shellClinic.voiceDictationEnabled).toBe(true);
+
+      await selectActiveClinic(token, clinicB.clinicId, clientMeta, databases.app);
+      const stillOffB = await requireTenantContext(apiRequest(token), databases.app);
+      expect(stillOffB.ok && stillOffB.shellClinic.voiceDictationEnabled).toBe(false);
+    } finally {
+      await databases.owner
+        .update(clinics)
+        .set({ voiceDictationEnabled: false })
+        .where(eq(clinics.id, clinicA.clinicId));
+    }
+  });
+
   it("refuses to activate a clinic the user does not belong to, and keeps the session as it was", async () => {
     const account = await createAccount();
     await clinicA.fixtures.member(account.id, { roles: ["SECRETARY"] });

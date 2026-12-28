@@ -24,6 +24,8 @@ const SETTINGS = {
   dpoPhone: null,
   verificationPrefix: "CC",
   receptionPreTriageEnabled: true,
+  tvShowFullNamesEnabled: false,
+  voiceDictationEnabled: false,
   updatedAt: "2026-12-10T12:00:00.000Z",
 };
 
@@ -55,7 +57,26 @@ function stubSettingsApi(): { readonly patches: unknown[] } {
         ),
       );
     }
-    current = { ...current, addressNumber: "12", updatedAt: "2026-12-10T13:00:00.000Z" };
+    const boolField = (key: string, fallback: boolean): boolean => {
+      if (typeof body === "object" && body !== null && key in body) {
+        const value: unknown = Reflect.get(body, key);
+        if (typeof value === "boolean") {
+          return value;
+        }
+      }
+      return fallback;
+    };
+    current = {
+      ...current,
+      addressNumber: "12",
+      receptionPreTriageEnabled: boolField(
+        "receptionPreTriageEnabled",
+        current.receptionPreTriageEnabled,
+      ),
+      tvShowFullNamesEnabled: boolField("tvShowFullNamesEnabled", current.tvShowFullNamesEnabled),
+      voiceDictationEnabled: boolField("voiceDictationEnabled", current.voiceDictationEnabled),
+      updatedAt: "2026-12-10T13:00:00.000Z",
+    };
     return Promise.resolve(Response.json({ settings: current }));
   });
   return { patches };
@@ -100,6 +121,38 @@ describe("ClinicSettingsPanel", () => {
 
     await screen.findByText("Dados atualizados — os novos PDFs já usarão estas informações.");
     expect(api.patches).toEqual([expect.objectContaining({ receptionPreTriageEnabled: false })]);
+  });
+
+  it("shows LGPD risk notices when enabling TV full names and voice dictation and saves both flags", async () => {
+    const api = stubSettingsApi();
+    const user = userEvent.setup();
+    render(<ClinicSettingsPanel />);
+
+    const tvToggle = await screen.findByRole("checkbox", {
+      name: "Exibir nome completo na TV da recepção",
+    });
+    const voiceToggle = screen.getByRole("checkbox", {
+      name: "Habilitar ditado por voz no atendimento",
+    });
+    expect(tvToggle).toHaveProperty("checked", false);
+    expect(voiceToggle).toHaveProperty("checked", false);
+    expect(screen.queryByText("Risco de exposição na sala de espera (LGPD)")).toBeNull();
+    expect(screen.queryByText("Processamento de áudio pelo navegador (LGPD)")).toBeNull();
+
+    await user.click(tvToggle);
+    expect(screen.getByText("Risco de exposição na sala de espera (LGPD)")).toBeDefined();
+
+    await user.click(voiceToggle);
+    expect(screen.getByText("Processamento de áudio pelo navegador (LGPD)")).toBeDefined();
+
+    await user.click(screen.getByRole("button", { name: "Salvar dados da clínica" }));
+    await screen.findByText("Dados atualizados — os novos PDFs já usarão estas informações.");
+    expect(api.patches).toEqual([
+      expect.objectContaining({
+        tvShowFullNamesEnabled: true,
+        voiceDictationEnabled: true,
+      }),
+    ]);
   });
 
   it("edits the encarregado (DPO) and links the clinic's privacy notice", async () => {

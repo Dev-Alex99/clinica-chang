@@ -1,5 +1,5 @@
 import { and, desc, eq, gte, inArray, isNotNull, lte } from "drizzle-orm";
-import { encounters, patients, rooms } from "@/db/schema";
+import { clinics, encounters, patients, rooms } from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { hasAnyRole } from "@/lib/auth/roles";
@@ -121,8 +121,14 @@ async function queryPainelCalls(tx: TenantTx, now: Date): Promise<PainelCallsPay
     .orderBy(desc(encounters.calledAt))
     .limit(PAINEL_MAX_CALLS);
 
+  const [clinicRow] = await tx
+    .select({ tvShowFullNamesEnabled: clinics.tvShowFullNamesEnabled })
+    .from(clinics)
+    .where(eq(clinics.id, tx.__tenant))
+    .limit(1);
+
   // A waiting-room screen is public: full names require an explicit clinic decision (LGPD).
-  const fullNamesAllowed = process.env.TV_SHOW_FULL_NAMES === "true";
+  const fullNamesAllowed = clinicRow?.tvShowFullNamesEnabled ?? false;
   const items: PainelCallItem[] = [];
   for (const row of rows) {
     if (row.calledAt === null || !isPainelCallStatus(row.status)) {

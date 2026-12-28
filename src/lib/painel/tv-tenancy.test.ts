@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { clinics, encounters } from "@/db/schema";
+import { clinics, encounters, patients } from "@/db/schema";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
@@ -121,6 +121,62 @@ describe("waiting-room TVs per clinic (clinica_chang_test)", () => {
     const shown = [calls.currentCall, ...calls.recentCalls].map((call) => call?.id);
     expect(shown).toContain(graphB.encounterId);
     expect(shown).not.toContain(graphA.encounterId);
+  });
+
+  it("honors tvShowFullNamesEnabled per clinic (default false, ignores global env var)", async () => {
+    const previousEnv = process.env.TV_SHOW_FULL_NAMES;
+    process.env.TV_SHOW_FULL_NAMES = "true";
+    try {
+      const [patientA] = await databases.owner
+        .select({ fullName: patients.fullName })
+        .from(patients)
+        .where(eq(patients.id, graphA.patientId))
+        .limit(1);
+      if (patientA === undefined) {
+        throw new Error("Expected patient for clinic A");
+      }
+
+      const defaultA = await getPainelCalls(clinicA.scope, secretaryA);
+      expect(defaultA.fullNamesAllowed).toBe(false);
+      expect(defaultA.currentCall?.fullDisplayName).toBe(defaultA.currentCall?.privacyDisplayName);
+
+      const pairingA = await requestTvPairing(databases.app);
+      await pairTvDeviceByCode(clinicA.scope, secretaryA, {
+        code: pairingA.pairingCodeFormatted,
+      });
+      const tvA = await pairedDevice(pairingA.rawToken);
+
+      await databases.owner
+        .update(clinics)
+        .set({ tvShowFullNamesEnabled: true })
+        .where(eq(clinics.id, clinicA.clinicId));
+
+      try {
+        const staffA = await getPainelCalls(clinicA.scope, secretaryA);
+        expect(staffA.fullNamesAllowed).toBe(true);
+        expect(staffA.currentCall?.fullDisplayName).toBe(patientA.fullName.trim());
+
+        const tvCallsA = await getPainelCallsForTvDevice(tvA);
+        expect(tvCallsA.fullNamesAllowed).toBe(true);
+        expect(tvCallsA.currentCall?.fullDisplayName).toBe(patientA.fullName.trim());
+
+        // Enabling on clinic A never affects clinic B.
+        const staffB = await getPainelCalls(clinicB.scope, secretaryB);
+        expect(staffB.fullNamesAllowed).toBe(false);
+        expect(staffB.currentCall?.fullDisplayName).toBe(staffB.currentCall?.privacyDisplayName);
+      } finally {
+        await databases.owner
+          .update(clinics)
+          .set({ tvShowFullNamesEnabled: false })
+          .where(eq(clinics.id, clinicA.clinicId));
+      }
+    } finally {
+      if (previousEnv === undefined) {
+        delete process.env.TV_SHOW_FULL_NAMES;
+      } else {
+        process.env.TV_SHOW_FULL_NAMES = previousEnv;
+      }
+    }
   });
 
   it("stops resolving the TV of a suspended clinic", async () => {

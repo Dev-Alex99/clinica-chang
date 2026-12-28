@@ -87,6 +87,8 @@ Una fila por clínica de la plataforma. Tabla global (sin `clinic_id`); su propi
 | `status` | `clinic_status` | `NOT NULL DEFAULT 'ACTIVE'` | `ACTIVE` o `SUSPENDED` |
 | `timezone` | `VARCHAR(64)` | `NOT NULL DEFAULT 'America/Bahia'` | Reservado; la lógica sigue usando `APP_TIMEZONE` |
 | `reception_pre_triage_enabled` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | La recepción puede registrar la pré-triagem (spec 03, D3). Se cambia en Configurações; la RBAC lo lee como `preTriageEnabledForReception` |
+| `tv_show_full_names_enabled` | `BOOLEAN` | `NOT NULL DEFAULT FALSE` | Opt-in LGPD por clínica (migración `0072`): permite mostrar nombres completos en la TV de recepción (por defecto solo iniciales «Maria C.»). Editado en Configurações con auditoría |
+| `voice_dictation_enabled` | `BOOLEAN` | `NOT NULL DEFAULT FALSE` | Opt-in LGPD por clínica (migración `0072`): habilita el dictado por voz del navegador en el atendimento. Editado en Configurações con auditoría |
 | `dpo_name` / `dpo_email` / `dpo_phone` | `VARCHAR(160)` / `VARCHAR(160)` / `VARCHAR(40)` | `NULL` | Encarregado de dados (LGPD art. 41), editado en Configurações (migración `0070`). El Aviso de Privacidad público los muestra; si los tres están vacíos muestra el contacto de la clínica, nunca un marcador |
 | `created_at` / `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Auditoría temporal |
 

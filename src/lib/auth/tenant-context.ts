@@ -1,9 +1,11 @@
+import { eq } from "drizzle-orm";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import type { PlatformDb } from "@/db";
 import type { ClinicId } from "@/db/clinic-id";
+import { clinics } from "@/db/schema";
 import { createTenantScope } from "@/db/tenant-scope";
 import type { TenantScope } from "@/db/tenant-scope";
 import type { ClinicMembership } from "@/lib/auth/clinic-membership";
@@ -47,12 +49,14 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 function shellClinicOf(
   clinic: ClinicMembership,
-  clinics: readonly ClinicMembership[],
+  memberships: readonly ClinicMembership[],
+  voiceDictationEnabled: boolean,
 ): ShellClinic {
   return {
     clinicId: clinic.clinicId,
     displayName: clinic.displayName,
-    canSwitchClinic: clinics.length > 1,
+    canSwitchClinic: memberships.length > 1,
+    voiceDictationEnabled,
   };
 }
 
@@ -80,13 +84,25 @@ export async function resolveTenantContext(
   if (request.isMutation && request.clinicIdHeader?.toLowerCase() !== clinicId) {
     return { kind: "CLINIC_CONTEXT_CHANGED" };
   }
+  const scope = createTenantScope(clinicId, db);
+  const [clinicRow] = await scope.run((tx) =>
+    tx
+      .select({ voiceDictationEnabled: clinics.voiceDictationEnabled })
+      .from(clinics)
+      .where(eq(clinics.id, clinicId))
+      .limit(1),
+  );
   return {
     kind: "ACTIVE",
     context: {
       actor: session.actor,
       clinicId,
-      scope: createTenantScope(clinicId, db),
-      shellClinic: shellClinicOf(session.clinic, session.clinics),
+      scope,
+      shellClinic: shellClinicOf(
+        session.clinic,
+        session.clinics,
+        clinicRow?.voiceDictationEnabled ?? false,
+      ),
       accountName: session.identity.fullName,
     },
   };

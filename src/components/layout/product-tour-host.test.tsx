@@ -18,6 +18,7 @@ const CLINIC = {
   clinicId: parseClinicId("0193a1b2-0000-7000-8000-0000000000c1"),
   displayName: "Clínica Aurora",
   canSwitchClinic: false,
+  voiceDictationEnabled: false,
 };
 
 const DOCTOR: AuthActor = {

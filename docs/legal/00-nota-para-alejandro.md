@@ -36,7 +36,7 @@
 4. **Encarregados**: el de CuraDesk (puedes ser tú; Res. CD/ANPD 18/2024 exige acto formal de designación y publicar identidad y contacto) y el de Clínica Chang (decisión de la clínica; puede ser la Dra. Adalfa o un DPO externo).
 5. **Plazos y números**: aviso al controlador de incidentes (propuesto 24 h), preaviso de suboperadores (30 días), modo solo lectura tras el fin del contrato (90 días), plazo de entrega de la exportación (30 días), ciclo de expiración de backups tras la rescisión (choca con la retención de 20 años configurada en el bucket: hay que decidir si el bucket es por clínica).
 6. **Foro** (Salvador/BA u otro), precios y límite de responsabilidad (van en el contrato comercial, no en estos documentos).
-7. **Configuración de la TV** (`TV_SHOW_FULL_NAMES`) y del **dictado por voz** (`VOICE_DICTATION_ENABLED`): hoy son variables de entorno **globales**, no por clínica; el DPA dice que la clínica decide. Mantenerlas en `false` para el piloto.
+7. **Configuración de la TV** y del **dictado por voz**: movidos a ajustes por clínica en `clinics` (`tv_show_full_names_enabled` y `voice_dictation_enabled`, `false` por defecto, migración `0072`, implementados el 2026-12-28 en el ticket 10), editables en Configurações con aviso de riesgo LGPD y auditoría. Mantenerlos desactivados para el piloto.
 
 ## 4. Qué debe revisar el abogado
 
@@ -49,7 +49,7 @@
 - Cláusulas de responsabilidad, CDC (si la clínica pequeña se considera consumidora) y art. 42 LGPD.
 - Si hace falta **RIPD** (relatório de impacto, art. 38) antes del piloto: con datos de salud y psicología, es muy recomendable.
 
-## 5. Tickets propuestos (1–4 implementados; el resto, pendientes)
+## 5. Tickets propuestos (1–4 y 10 implementados; el resto, pendientes)
 
 1. **Ciencia + consentimientos persistidos en el pre-cadastro.** Sustituir la casilla `lgpdConsent` por la Parte A (ciencia, con enlace al aviso) y la Parte B (opcionales, desmarcados). Nueva tabla `patient_privacy_acknowledgements` / `patient_consents` (tipo, versión del texto, `granted`/`revoked`, `granted_at`, canal, actor, IP), append-only y con auditoría. Ajustar textos en `onboarding-form.tsx`, `onboarding-model.ts`, `onboarding-service.ts`. **Implementado 2026-12-16, commit b9c17eb**: tabla única `patient_privacy_records` (migración `0070`, `docs/06`), versión de texto `0.1-2026-12-16`; los pacientes anteriores quedan "Sem registro".
 2. **Ciencia y consentimientos en el cadastro de recepción** (ficha del paciente): mismos registros con actor = secretaria; mostrar el estado de cada consentimiento en la ficha y permitir revocar. **Implementado 2026-12-16, commit b9c17eb**: botón "Privacidade" en Recepção › Pacientes; revocar añade una fila, nunca edita.
@@ -60,7 +60,7 @@
 7. **Exportación completa por clínica** (CLI de operador): volcado de las filas de una clínica, PDFs, anexos, TCLEs y auditoría; psicología descifrada solo hacia el psicólogo titular o cifrada con la clave aparte. Requisito de la cláusula 10 del DPA. Y su contraparte: **borrado verificable de una clínica** con declaración.
 8. **Backups**: activar la réplica externa (ya obligatoria según `docs/11`) en un destino en Brasil o con cláusulas ANPD; **cifrar también las copias locales**; decidir bucket/prefijo por clínica para poder cumplir la devolución y el borrado.
 9. **Cifrado del disco del VPS** (o al menos de los volúmenes de PostgreSQL y anexos) y documentar quién tiene acceso root.
-10. **Flags por clínica**: mover `TV_SHOW_FULL_NAMES` y `VOICE_DICTATION_ENABLED` a ajustes por clínica, auditados, con aviso del riesgo al activarlos.
+10. **Flags por clínica**: mover `TV_SHOW_FULL_NAMES` y `VOICE_DICTATION_ENABLED` a ajustes por clínica, auditados, con aviso del riesgo al activarlos. **Implementado 2026-12-28**: columnas `tv_show_full_names_enabled` y `voice_dictation_enabled` (`DEFAULT false`, migración `0072`) en `clinics`, toggles con avisos de riesgo LGPD en Configurações, auditoría `CLINIC_SETTINGS_UPDATED` con cambios de bandera sin PII, `painel-service` leyendo la clínica activa y `FeatureFlagsProvider` movido a `AppShell`; variables globales retiradas de `.env.example` y `docker-compose.coolify.yml`.
 11. **Plan de respuesta a incidentes** en `docs/` (runbook: detección, contención, aviso al controlador en 24 h, plantilla de comunicación ANPD/titulares, registro de 5 años).
 12. **Registro de operaciones (art. 37) y RIPD** del CuraDesk como documentos en `docs/legal/`.
 13. **Política de retención de `audit_logs` y de registros de acceso** a enlaces públicos (hoy no hay plazo definido).

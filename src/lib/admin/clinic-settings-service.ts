@@ -121,6 +121,10 @@ export const updateClinicSettingsSchema = z.object({
     .pipe(z.string().regex(/^[A-Z]{2,4}$/, "O prefixo de verificação deve ter de 2 a 4 letras.")),
   /** Reception may record pre-triage (docs/03, spec 03 D3). Omitted, the saved value stays. */
   receptionPreTriageEnabled: z.boolean().optional(),
+  /** Waiting-room TV may display patient full names (LGPD opt-in). Omitted, the saved value stays. */
+  tvShowFullNamesEnabled: z.boolean().optional(),
+  /** Browser speech recognition dictation in clinical screens (LGPD opt-in). Omitted, the saved value stays. */
+  voiceDictationEnabled: z.boolean().optional(),
 });
 
 export type UpdateClinicSettingsInput = z.input<typeof updateClinicSettingsSchema>;
@@ -148,6 +152,8 @@ export interface ClinicSettings {
   readonly dpoPhone: string | null;
   readonly verificationPrefix: string;
   readonly receptionPreTriageEnabled: boolean;
+  readonly tvShowFullNamesEnabled: boolean;
+  readonly voiceDictationEnabled: boolean;
   readonly updatedAt: Date;
 }
 
@@ -185,6 +191,8 @@ function toClinicSettings(row: Clinic): ClinicSettings {
     dpoPhone: row.dpoPhone,
     verificationPrefix: row.verificationPrefix,
     receptionPreTriageEnabled: row.receptionPreTriageEnabled,
+    tvShowFullNamesEnabled: row.tvShowFullNamesEnabled,
+    voiceDictationEnabled: row.voiceDictationEnabled,
     updatedAt: row.updatedAt,
   };
 }
@@ -258,6 +266,19 @@ export async function updateClinicSettings(
 
   try {
     return await scope.run(async (tx) => {
+      const [previous] = await tx
+        .select({
+          tvShowFullNamesEnabled: clinics.tvShowFullNamesEnabled,
+          voiceDictationEnabled: clinics.voiceDictationEnabled,
+        })
+        .from(clinics)
+        .where(eq(clinics.id, scope.clinicId))
+        .for("update")
+        .limit(1);
+      if (previous === undefined) {
+        throw new Error("The clinic of the current scope does not exist");
+      }
+
       const [saved] = await tx
         .update(clinics)
         .set({ ...parsed, updatedAt: new Date() })
@@ -281,6 +302,24 @@ export async function updateClinicSettings(
         "dpoEmail",
         "dpoPhone",
       ] as const;
+      const privacyFlags = {
+        tvShowFullNamesEnabled: saved.tvShowFullNamesEnabled,
+        voiceDictationEnabled: saved.voiceDictationEnabled,
+      };
+      const privacyFlagChanges: Record<string, { readonly from: boolean; readonly to: boolean }> =
+        {};
+      if (previous.tvShowFullNamesEnabled !== saved.tvShowFullNamesEnabled) {
+        privacyFlagChanges.tvShowFullNamesEnabled = {
+          from: previous.tvShowFullNamesEnabled,
+          to: saved.tvShowFullNamesEnabled,
+        };
+      }
+      if (previous.voiceDictationEnabled !== saved.voiceDictationEnabled) {
+        privacyFlagChanges.voiceDictationEnabled = {
+          from: previous.voiceDictationEnabled,
+          to: saved.voiceDictationEnabled,
+        };
+      }
       await recordAuditEvent(tx, {
         actorId: actor.userId,
         actorRole: resolveActorRole(actor),
@@ -301,7 +340,11 @@ export async function updateClinicSettings(
             ...(parsed.receptionPreTriageEnabled === undefined
               ? []
               : ["receptionPreTriageEnabled"]),
+            ...(parsed.tvShowFullNamesEnabled === undefined ? [] : ["tvShowFullNamesEnabled"]),
+            ...(parsed.voiceDictationEnabled === undefined ? [] : ["voiceDictationEnabled"]),
           ],
+          privacyFlags,
+          ...(Object.keys(privacyFlagChanges).length > 0 ? { privacyFlagChanges } : {}),
         },
       });
 

@@ -69,8 +69,6 @@ openssl rand -hex 32
 | `RECONCILE_ORPHANS_APPLY` | No | `false` (por defecto) | Controla la reconciliación diaria de objetos huérfanos (documentos y adjuntos) en el servicio `backup`. Por defecto (`false`) solo emite un informe en los logs; con `true` borra los objetos huérfanos con más de 60 minutos justo después de cada respaldo correcto |
 | `CANONICAL_HOST` | Recomendada | `app.curadesk.com.br` | Único host en el que responde la plataforma (sin `https://`, puerto ni barra). Cualquier otro host que Coolify enrute al contenedor recibe un `308` al mismo path y query en `https://<CANONICAL_HOST>`, salvo `/api/health`. Vacío: no redirige (ver sección 4) |
 | `PLATFORM_PRIVACY_EMAIL` | No | `privacidade@curadesk.com.br` (por defecto) | Contacto de privacidad de la plataforma como operadora, mostrado en `/privacidade`. El buzón debe existir y leerse |
-| `VOICE_DICTATION_ENABLED` | No | `false` | Activa el dictado por voz. En Chrome el audio se envía a Google: requiere decisión e información LGPD |
-| `TV_SHOW_FULL_NAMES` | No | `false` | Permite mostrar nombres completos en la TV de la sala (por defecto «Maria C.») |
 | `PSYCHOLOGY_ENCRYPTION_KEY_ID` / `PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS` | No | `env-v2` / `env-v1:<clave anterior>` | Solo para rotar la clave de psicología |
 | `APP_TIMEZONE` | No | `America/Bahia` | Zona horaria clínica para UI y PDFs (la DB usa UTC) |
 | `BOOTSTRAP_ADMIN_EMAIL` | Con `BOOTSTRAP_ADMIN_PASSWORD` | `admin@ejemplo.com.br` | Correo del administrador inicial de la clínica nº 1 creado por `docker/bootstrap.mjs`. Debe ser el e-mail completo: no hay dominio por defecto y un nombre sin `@` detiene el arranque |
@@ -79,7 +77,7 @@ openssl rand -hex 32
 | `BOOTSTRAP_ADMIN_SIGNATURE_TITLE` | No | `Dra. Nome Sobrenome` | Firma impresa en los PDF; por defecto, el nombre |
 | `BOOTSTRAP_ADMIN_PASSWORD` | Recomendada (1er despliegue) | `<mínimo 10 caracteres>` | Contraseña inicial para crear el usuario administrador con perfiles `ADMIN` + `DOCTOR` en la clínica nº 1 si aún no existe ningún administrador (idempotente; nunca se imprime en logs). Sin el correo, el nombre y el CRM el bootstrap falla |
 
-> Los datos de la clínica (nombre, CNPJ, CNES, dirección, teléfono, correo) ya no son variables de entorno: viven en la tabla `clinics` y se editan en Configurações. Las antiguas `CLINIC_*` se ignoran desde el *contract* de la spec 02.
+> Los datos de la clínica (nombre, CNPJ, CNES, dirección, teléfono, correo) y las banderas opcionales de privacidad LGPD (nombres completos en la TV de recepción y dictado por voz en el atendimento, ambas en `false` por defecto) ya no son variables de entorno: viven en la tabla `clinics` y se editan por clínica en Configurações con auditoría. Las antiguas `CLINIC_*`, `TV_SHOW_FULL_NAMES` y `VOICE_DICTATION_ENABLED` se ignoran.
 
 > `docker-compose.coolify.yml` construye dos conexiones al host interno `db:5432`: `MIGRATION_DATABASE_URL` (rol `clinica_chang_owner`: migraciones, bootstrap y las CLI de operador de la sección 6) y `DATABASE_URL` (rol `clinica_chang_app`). El arranque elimina las credenciales del propietario antes de iniciar el servidor web. El contenedor `app` nunca recibe las credenciales del superusuario.
 >

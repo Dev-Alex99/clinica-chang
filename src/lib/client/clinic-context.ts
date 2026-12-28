@@ -6,6 +6,8 @@ export interface ShellClinic {
   readonly clinicId: ClinicId;
   readonly displayName: string;
   readonly canSwitchClinic: boolean;
+  /** Clinic-level LGPD opt-in for browser speech recognition dictation in clinical screens. */
+  readonly voiceDictationEnabled: boolean;
 }
 
 /**

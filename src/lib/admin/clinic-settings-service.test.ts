@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { auditLogs } from "@/db/schema";
 import { AuthorizationError } from "@/lib/auth/rbac";
@@ -242,6 +242,87 @@ describe("clinic settings: each clinic edits only its own legal and contact data
       clientMeta,
     );
     expect(enabled.receptionPreTriageEnabled).toBe(true);
+  });
+
+  it("toggles per-clinic LGPD flags (default false), isolates clinics, and audits changes without PII", async () => {
+    const prefix = (await getClinicSettings(clinicA.scope, adminA)).verificationPrefix;
+    const initialA = await getClinicSettings(clinicA.scope, adminA);
+    expect(initialA.tvShowFullNamesEnabled).toBe(false);
+    expect(initialA.voiceDictationEnabled).toBe(false);
+
+    const enabled = await updateClinicSettings(
+      clinicA.scope,
+      adminA,
+      settingsInput({
+        verificationPrefix: prefix,
+        tvShowFullNamesEnabled: true,
+        voiceDictationEnabled: true,
+      }),
+      clientMeta,
+    );
+    expect(enabled.tvShowFullNamesEnabled).toBe(true);
+    expect(enabled.voiceDictationEnabled).toBe(true);
+
+    // Omitting both flags keeps the saved values on clinic A and leaves clinic B untouched.
+    const kept = await updateClinicSettings(
+      clinicA.scope,
+      adminA,
+      settingsInput({ verificationPrefix: prefix }),
+      clientMeta,
+    );
+    expect(kept.tvShowFullNamesEnabled).toBe(true);
+    expect(kept.voiceDictationEnabled).toBe(true);
+
+    const settingsB = await getClinicSettings(clinicB.scope, adminB);
+    expect(settingsB.tvShowFullNamesEnabled).toBe(false);
+    expect(settingsB.voiceDictationEnabled).toBe(false);
+
+    const disabled = await updateClinicSettings(
+      clinicA.scope,
+      adminA,
+      settingsInput({
+        verificationPrefix: prefix,
+        tvShowFullNamesEnabled: false,
+        voiceDictationEnabled: false,
+      }),
+      clientMeta,
+    );
+    expect(disabled.tvShowFullNamesEnabled).toBe(false);
+    expect(disabled.voiceDictationEnabled).toBe(false);
+
+    const auditRows = await clinicA.scope.run((tx) =>
+      tx
+        .select({ metadata: auditLogs.metadata })
+        .from(auditLogs)
+        .where(
+          and(
+            eq(auditLogs.actorId, adminA.userId),
+            eq(auditLogs.action, "CLINIC_SETTINGS_UPDATED"),
+          ),
+        )
+        .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
+        .limit(3),
+    );
+    const [disableAudit, keepAudit, enableAudit] = auditRows;
+    expect(enableAudit?.metadata).toMatchObject({
+      updatedFields: expect.arrayContaining(["tvShowFullNamesEnabled", "voiceDictationEnabled"]),
+      privacyFlags: { tvShowFullNamesEnabled: true, voiceDictationEnabled: true },
+      privacyFlagChanges: {
+        tvShowFullNamesEnabled: { from: false, to: true },
+        voiceDictationEnabled: { from: false, to: true },
+      },
+    });
+    expect(keepAudit?.metadata).toMatchObject({
+      privacyFlags: { tvShowFullNamesEnabled: true, voiceDictationEnabled: true },
+    });
+    expect(keepAudit?.metadata).not.toHaveProperty("privacyFlagChanges");
+    expect(disableAudit?.metadata).toMatchObject({
+      privacyFlags: { tvShowFullNamesEnabled: false, voiceDictationEnabled: false },
+      privacyFlagChanges: {
+        tvShowFullNamesEnabled: { from: true, to: false },
+        voiceDictationEnabled: { from: true, to: false },
+      },
+    });
   });
 
   it("lets the reception read but not edit, and keeps doctors out", async () => {
