@@ -17,6 +17,7 @@ import {
 import type { MfaDependencies } from "@/lib/auth/mfa/mfa-service";
 import { isMfaRequired } from "@/lib/auth/mfa/mfa-policy";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
+import { hasAcceptedPlatformTerms } from "@/lib/auth/platform-terms";
 import type { Role } from "@/lib/auth/roles";
 import {
   createSession,
@@ -103,6 +104,8 @@ export type PasswordLoginOutcome =
       readonly clinic: ClinicMembership | null;
       readonly clinics: readonly ClinicMembership[];
       readonly mustChangePassword: boolean;
+      /** The account has not yet accepted the current Platform Terms of Use version. */
+      readonly termsAcceptanceRequired: boolean;
       /** The role requires MFA and none is enrolled: only the enrollment flow accepts this session. */
       readonly mfaSetupRequired: boolean;
       /** Set when this login asked to remember the browser: the cookie to store. */
@@ -359,6 +362,7 @@ export async function loginWithPassword(
   }
 
   const roles = profile?.roles ?? [];
+  const termsAcceptanceRequired = !(await hasAcceptedPlatformTerms(db, userRow.id));
   const mfaSetupRequired = !userRow.mfaEnabled && isMfaRequired(userRow, roles);
   const openSession = async (
     tx: PlatformTx,
@@ -426,6 +430,7 @@ export async function loginWithPassword(
     kind: "SUCCESS",
     session,
     mustChangePassword: userRow.mustChangePassword,
+    termsAcceptanceRequired,
     mfaSetupRequired,
     rememberedDevice: device,
     clinic: activeClinic,

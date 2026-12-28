@@ -10,6 +10,7 @@ import {
   specialties,
   userMfaRecoveryCodes,
   userRoles,
+  userTermsAcceptances,
   users,
 } from "@/db/schema";
 import { createTenantScope } from "@/db/tenant-scope";
@@ -25,6 +26,7 @@ import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { encryptMfaSecret } from "@/lib/auth/mfa/secret-crypto";
 import { decodeBase32 } from "@/lib/auth/mfa/totp";
 import { hashPassword } from "@/lib/auth/password";
+import { CURRENT_PLATFORM_TERMS_VERSION } from "@/lib/privacy/platform-terms-content";
 import {
   assertTenantContractApplied,
   ClinicProvisioningError,
@@ -252,6 +254,12 @@ async function upsertRehearsalAccount(
     .insert(userRoles)
     .values({ userId, role })
     .onConflictDoNothing({ target: [userRoles.clinicId, userRoles.userId, userRoles.role] });
+  await tx
+    .insert(userTermsAcceptances)
+    .values({ userId, termsVersion: CURRENT_PLATFORM_TERMS_VERSION })
+    .onConflictDoNothing({
+      target: [userTermsAcceptances.userId, userTermsAcceptances.termsVersion],
+    });
   await saveClinicianProfile(tx, role, userId);
   const kind = existingId === null ? "CREATED" : "UPDATED";
   await recordAuditEvent(tx, {

@@ -1,11 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auditLogs, users } from "@/db/schema";
+import { auditLogs, userTermsAcceptances, users } from "@/db/schema";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor, Role } from "@/lib/auth/roles";
 import { createSession } from "@/lib/auth/session";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { CURRENT_PLATFORM_TERMS_VERSION } from "@/lib/privacy/platform-terms-content";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { acceptClinicInvitation } from "./invitation-acceptance";
@@ -134,6 +135,12 @@ describe("pending invitations: list and revoke (clinica_chang_app)", () => {
       .update(users)
       .set({ mustChangePassword: false })
       .where(eq(users.id, account?.id ?? ""));
+    await databases.owner
+      .insert(userTermsAcceptances)
+      .values({ userId: account?.id ?? "", termsVersion: CURRENT_PLATFORM_TERMS_VERSION })
+      .onConflictDoNothing({
+        target: [userTermsAcceptances.userId, userTermsAcceptances.termsVersion],
+      });
     const session = await createSession(account?.id ?? "", null, null, databases.app);
     const outcome = await acceptClinicInvitation(
       session.token,

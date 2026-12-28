@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { TERMS_ACCEPTANCE_REQUIRED_MESSAGE } from "@/lib/auth/platform-terms";
 import {
   extractRequestClientMetadata,
   selectActiveClinic,
@@ -38,6 +39,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         return respond(
           { error: { code: "UNAUTHORIZED", message: "Autenticação necessária." } },
           401,
+        );
+      case "TERMS_ACCEPTANCE_REQUIRED":
+        return respond(
+          {
+            error: {
+              code: "TERMS_ACCEPTANCE_REQUIRED",
+              message: TERMS_ACCEPTANCE_REQUIRED_MESSAGE,
+            },
+          },
+          403,
         );
       case "CLINIC_NOT_AVAILABLE":
         return respond(

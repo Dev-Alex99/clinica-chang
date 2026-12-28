@@ -43,6 +43,7 @@ const ACTION_CATEGORY: Readonly<Record<AuditAction, AuditActionCategory>> = {
   CLINIC_SELECTED: "access",
   PASSWORD_CHANGED: "access",
   PASSWORD_CHANGE_FAILED: "access",
+  USER_TERMS_ACCEPTED: "access",
   MFA_ENROLLED: "access",
   MFA_VERIFICATION_FAILED: "access",
   MFA_RATE_LIMITED: "access",

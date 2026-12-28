@@ -111,6 +111,7 @@ describe("rehearsal clinic provisioning (docs/14)", () => {
       expect(outcome.clinics).toHaveLength(1);
       expect(outcome.actor.roles).toEqual([role]);
       expect(outcome.mustChangePassword).toBe(false);
+      expect(outcome.termsAcceptanceRequired).toBe(false);
       expect(outcome.mfaSetupRequired).toBe(false);
     }
     const doctor = await signIn(target, payload, "DOCTOR");

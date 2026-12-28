@@ -18,6 +18,9 @@ export default async function RequiredMfaEnrollmentPage() {
   if (session.kind === "UNAUTHENTICATED") {
     redirect("/login");
   }
+  if (session.kind === "TERMS_ACCEPTANCE_REQUIRED") {
+    redirect("/aceitar-termos");
+  }
   // The mandate follows the roles of the active clinic, so a clinic comes first.
   if (session.kind === "NO_CLINIC") {
     redirect("/selecionar-clinica");

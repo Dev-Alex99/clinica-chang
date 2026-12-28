@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { TERMS_ACCEPTANCE_REQUIRED_MESSAGE } from "@/lib/auth/platform-terms";
 import type { AuthActor } from "@/lib/auth/roles";
-import { SESSION_COOKIE_NAME, getSessionActor } from "@/lib/auth/session";
+import { resolveSessionContext, SESSION_COOKIE_NAME } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
 import { MfaError } from "./mfa-service";
 
@@ -15,17 +16,36 @@ export function mfaJsonResponse(
   return NextResponse.json(body, { status, headers: { ...NO_STORE_HEADERS, ...headers } });
 }
 
+export type MfaRouteCallerResult =
+  | { readonly ok: true; readonly actor: AuthActor; readonly token: string }
+  | { readonly ok: false; readonly response: NextResponse };
+
 /**
  * Resolves the caller of an MFA self-service route. Sessions that still owe a mandatory
- * enrollment are accepted here, and only here, so the user can complete it.
+ * enrollment are accepted here, and only here, so the user can complete it. Sessions that still
+ * owe Platform Terms acceptance receive 403 `TERMS_ACCEPTANCE_REQUIRED`.
  */
-export async function getMfaRouteCaller(): Promise<{
-  readonly actor: AuthActor;
-  readonly token: string;
-} | null> {
+export async function getMfaRouteCaller(): Promise<MfaRouteCallerResult> {
   const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value ?? "";
-  const actor = await getSessionActor(token, { includePendingMfaEnrollment: true });
-  return actor === null ? null : { actor, token };
+  const session = await resolveSessionContext(token, { includePendingMfaEnrollment: true });
+  if (session.kind === "TERMS_ACCEPTANCE_REQUIRED") {
+    return {
+      ok: false,
+      response: mfaJsonResponse(
+        {
+          error: {
+            code: "TERMS_ACCEPTANCE_REQUIRED",
+            message: TERMS_ACCEPTANCE_REQUIRED_MESSAGE,
+          },
+        },
+        403,
+      ),
+    };
+  }
+  if (session.kind !== "ACTIVE") {
+    return { ok: false, response: mfaUnauthenticatedResponse() };
+  }
+  return { ok: true, actor: session.actor, token };
 }
 
 export function mfaUnauthenticatedResponse(): NextResponse {

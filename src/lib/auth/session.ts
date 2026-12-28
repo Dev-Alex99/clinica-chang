@@ -14,7 +14,9 @@ import type { DbOrTx } from "@/lib/audit/audit-service";
 import { listUserClinics, resolveClinicActorProfile } from "@/lib/auth/clinic-membership";
 import type { ClinicMembership } from "@/lib/auth/clinic-membership";
 import { isMfaRequired } from "@/lib/auth/mfa/mfa-policy";
+import { hasAcceptedPlatformTerms } from "@/lib/auth/platform-terms";
 import type { AuthActor, Role } from "@/lib/auth/roles";
+import { CURRENT_PLATFORM_TERMS_VERSION } from "@/lib/privacy/platform-terms-content";
 
 export const SESSION_COOKIE_NAME = "cc_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
@@ -229,8 +231,11 @@ export async function findSessionIdentity(
 }
 
 /**
- * What a session may do right now (spec 02, D3):
+ * What a session may do right now (spec 02, D3; LGPD ticket 6):
  * - `ACTIVE`: it works in `clinic`, with the roles and professional profile it holds there.
+ * - `TERMS_ACCEPTANCE_REQUIRED`: the account has not accepted the current version of the Platform
+ *   Terms of Use. Only the acceptance flow, forced password change, logout and `/api/auth/me`
+ *   opt in to such a session (`includePendingTermsAcceptance`).
  * - `NO_CLINIC`: no clinic chosen yet, or the active clinic was suspended or the membership
  *   removed; the API answers 409 and pages send the user to the clinic picker.
  * - `MFA_ENROLLMENT_REQUIRED`: the account owes a second factor it has not enrolled, because the
@@ -240,6 +245,10 @@ export async function findSessionIdentity(
  */
 export type SessionContext =
   | { readonly kind: "UNAUTHENTICATED" }
+  | {
+      readonly kind: "TERMS_ACCEPTANCE_REQUIRED";
+      readonly identity: SessionIdentity;
+    }
   | {
       readonly kind: "NO_CLINIC";
       readonly identity: SessionIdentity;
@@ -264,16 +273,43 @@ export type SessionContextWithPendingMfa = Exclude<
   { readonly kind: "MFA_ENROLLMENT_REQUIRED" }
 >;
 
+/** What a caller that opts in to pending terms acceptance gets: never `TERMS_ACCEPTANCE_REQUIRED`. */
+export type SessionContextWithPendingTerms = Exclude<
+  SessionContext,
+  { readonly kind: "TERMS_ACCEPTANCE_REQUIRED" }
+>;
+
+/** What a caller opting in to both pending MFA enrollment and pending terms acceptance gets. */
+export type SessionContextWithPendingMfaAndTerms = Exclude<
+  SessionContext,
+  { readonly kind: "MFA_ENROLLMENT_REQUIRED" | "TERMS_ACCEPTANCE_REQUIRED" }
+>;
+
 export type SessionContextOptions = SessionLookupOptions & {
   /** Only the MFA enrollment flow may act on a session of a role that must enroll first. */
   readonly includePendingMfaEnrollment?: boolean;
+  /** Only the terms acceptance flow, password change, logout and `/api/auth/me` opt in. */
+  readonly includePendingTermsAcceptance?: boolean;
+  /** Required Terms version; defaults to {@link CURRENT_PLATFORM_TERMS_VERSION}. */
+  readonly requiredTermsVersion?: string;
 };
 
 /** Resolves a session and its active clinic; see {@link SessionContext}. */
 export async function resolveSessionContext(
   token: string,
+  options: SessionContextOptions & {
+    readonly includePendingMfaEnrollment: true;
+    readonly includePendingTermsAcceptance: true;
+  },
+): Promise<SessionContextWithPendingMfaAndTerms>;
+export async function resolveSessionContext(
+  token: string,
   options: SessionContextOptions & { readonly includePendingMfaEnrollment: true },
 ): Promise<SessionContextWithPendingMfa>;
+export async function resolveSessionContext(
+  token: string,
+  options: SessionContextOptions & { readonly includePendingTermsAcceptance: true },
+): Promise<SessionContextWithPendingTerms>;
 export async function resolveSessionContext(
   token: string,
   options?: SessionContextOptions,
@@ -286,6 +322,14 @@ export async function resolveSessionContext(
   const identity = await findSessionIdentity(token, { ...options, db });
   if (identity === null) {
     return { kind: "UNAUTHENTICATED" };
+  }
+
+  const requiredTermsVersion = options.requiredTermsVersion ?? CURRENT_PLATFORM_TERMS_VERSION;
+  if (
+    options.includePendingTermsAcceptance !== true &&
+    !(await hasAcceptedPlatformTerms(db, identity.userId, requiredTermsVersion))
+  ) {
+    return { kind: "TERMS_ACCEPTANCE_REQUIRED", identity };
   }
 
   const clinics = await listUserClinics(db, identity.userId);
@@ -328,6 +372,8 @@ export async function getSessionActor(
 
 export type ClinicSelectionOutcome =
   | { readonly kind: "UNAUTHENTICATED" }
+  /** The account must accept the current Platform Terms of Use before choosing a clinic. */
+  | { readonly kind: "TERMS_ACCEPTANCE_REQUIRED" }
   /** Not an active clinic of this user; the same answer whether or not the clinic exists. */
   | { readonly kind: "CLINIC_NOT_AVAILABLE" }
   | {
@@ -351,6 +397,9 @@ export async function selectActiveClinic(
   const identity = await findSessionIdentity(token, { db });
   if (identity === null) {
     return { kind: "UNAUTHENTICATED" };
+  }
+  if (!(await hasAcceptedPlatformTerms(db, identity.userId))) {
+    return { kind: "TERMS_ACCEPTANCE_REQUIRED" };
   }
 
   const clinic = (await listUserClinics(db, identity.userId)).find(

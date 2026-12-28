@@ -8,12 +8,14 @@ import {
   sessions,
   userMfaRecoveryCodes,
   userRoles,
+  userTermsAcceptances,
   users,
 } from "@/db/schema";
 import { createSession } from "@/lib/auth/session";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { acceptClinicInvitation } from "@/lib/invitations/invitation-acceptance";
 import { provisionClinic } from "@/lib/platform/clinic-provisioning";
+import { CURRENT_PLATFORM_TERMS_VERSION } from "@/lib/privacy/platform-terms-content";
 import { openTestDatabases, verificationPrefixPicker } from "@/test/test-clinic";
 import type { TestDatabases } from "@/test/test-clinic";
 import { runClinicAdmin } from "./clinic-admin";
@@ -179,6 +181,12 @@ describe("clinic admin command: members and shared accounts", () => {
       .update(users)
       .set({ mustChangePassword: false })
       .where(eq(users.id, userId));
+    await databases.owner
+      .insert(userTermsAcceptances)
+      .values({ userId, termsVersion: CURRENT_PLATFORM_TERMS_VERSION })
+      .onConflictDoNothing({
+        target: [userTermsAcceptances.userId, userTermsAcceptances.termsVersion],
+      });
     const session = await createSession(userId, null, null, databases.app);
     const outcome = await acceptClinicInvitation(session.token, { code }, clientMeta, {
       db: databases.app,

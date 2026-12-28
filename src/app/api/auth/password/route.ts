@@ -25,9 +25,10 @@ function respond(body: Record<string, unknown>, status: number): NextResponse {
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value ?? "";
-    // The forced password change comes before a mandatory MFA enrollment.
+    // The forced password change comes before terms acceptance and mandatory MFA enrollment.
     const session = await resolveSessionContext(token, {
       includePendingPasswordChange: true,
+      includePendingTermsAcceptance: true,
       includePendingMfaEnrollment: true,
     });
     if (session.kind === "UNAUTHENTICATED") {

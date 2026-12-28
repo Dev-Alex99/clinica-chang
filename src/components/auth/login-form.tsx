@@ -17,7 +17,7 @@ import { Field } from "@/components/ui/field";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { homePathFor } from "@/lib/auth/home-path";
 import { loginSecondFactorStepSchema } from "@/lib/auth/login-step";
-import { safeNextPath } from "@/lib/auth/next-path";
+import { safeNextPath, termsAcceptancePathFor } from "@/lib/auth/next-path";
 import { roleSchema } from "@/lib/auth/roles";
 import { notifySessionRestored } from "@/lib/client/session-store";
 import { DisabledUntilHydrated } from "@/components/ui/hydration";
@@ -29,6 +29,7 @@ const loginSuccessSchema = z.object({
     roles: z.array(roleSchema),
   }),
   mustChangePassword: z.boolean(),
+  termsAcceptanceRequired: z.boolean(),
   mfaSetupRequired: z.boolean(),
   clinicSelectionRequired: z.boolean(),
 });
@@ -197,20 +198,22 @@ export function LoginForm({ platformName, nextPath = null }: LoginFormProps) {
       }
 
       // Validated again here: the prop comes from the address bar, via the page.
-      const home = safeNextPath(nextPath) ?? homePathFor(parsedSuccess.data.actor.roles);
+      const validatedNext = safeNextPath(nextPath);
+      const home = validatedNext ?? homePathFor(parsedSuccess.data.actor.roles);
       // A new session period: a 401 that the previous session's requests got after its logout
       // (the page is not reloaded in between) must not open the re-login dialog in this one.
       notifySessionRestored();
-      // The new password comes first; /trocar-senha then leads on to the clinic picker (several
-      // clinics) or to a pending MFA enrollment, which depends on the roles of the chosen clinic.
+      // Gate order: trocar-senha -> aceitar-termos -> selecionar-clinica -> configurar-mfa -> home.
       router.push(
         parsedSuccess.data.mustChangePassword
           ? "/trocar-senha"
-          : parsedSuccess.data.clinicSelectionRequired
-            ? "/selecionar-clinica"
-            : parsedSuccess.data.mfaSetupRequired
-              ? "/configurar-mfa"
-              : home,
+          : parsedSuccess.data.termsAcceptanceRequired
+            ? termsAcceptancePathFor(validatedNext)
+            : parsedSuccess.data.clinicSelectionRequired
+              ? "/selecionar-clinica"
+              : parsedSuccess.data.mfaSetupRequired
+                ? "/configurar-mfa"
+                : home,
       );
       router.refresh();
     } catch {

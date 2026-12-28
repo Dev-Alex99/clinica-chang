@@ -15,6 +15,8 @@ import { changeOwnPassword } from "@/lib/auth/password-change-service";
 import type { AuthActor, Role } from "@/lib/auth/roles";
 import { getSessionActor, resolveSessionContext, selectActiveClinic } from "@/lib/auth/session";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { acceptPlatformTerms } from "@/lib/auth/terms-acceptance-service";
+import { CURRENT_PLATFORM_TERMS_VERSION } from "@/lib/privacy/platform-terms-content";
 import { createPostgresRateLimitStore } from "@/lib/rate-limit/rate-limit-store";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
@@ -147,6 +149,14 @@ describe("joining a clinic with an invitation code its holder accepts (spec 02, 
       databases.app,
     );
     expect(changed).toBe(true);
+    expect(
+      await acceptPlatformTerms(
+        first.token,
+        { version: CURRENT_PLATFORM_TERMS_VERSION, accepted: true },
+        clientMeta,
+        { db: databases.app },
+      ),
+    ).toMatchObject({ kind: "ACCEPTED" });
     expect(await accept(first.token, { code: invitation.code })).toMatchObject({
       kind: "ACCEPTED",
     });
@@ -194,6 +204,14 @@ describe("joining a clinic with an invitation code its holder accepts (spec 02, 
       databases.app,
     );
     expect(changed).toBe(true);
+    expect(
+      await acceptPlatformTerms(
+        first.token,
+        { version: CURRENT_PLATFORM_TERMS_VERSION, accepted: true },
+        clientMeta,
+        { db: databases.app },
+      ),
+    ).toMatchObject({ kind: "ACCEPTED" });
     return { token: first.token, userId: first.userId, code: invitation.code };
   }
 
@@ -416,6 +434,14 @@ describe("joining a clinic with an invitation code its holder accepts (spec 02, 
       clientMeta,
       databases.app,
     );
+    expect(
+      await acceptPlatformTerms(
+        first.token,
+        { version: CURRENT_PLATFORM_TERMS_VERSION, accepted: true },
+        clientMeta,
+        { db: databases.app },
+      ),
+    ).toMatchObject({ kind: "ACCEPTED" });
 
     expect(await accept(first.token, { code: invitation.code })).toMatchObject({
       kind: "ACCEPTED",

@@ -18,6 +18,9 @@ export default async function SelectClinicPage() {
   if (session.kind === "UNAUTHENTICATED") {
     redirect("/login");
   }
+  if (session.kind === "TERMS_ACCEPTANCE_REQUIRED") {
+    redirect("/aceitar-termos");
+  }
 
   return (
     <ClinicPicker

@@ -10,7 +10,8 @@ import { createTenantScope } from "@/db/tenant-scope";
 import type { TenantScope } from "@/db/tenant-scope";
 import type { ClinicMembership } from "@/lib/auth/clinic-membership";
 import type { AuthActor } from "@/lib/auth/roles";
-import { loginPathFor, REQUESTED_PAGE_HEADER } from "@/lib/auth/next-path";
+import { loginPathFor, REQUESTED_PAGE_HEADER, termsAcceptancePathFor } from "@/lib/auth/next-path";
+import { TERMS_ACCEPTANCE_REQUIRED_MESSAGE } from "@/lib/auth/platform-terms";
 import { resolveSessionContext, SESSION_COOKIE_NAME } from "@/lib/auth/session";
 import { CLINIC_ID_HEADER } from "@/lib/client/clinic-context";
 import type { ShellClinic } from "@/lib/client/clinic-context";
@@ -30,6 +31,8 @@ export interface TenantContext {
 export type TenantContextResolution =
   | { readonly kind: "ACTIVE"; readonly context: TenantContext }
   | { readonly kind: "UNAUTHENTICATED" }
+  /** The account must accept the current Platform Terms of Use before accessing clinic data. */
+  | { readonly kind: "TERMS_ACCEPTANCE_REQUIRED" }
   /** The session has no usable clinic: none chosen yet, suspended, or the membership was removed. */
   | { readonly kind: "NO_CLINIC" }
   /** The active clinic demands a second factor the account has not enrolled yet. */
@@ -69,10 +72,15 @@ function shellClinicOf(
 export async function resolveTenantContext(
   request: TenantRequest,
   db?: PlatformDb,
+  requiredTermsVersion?: string,
 ): Promise<TenantContextResolution> {
-  const session = await resolveSessionContext(request.token, db === undefined ? {} : { db });
+  const session = await resolveSessionContext(request.token, {
+    ...(db === undefined ? {} : { db }),
+    ...(requiredTermsVersion === undefined ? {} : { requiredTermsVersion }),
+  });
   switch (session.kind) {
     case "UNAUTHENTICATED":
+    case "TERMS_ACCEPTANCE_REQUIRED":
     case "NO_CLINIC":
     case "MFA_ENROLLMENT_REQUIRED":
       return { kind: session.kind };
@@ -110,7 +118,7 @@ export async function resolveTenantContext(
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
 
-function errorResponse(status: 401 | 409, code: string, message: string): NextResponse {
+function errorResponse(status: 401 | 403 | 409, code: string, message: string): NextResponse {
   return NextResponse.json({ error: { code, message } }, { status, headers: NO_STORE_HEADERS });
 }
 
@@ -120,6 +128,8 @@ function rejectionResponse(kind: Exclude<TenantContextResolution["kind"], "ACTIV
     case "UNAUTHENTICATED":
     case "MFA_ENROLLMENT_REQUIRED":
       return errorResponse(401, "UNAUTHORIZED", "Autenticação necessária.");
+    case "TERMS_ACCEPTANCE_REQUIRED":
+      return errorResponse(403, "TERMS_ACCEPTANCE_REQUIRED", TERMS_ACCEPTANCE_REQUIRED_MESSAGE);
     case "NO_CLINIC":
       return errorResponse(
         409,
@@ -146,6 +156,7 @@ export type TenantContextResult =
 export async function requireTenantContext(
   request: NextRequest,
   db?: PlatformDb,
+  requiredTermsVersion?: string,
 ): Promise<TenantContextResult> {
   const resolution = await resolveTenantContext(
     {
@@ -154,6 +165,7 @@ export async function requireTenantContext(
       clinicIdHeader: request.headers.get(CLINIC_ID_HEADER),
     },
     db,
+    requiredTermsVersion,
   );
   return resolution.kind === "ACTIVE"
     ? { ok: true, ...resolution.context }
@@ -195,6 +207,8 @@ export async function requireTenantPageContext(): Promise<TenantContext> {
     case "CLINIC_CONTEXT_CHANGED":
       // Back to this page after signing in again (F17): the middleware names it.
       redirect(loginPathFor((await headers()).get(REQUESTED_PAGE_HEADER)));
+    case "TERMS_ACCEPTANCE_REQUIRED":
+      redirect(termsAcceptancePathFor((await headers()).get(REQUESTED_PAGE_HEADER)));
     case "NO_CLINIC":
       redirect("/selecionar-clinica");
     case "MFA_ENROLLMENT_REQUIRED":

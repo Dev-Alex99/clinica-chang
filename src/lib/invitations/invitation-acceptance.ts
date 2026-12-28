@@ -67,6 +67,8 @@ export function defaultInvitationDependencies(): InvitationDependencies {
 
 export type InvitationAcceptanceOutcome =
   | { readonly kind: "UNAUTHENTICATED" }
+  /** The account must accept the current Platform Terms of Use first. */
+  | { readonly kind: "TERMS_ACCEPTANCE_REQUIRED" }
   /** The session owes a second factor in its clinic; it enrols before accepting anything. */
   | { readonly kind: "MFA_ENROLLMENT_REQUIRED" }
   | { readonly kind: "RATE_LIMITED"; readonly retryAfterSeconds: number }
@@ -242,6 +244,9 @@ export async function acceptClinicInvitation(
   const session = await resolveSessionContext(token, { db: deps.db });
   if (session.kind === "UNAUTHENTICATED") {
     return { kind: "UNAUTHENTICATED" };
+  }
+  if (session.kind === "TERMS_ACCEPTANCE_REQUIRED") {
+    return { kind: "TERMS_ACCEPTANCE_REQUIRED" };
   }
   if (session.kind === "MFA_ENROLLMENT_REQUIRED") {
     return { kind: "MFA_ENROLLMENT_REQUIRED" };

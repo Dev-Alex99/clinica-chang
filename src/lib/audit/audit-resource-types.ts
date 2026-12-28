@@ -14,6 +14,7 @@ export const AUDIT_RESOURCE_TYPES = {
   auth: "Autenticação",
   session: "Sessão",
   remembered_device: "Dispositivo lembrado",
+  platform_terms: "Termos de Uso da Plataforma",
 
   // Patients and pre-registration
   patient: "Paciente",

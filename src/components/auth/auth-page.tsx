@@ -6,13 +6,17 @@ import { CuraDeskLogo } from "@/components/brand/curadesk-logo";
 export interface AuthPageProps {
   /** Platform name (`PLATFORM_NAME`): these pages belong to the account, not to a clinic. */
   readonly platformName: string;
-  /** `sm` (400 px) for short forms; `md` (440 px) for the MFA enrollment and its QR code. */
-  readonly width?: "sm" | "md";
+  /** `sm` (400 px) for short forms; `md` (440 px) for MFA enrollment; `lg` (720 px) for legal terms. */
+  readonly width?: "sm" | "md" | "lg";
   /** One or more {@link AuthCard}s, stacked. */
   readonly children: ReactNode;
 }
 
-const WIDTH_CLASS = { sm: "max-w-[400px]", md: "max-w-[440px]" } as const;
+const WIDTH_CLASS = {
+  sm: "max-w-[400px]",
+  md: "max-w-[440px]",
+  lg: "max-w-[720px]",
+} as const;
 
 /**
  * The frame of the account screens (login, clinic picker, new password, MFA enrollment): the

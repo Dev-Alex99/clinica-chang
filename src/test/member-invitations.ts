@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import { users } from "@/db/schema";
+import { userTermsAcceptances, users } from "@/db/schema";
 import { getAdminUser } from "@/lib/admin/users-service";
 import type { AdminUserSummary, CreateAdminUserInput } from "@/lib/admin/users-service";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -8,6 +8,7 @@ import type { RequestClientMetadata } from "@/lib/auth/session";
 import { acceptClinicInvitation } from "@/lib/invitations/invitation-acceptance";
 import type { InvitationDependencies } from "@/lib/invitations/invitation-acceptance";
 import { inviteClinicMember } from "@/lib/invitations/invitation-service";
+import { CURRENT_PLATFORM_TERMS_VERSION } from "@/lib/privacy/platform-terms-content";
 import type { TestClinic, TestDatabases } from "./test-clinic";
 
 const META: RequestClientMetadata = {
@@ -46,6 +47,12 @@ export async function addMemberByInvitation(
     .update(users)
     .set({ mustChangePassword: false })
     .where(eq(users.id, account.id));
+  await databases.owner
+    .insert(userTermsAcceptances)
+    .values({ userId: account.id, termsVersion: CURRENT_PLATFORM_TERMS_VERSION })
+    .onConflictDoNothing({
+      target: [userTermsAcceptances.userId, userTermsAcceptances.termsVersion],
+    });
   const session = await createSession(account.id, null, null, databases.app);
   const deps: InvitationDependencies = {
     db: databases.app,

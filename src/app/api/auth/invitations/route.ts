@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { AdminUserConflictError, AdminUserValidationError } from "@/lib/admin/admin-user-schemas";
+import { TERMS_ACCEPTANCE_REQUIRED_MESSAGE } from "@/lib/auth/platform-terms";
 import { extractRequestClientMetadata, SESSION_COOKIE_NAME } from "@/lib/auth/session";
 import {
   acceptClinicInvitation,
@@ -47,6 +48,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     switch (outcome.kind) {
       case "UNAUTHENTICATED":
         return refusal("UNAUTHORIZED", "Autenticação necessária.", 401);
+      case "TERMS_ACCEPTANCE_REQUIRED":
+        return refusal("TERMS_ACCEPTANCE_REQUIRED", TERMS_ACCEPTANCE_REQUIRED_MESSAGE, 403);
       case "MFA_ENROLLMENT_REQUIRED":
         return refusal(
           "MFA_SETUP_REQUIRED",
