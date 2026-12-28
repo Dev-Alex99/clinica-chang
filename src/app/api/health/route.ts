@@ -3,6 +3,7 @@ import { readPlatformRuntimeRole } from "@/db";
 import type { RuntimeRole } from "@/db/runtime-role";
 import { readBackupFreshness } from "@/lib/backup/backup-status-file";
 import { logger } from "@/lib/logger";
+import { checkPsychologyEncryptionHealth } from "@/lib/psychology/crypto";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,15 @@ export async function GET() {
     });
   }
 
-  const isHealthy = role !== null && role.rlsEnforced;
+  const psychologyEncryption = checkPsychologyEncryptionHealth();
+  if (!psychologyEncryption.ok) {
+    logger.error("Health check failed to verify psychology encryption key", {
+      keyId: psychologyEncryption.keyId,
+      errorCode: psychologyEncryption.errorCode,
+    });
+  }
+
+  const isHealthy = role !== null && role.rlsEnforced && psychologyEncryption.ok;
   if (role !== null && !role.rlsEnforced) {
     logger.error("Health check found a database role that bypasses Row-Level Security", {
       role: role.name,
@@ -40,6 +49,7 @@ export async function GET() {
       service: "clinica-chang",
       database: { rlsEnforced: role?.rlsEnforced ?? false },
       backup: { status: backup.state, lastSuccessAgeHours: backup.lastSuccessAgeHours },
+      psychologyEncryption: { ok: psychologyEncryption.ok },
       timestamp: new Date().toISOString(),
     },
     { status: isHealthy ? 200 : 503, headers: { "Cache-Control": "no-store" } },

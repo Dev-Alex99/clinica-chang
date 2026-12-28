@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +10,7 @@ import { withSessionRole } from "@/test/database-roles";
 /**
  * The public answer names no database role: anyone can call it, and the role is the server's detail.
  * Of the backup it says only its state and age: size, times and the off-site setting are for ADMIN.
+ * Of the psychology encryption key it reports only whether a round-trip succeeded, never the key id.
  */
 const healthBodySchema = z.object({
   status: z.string(),
@@ -19,6 +21,7 @@ const healthBodySchema = z.object({
       lastSuccessAgeHours: z.number().int().nullable(),
     })
     .strict(),
+  psychologyEncryption: z.object({ ok: z.boolean() }).strict(),
 });
 type HealthBody = z.infer<typeof healthBodySchema>;
 
@@ -155,5 +158,71 @@ describe("GET /api/health reports how old the last good backup is", () => {
 
     expect(status).toBe(200);
     expect(body.backup).toEqual({ status: "unknown", lastSuccessAgeHours: null });
+  });
+});
+
+describe("GET /api/health verifies the current psychology encryption key", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("answers 200 and psychologyEncryption.ok=true when the current key encrypts and decrypts a sample", async () => {
+    vi.stubEnv("PSYCHOLOGY_ENCRYPTION_KEY", randomBytes(32).toString("hex"));
+    vi.stubEnv("PSYCHOLOGY_ENCRYPTION_KEY_ID", "health-test-key-v1");
+
+    const { status, body } = await checkHealth(
+      withSessionRole(inject("testDatabaseUrl"), "clinica_chang_app"),
+    );
+
+    expect(status).toBe(200);
+    expect(body.status).toBe("ok");
+    expect(body.psychologyEncryption).toEqual({ ok: true });
+    expect(JSON.stringify(body)).not.toContain("health-test-key-v1");
+  });
+
+  it("answers 503 and logs the keyId when the current psychology encryption key is malformed", async () => {
+    vi.stubEnv("PSYCHOLOGY_ENCRYPTION_KEY", "not-a-valid-32-byte-key");
+    vi.stubEnv("PSYCHOLOGY_ENCRYPTION_KEY_ID", "broken-key-v2");
+    vi.resetModules();
+    vi.stubEnv("DATABASE_URL", withSessionRole(inject("testDatabaseUrl"), "clinica_chang_app"));
+
+    const { logger } = await import("@/lib/logger");
+    const logged = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    const { GET } = await import("@/app/api/health/route");
+    const { closeDbPool } = await import("@/db");
+
+    try {
+      const response = await GET();
+      const body = healthBodySchema.parse(await response.json());
+
+      expect(response.status).toBe(503);
+      expect(body.status).toBe("unavailable");
+      expect(body.psychologyEncryption).toEqual({ ok: false });
+      expect(JSON.stringify(body)).not.toContain("broken-key-v2");
+      expect(logged).toHaveBeenCalledWith(
+        "Health check failed to verify psychology encryption key",
+        {
+          keyId: "broken-key-v2",
+          errorCode: "INVALID_ENCRYPTION_KEY",
+        },
+      );
+    } finally {
+      await closeDbPool();
+    }
+  });
+
+  it("answers 503 in production when PSYCHOLOGY_ENCRYPTION_KEY is missing", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("PSYCHOLOGY_ENCRYPTION_KEY", "");
+    vi.stubEnv("PSYCHOLOGY_ENCRYPTION_KEY_ID", "");
+
+    const { status, body } = await checkHealth(
+      withSessionRole(inject("testDatabaseUrl"), "clinica_chang_app"),
+    );
+
+    expect(status).toBe(503);
+    expect(body.status).toBe("unavailable");
+    expect(body.psychologyEncryption).toEqual({ ok: false });
   });
 });

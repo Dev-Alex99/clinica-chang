@@ -9,28 +9,25 @@ const DEV_KEY_ID = "dev-local-v1";
 const DEFAULT_ENV_KEY_ID = "env-v1";
 const DEV_KEY_DERIVATION_SEED = "clinica-chang:dev-only:psychology-aes-256-gcm:v1";
 
+export type PsychologyCryptoErrorCode =
+  | "MISSING_ENCRYPTION_KEY"
+  | "INVALID_ENCRYPTION_KEY"
+  | "INVALID_CIPHERTEXT_ENVELOPE"
+  | "DECRYPTION_FAILED";
+
 /**
  * Typed cryptographic error for psychology record encryption/decryption failures.
  * Never embeds plaintext or key material in error messages.
  */
 export class PsychologyCryptoError extends Error {
-  public readonly code:
-    | "MISSING_ENCRYPTION_KEY"
-    | "INVALID_ENCRYPTION_KEY"
-    | "INVALID_CIPHERTEXT_ENVELOPE"
-    | "DECRYPTION_FAILED";
+  public readonly code: PsychologyCryptoErrorCode;
+  public readonly keyId: string | undefined;
 
-  constructor(
-    code:
-      | "MISSING_ENCRYPTION_KEY"
-      | "INVALID_ENCRYPTION_KEY"
-      | "INVALID_CIPHERTEXT_ENVELOPE"
-      | "DECRYPTION_FAILED",
-    message: string,
-  ) {
+  constructor(code: PsychologyCryptoErrorCode, message: string, keyId?: string) {
     super(message);
     this.name = "PsychologyCryptoError";
     this.code = code;
+    this.keyId = keyId;
   }
 }
 
@@ -53,7 +50,12 @@ interface ResolvedEncryptionKey {
   readonly keyId: string;
 }
 
-function parseEncryptionKeyMaterial(rawKey: string): Buffer {
+function configuredEnvKeyId(): string | undefined {
+  const configured = process.env.PSYCHOLOGY_ENCRYPTION_KEY_ID?.trim();
+  return configured !== undefined && configured.length > 0 ? configured : undefined;
+}
+
+function parseEncryptionKeyMaterial(rawKey: string, keyId?: string): Buffer {
   const trimmed = rawKey.trim();
 
   // 64 hex characters -> 32 bytes
@@ -75,18 +77,16 @@ function parseEncryptionKeyMaterial(rawKey: string): Buffer {
   throw new PsychologyCryptoError(
     "INVALID_ENCRYPTION_KEY",
     "PSYCHOLOGY_ENCRYPTION_KEY must be a 32-byte key encoded as 64-char hex or base64.",
+    keyId,
   );
 }
 
 function resolvePsychologyEncryptionKey(): ResolvedEncryptionKey {
   const rawEnvKey = process.env.PSYCHOLOGY_ENCRYPTION_KEY;
+  const configuredKeyId = configuredEnvKeyId();
   if (rawEnvKey !== undefined && rawEnvKey.trim().length > 0) {
-    const key = parseEncryptionKeyMaterial(rawEnvKey);
-    const configuredKeyId = process.env.PSYCHOLOGY_ENCRYPTION_KEY_ID?.trim();
-    const keyId =
-      configuredKeyId !== undefined && configuredKeyId.length > 0
-        ? configuredKeyId
-        : DEFAULT_ENV_KEY_ID;
+    const keyId = configuredKeyId ?? DEFAULT_ENV_KEY_ID;
+    const key = parseEncryptionKeyMaterial(rawEnvKey, keyId);
     return { key, keyId };
   }
 
@@ -94,6 +94,7 @@ function resolvePsychologyEncryptionKey(): ResolvedEncryptionKey {
     throw new PsychologyCryptoError(
       "MISSING_ENCRYPTION_KEY",
       "PSYCHOLOGY_ENCRYPTION_KEY is required in production.",
+      configuredKeyId,
     );
   }
 
@@ -106,27 +107,55 @@ function resolvePsychologyEncryptionKey(): ResolvedEncryptionKey {
  * Retired keys kept for decryption only, as `keyId:key` pairs separated by commas in
  * `PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS`. New data always uses the current key.
  */
-function resolveDecryptionKey(keyId: string | undefined): Buffer {
+function resolveDecryptionKey(keyId: string | undefined): ResolvedEncryptionKey {
   const current = resolvePsychologyEncryptionKey();
   if (keyId === undefined || keyId === current.keyId) {
-    return current.key;
+    return current;
   }
 
   const entries = process.env.PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS?.split(",") ?? [];
   for (const entry of entries) {
     const separator = entry.indexOf(":");
     if (separator > 0 && entry.slice(0, separator).trim() === keyId) {
-      return parseEncryptionKeyMaterial(entry.slice(separator + 1));
+      return { key: parseEncryptionKeyMaterial(entry.slice(separator + 1), keyId), keyId };
     }
   }
 
   // The key id may have been renamed without rotating the key; GCM authentication decides.
-  return current.key;
+  return { key: current.key, keyId };
 }
 
 /** Throws `PsychologyCryptoError` if the encryption key is missing or malformed. */
 export function assertPsychologyEncryptionKey(): void {
   resolvePsychologyEncryptionKey();
+}
+
+const HEALTH_CHECK_SAMPLE = "curadesk-psychology-crypto-health-check";
+
+export interface PsychologyCryptoHealth {
+  readonly ok: boolean;
+  readonly keyId: string | null;
+  readonly errorCode: PsychologyCryptoErrorCode | null;
+}
+
+/**
+ * Verifies that the current psychology encryption key can encrypt and decrypt a fixed sample.
+ * Never throws and never exposes key material; used by `/api/health`.
+ */
+export function checkPsychologyEncryptionHealth(): PsychologyCryptoHealth {
+  try {
+    const encrypted = encryptPsychologyPayload(HEALTH_CHECK_SAMPLE);
+    const decrypted = decryptPsychologyPayload(encrypted);
+    if (decrypted !== HEALTH_CHECK_SAMPLE) {
+      return { ok: false, keyId: encrypted.keyId, errorCode: "DECRYPTION_FAILED" };
+    }
+    return { ok: true, keyId: encrypted.keyId, errorCode: null };
+  } catch (error: unknown) {
+    if (error instanceof PsychologyCryptoError) {
+      return { ok: false, keyId: error.keyId ?? null, errorCode: error.code };
+    }
+    return { ok: false, keyId: null, errorCode: null };
+  }
 }
 
 /**
@@ -167,6 +196,7 @@ export function decryptPsychologyPayload(payload: DecryptPsychologyInput): strin
     throw new PsychologyCryptoError(
       "INVALID_CIPHERTEXT_ENVELOPE",
       "Invalid AES-256-GCM IV length.",
+      payload.keyId,
     );
   }
 
@@ -174,13 +204,14 @@ export function decryptPsychologyPayload(payload: DecryptPsychologyInput): strin
     throw new PsychologyCryptoError(
       "INVALID_CIPHERTEXT_ENVELOPE",
       "Invalid AES-256-GCM authentication tag length.",
+      payload.keyId,
     );
   }
 
-  const key = resolveDecryptionKey(payload.keyId);
+  const resolved = resolveDecryptionKey(payload.keyId);
 
   try {
-    const decipher = createDecipheriv(AES_GCM_ALGORITHM, key, payload.iv, {
+    const decipher = createDecipheriv(AES_GCM_ALGORITHM, resolved.key, payload.iv, {
       authTagLength: GCM_AUTH_TAG_BYTES,
     });
     decipher.setAuthTag(payload.authTag);
@@ -195,6 +226,7 @@ export function decryptPsychologyPayload(payload: DecryptPsychologyInput): strin
     throw new PsychologyCryptoError(
       "DECRYPTION_FAILED",
       "Failed to authenticate and decrypt psychology payload.",
+      resolved.keyId,
     );
   }
 }

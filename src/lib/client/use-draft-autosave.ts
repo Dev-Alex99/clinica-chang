@@ -11,13 +11,20 @@ import { registerUnsavedWork } from "./unsaved-changes";
  * `conflict`: another tab or device created the record this tab meant to create; no automatic
  * save runs again (each one would be refused the same way) until the page is reloaded, and the
  * text on screen stays for the user to copy.
+ * `unavailable`: the server cannot encrypt or decrypt psychology notes (`PSYCHOLOGY_KEY_UNAVAILABLE`);
+ * retrying every 30 s cannot fix key configuration, so automatic saves stop until a manual save
+ * succeeds or the page is reloaded.
  */
-export type PersistOutcome = "saved" | "rejected" | "retry" | "conflict";
+export type PersistOutcome = "saved" | "rejected" | "retry" | "conflict" | "unavailable";
 export type SaveTrigger = "manual" | "auto";
 
 const DEBOUNCE_MS = 10_000;
 const MAX_UNSAVED_MS = 45_000;
 const RETRY_MS = 30_000;
+
+function stopsAutosave(outcome: PersistOutcome): boolean {
+  return outcome === "conflict" || outcome === "unavailable";
+}
 
 export function outcomeForStatus(status: number): PersistOutcome {
   return status === 401 || status === 408 || status === 429 || status >= 500 ? "retry" : "rejected";
@@ -28,10 +35,18 @@ const recordExistsSchema = z.object({
   error: z.object({ code: z.enum(["CLINICAL_RECORD_EXISTS", "PSYCHOLOGY_RECORD_EXISTS"]) }),
 });
 
+/** A save rejected because the psychology encryption key cannot encrypt or decrypt (ticket 07). */
+const psychologyKeyUnavailableSchema = z.object({
+  error: z.object({ code: z.literal("PSYCHOLOGY_KEY_UNAVAILABLE") }),
+});
+
 /** The outcome of a refused save, from its status and its JSON body. */
 export function outcomeForFailure(status: number, body: unknown): PersistOutcome {
   if (status === 409 && recordExistsSchema.safeParse(body).success) {
     return "conflict";
+  }
+  if (status === 503 && psychologyKeyUnavailableSchema.safeParse(body).success) {
+    return "unavailable";
   }
   return outcomeForStatus(status);
 }
@@ -90,7 +105,11 @@ export function useDraftAutosave(options: DraftAutosaveOptions) {
       if (!optionsRef.current.enabled) {
         return false;
       }
-      if (trigger === "auto" && failureRef.current?.outcome === "conflict") {
+      if (
+        trigger === "auto" &&
+        failureRef.current !== null &&
+        stopsAutosave(failureRef.current.outcome)
+      ) {
         return false;
       }
       const sent = optionsRef.current.snapshot;
@@ -129,7 +148,7 @@ export function useDraftAutosave(options: DraftAutosaveOptions) {
       return;
     }
     const failure = failureRef.current;
-    if (failure?.outcome === "conflict") {
+    if (failure !== null && stopsAutosave(failure.outcome)) {
       return;
     }
     if (failure !== null && failure.outcome === "rejected" && failure.snapshot === snapshot) {
@@ -152,6 +171,9 @@ export function useDraftAutosave(options: DraftAutosaveOptions) {
   useEffect(
     () =>
       subscribeSessionRestored(() => {
+        if (failureRef.current !== null && stopsAutosave(failureRef.current.outcome)) {
+          return;
+        }
         failureRef.current = null;
         setRetryTick((tick) => tick + 1);
       }),

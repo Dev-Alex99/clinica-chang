@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { extractPgConstraint } from "@/db/pg-error";
 import { logger } from "@/lib/logger";
+import { PsychologyCryptoError } from "@/lib/psychology/crypto";
 // Installs the pt-BR Zod error map before any route parses a body (qa 06/05).
 import "@/lib/validation/zod-pt-br";
 import { isDatabaseUnavailable } from "./database-outage";
@@ -25,7 +26,9 @@ import { uniqueConflictFor } from "./unique-constraint-conflicts";
  *    and try again": two writers raced, nothing was saved;
  * 6. a lost database (unreachable, restarting, out of connections) answers 503 "wait and try
  *    again" with `Retry-After` (`database-outage.ts`), logged as a warning;
- * 7. anything else is logged without PII (route, error class, SQLSTATE) and answers 500.
+ * 7. a psychology encryption/decryption failure (`PsychologyCryptoError`) answers 503
+ *    `PSYCHOLOGY_KEY_UNAVAILABLE` and is logged as an error with its key id (never plaintext);
+ * 8. anything else is logged without PII (route, error class, SQLSTATE) and answers 500.
  *
  * Next's control-flow errors (`redirect()`, `notFound()`) are rethrown for Next to handle, and a
  * `mapError` that throws falls back to the defaults.
@@ -43,6 +46,8 @@ export const CONCURRENT_UPDATE_MESSAGE =
 export const INTERNAL_ERROR_MESSAGE = "Erro interno ao processar a solicitação.";
 export const SERVICE_UNAVAILABLE_MESSAGE =
   "O sistema está temporariamente indisponível. Aguarde alguns segundos e tente novamente.";
+export const PSYCHOLOGY_KEY_UNAVAILABLE_MESSAGE =
+  "As notas de psicologia estão temporariamente indisponíveis. Avise a administração.";
 /** Seconds a client should wait before retrying a 503. */
 const RETRY_AFTER_SECONDS = "5";
 const DEFAULT_VALIDATION_MESSAGE = "Dados inválidos.";
@@ -188,6 +193,18 @@ function defaultErrorResponse(
     return errorResponse(format, 409, {
       code: "CONCURRENT_UPDATE",
       message: CONCURRENT_UPDATE_MESSAGE,
+    });
+  }
+  if (error instanceof PsychologyCryptoError) {
+    logger.error("Psychology encryption error in API route", {
+      route,
+      errorName: error.name,
+      cryptoCode: error.code,
+      keyId: error.keyId ?? null,
+    });
+    return errorResponse(format, 503, {
+      code: "PSYCHOLOGY_KEY_UNAVAILABLE",
+      message: PSYCHOLOGY_KEY_UNAVAILABLE_MESSAGE,
     });
   }
   if (isDatabaseUnavailable(error)) {

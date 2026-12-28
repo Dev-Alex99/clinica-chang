@@ -6,10 +6,12 @@ import { z } from "zod";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { EncounterNotFoundError } from "@/lib/encounters/encounter-errors";
 import { logger } from "@/lib/logger";
+import { PsychologyCryptoError } from "@/lib/psychology/crypto";
 import {
   apiHandler,
   CONCURRENT_UPDATE_MESSAGE,
   INTERNAL_ERROR_MESSAGE,
+  PSYCHOLOGY_KEY_UNAVAILABLE_MESSAGE,
   SERVICE_UNAVAILABLE_MESSAGE,
 } from "./api-handler";
 import { DUPLICATE_RECORD_CONFLICT } from "./unique-constraint-conflicts";
@@ -271,6 +273,50 @@ describe("apiHandler", () => {
       route: ROUTE,
       errorName: "Error",
       pgCode: null,
+    });
+  });
+
+  it("answers 503 PSYCHOLOGY_KEY_UNAVAILABLE to PsychologyCryptoError and logs only keyId, never content", async () => {
+    const logged = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    const secretInMessage = "NOTA_SIGILOSA_NAO_LOGAR_12345";
+
+    const handlerWithKeyId = apiHandler(ROUTE, async (): Promise<Response> => {
+      throw new PsychologyCryptoError("DECRYPTION_FAILED", secretInMessage, "key-old-v1");
+    });
+    const response = await handlerWithKeyId();
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("retry-after")).toBeNull();
+    expect(await response.json()).toEqual({
+      error: {
+        code: "PSYCHOLOGY_KEY_UNAVAILABLE",
+        message: PSYCHOLOGY_KEY_UNAVAILABLE_MESSAGE,
+      },
+    });
+    expect(logged).toHaveBeenCalledWith("Psychology encryption error in API route", {
+      route: ROUTE,
+      errorName: "PsychologyCryptoError",
+      cryptoCode: "DECRYPTION_FAILED",
+      keyId: "key-old-v1",
+    });
+    expect(JSON.stringify(logged.mock.calls)).not.toContain(secretInMessage);
+
+    const withoutKeyId = await respond(
+      new PsychologyCryptoError("MISSING_ENCRYPTION_KEY", "Missing key"),
+    );
+    expect(withoutKeyId.status).toBe(503);
+    expect(withoutKeyId.body).toEqual({
+      error: {
+        code: "PSYCHOLOGY_KEY_UNAVAILABLE",
+        message: PSYCHOLOGY_KEY_UNAVAILABLE_MESSAGE,
+      },
+    });
+    expect(logged).toHaveBeenCalledWith("Psychology encryption error in API route", {
+      route: ROUTE,
+      errorName: "PsychologyCryptoError",
+      cryptoCode: "MISSING_ENCRYPTION_KEY",
+      keyId: null,
     });
   });
 });
