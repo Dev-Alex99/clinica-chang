@@ -5,8 +5,14 @@ import { extractPgConstraint } from "@/db/pg-error";
 import { logger } from "@/lib/logger";
 // Installs the pt-BR Zod error map before any route parses a body (qa 06/05).
 import "@/lib/validation/zod-pt-br";
-import { isDatabaseUnavailable } from "./database-outage";
+import {
+  isDatabaseUnavailable,
+  SERVICE_UNAVAILABLE_MESSAGE,
+  SERVICE_UNAVAILABLE_RETRY_AFTER_SECONDS,
+} from "./database-outage";
 import { uniqueConflictFor } from "./unique-constraint-conflicts";
+
+export { SERVICE_UNAVAILABLE_MESSAGE };
 
 /**
  * The one error boundary of the `/api/v1` routes (CODING_STANDARDS §4.4). Every exported route
@@ -41,10 +47,6 @@ const CONFLICT_SQLSTATES = new Set(["40001", "40P01", "55P03"]);
 export const CONCURRENT_UPDATE_MESSAGE =
   "Outro usuário alterou este registro. Recarregue e tente novamente.";
 export const INTERNAL_ERROR_MESSAGE = "Erro interno ao processar a solicitação.";
-export const SERVICE_UNAVAILABLE_MESSAGE =
-  "O sistema está temporariamente indisponível. Aguarde alguns segundos e tente novamente.";
-/** Seconds a client should wait before retrying a 503. */
-const RETRY_AFTER_SECONDS = "5";
 const DEFAULT_VALIDATION_MESSAGE = "Dados inválidos.";
 
 /** The shape every domain error shares: a stable code, a safe pt-BR message and its HTTP status. */
@@ -200,7 +202,7 @@ function defaultErrorResponse(
       format,
       503,
       { code: "SERVICE_UNAVAILABLE", message: SERVICE_UNAVAILABLE_MESSAGE },
-      { "Retry-After": RETRY_AFTER_SECONDS },
+      { "Retry-After": SERVICE_UNAVAILABLE_RETRY_AFTER_SECONDS },
     );
   }
   // Only the route, the error's class and its SQLSTATE: messages and details can carry patient data.

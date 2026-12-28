@@ -1,4 +1,5 @@
 import { Pool, type PoolClient, type PoolConfig } from "pg";
+import type { RuntimeRolePoolGate } from "./runtime-role-gate";
 
 /**
  * The two errors `pg-pool` raises when `connectionTimeoutMillis` runs out before a request gets a
@@ -26,7 +27,22 @@ type ConnectCallback = Parameters<Pool["connect"]>[0];
  * A connection that timed out is asked for once more: nothing was sent, so the retry is safe, and
  * after a stall it is served at once. A pool that stays exhausted still fails, after two timeouts.
  */
+export interface AppPoolOptions {
+  /**
+   * Optional fail-closed gate enforced on every checkout until the runtime role is verified
+   * (reliability ticket 08).
+   */
+  readonly runtimeRoleGate?: RuntimeRolePoolGate;
+}
+
 class StallTolerantPool extends Pool {
+  private readonly runtimeRoleGate: RuntimeRolePoolGate | undefined;
+
+  constructor(config: PoolConfig, options: AppPoolOptions = {}) {
+    super(config);
+    this.runtimeRoleGate = options.runtimeRoleGate;
+  }
+
   override connect(): Promise<PoolClient>;
   override connect(callback: ConnectCallback): void;
   override connect(callback?: ConnectCallback): Promise<PoolClient> | undefined {
@@ -52,18 +68,29 @@ class StallTolerantPool extends Pool {
   }
 
   private async connectWithOneRetry(): Promise<PoolClient> {
+    this.runtimeRoleGate?.assertNotRejected();
+    let client: PoolClient;
     try {
-      return await super.connect();
+      client = await super.connect();
     } catch (error: unknown) {
       if (!isConnectionTimeoutError(error) || this.ending) {
         throw error;
       }
-      return super.connect();
+      client = await super.connect();
     }
+    if (this.runtimeRoleGate !== undefined) {
+      try {
+        await this.runtimeRoleGate.verifyClient(client);
+      } catch (error: unknown) {
+        client.release(true);
+        throw error;
+      }
+    }
+    return client;
   }
 }
 
 /** The application's PostgreSQL pool: a `pg` pool whose connection timeout survives stalls. */
-export function createAppPool(config: PoolConfig): Pool {
-  return new StallTolerantPool(config);
+export function createAppPool(config: PoolConfig, options?: AppPoolOptions): Pool {
+  return new StallTolerantPool(config, options);
 }

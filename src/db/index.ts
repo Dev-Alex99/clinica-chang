@@ -6,6 +6,7 @@ import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAppPool } from "./app-pool";
 import { parseRuntimeRole, RUNTIME_ROLE_QUERY, type RuntimeRole } from "./runtime-role";
+import { getRuntimeRolePoolGate } from "./runtime-role-gate";
 import * as schema from "./schema";
 
 export type AppDatabase = NodePgDatabase<typeof schema>;
@@ -38,15 +39,19 @@ let dbInstance: PlatformDb | null = null;
 function getDbPool(): Pool {
   if (poolInstance === null) {
     const env = getServerEnv();
-    // Survives an event-loop stall longer than the connection timeout (ticket 10/01).
-    poolInstance = createAppPool({
-      connectionString: env.DATABASE_URL,
-      max: env.DATABASE_POOL_MAX,
-      connectionTimeoutMillis: 5_000,
-      idleTimeoutMillis: 30_000,
-      statement_timeout: 30_000,
-      idle_in_transaction_session_timeout: 30_000,
-    });
+    // Survives an event-loop stall longer than the connection timeout (ticket 10/01), and enforces
+    // deferred runtime-role verification when PostgreSQL was down at start-up (ticket 08).
+    poolInstance = createAppPool(
+      {
+        connectionString: env.DATABASE_URL,
+        max: env.DATABASE_POOL_MAX,
+        connectionTimeoutMillis: 5_000,
+        idleTimeoutMillis: 30_000,
+        statement_timeout: 30_000,
+        idle_in_transaction_session_timeout: 30_000,
+      },
+      { runtimeRoleGate: getRuntimeRolePoolGate() },
+    );
     // Without a listener, a dropped idle connection (DB restart) would crash the process.
     poolInstance.on("error", (error: Error) => {
       logger.error("Idle PostgreSQL pool client error", { errorName: error.name });

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { readPlatformRuntimeRole } from "@/db";
-import type { RuntimeRole } from "@/db/runtime-role";
+import { UnrestrictedDatabaseRoleError, type RuntimeRole } from "@/db/runtime-role";
 import { readBackupFreshness } from "@/lib/backup/backup-status-file";
 import { logger } from "@/lib/logger";
 
@@ -22,9 +22,15 @@ export async function GET() {
   try {
     role = await readPlatformRuntimeRole();
   } catch (error: unknown) {
-    logger.error("Health check could not reach the database", {
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
+    if (error instanceof UnrestrictedDatabaseRoleError) {
+      logger.error("Health check found a database role that bypasses Row-Level Security", {
+        role: error.role,
+      });
+    } else {
+      logger.error("Health check could not reach the database", {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+    }
   }
 
   const isHealthy = role !== null && role.rlsEnforced;
