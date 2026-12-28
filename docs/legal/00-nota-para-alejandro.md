@@ -1,6 +1,6 @@
 # Nota de cobertura — Documentos LGPD para el piloto en Clínica Chang
 
-> **Borrador, no es asesoría jurídica.** Los cuatro documentos de esta carpeta son minutas técnicas redactadas el 2026-12-13 a partir del código y la documentación del repositorio. Deben pasar por un(a) abogado(a) brasileño(a) (OAB) con experiencia en protección de datos y derecho sanitario antes de usarse con pacientes, clínicas o usuarios.
+> **Borrador, no es asesoría jurídica.** Los documentos de esta carpeta son minutas técnicas redactadas a partir del código y la documentación del repositorio (primer bloque el 2026-12-13; plan de incidentes, ROPA, RIPD y política de retención el 2026-12-28). Deben pasar por un(a) abogado(a) brasileño(a) (OAB) con experiencia en protección de datos y derecho sanitario antes de usarse con pacientes, clínicas o usuarios.
 
 ## 1. Qué es cada documento
 
@@ -10,6 +10,10 @@
 | [`termo-de-consentimento-cadastro.md`](./termo-de-consentimento-cadastro.md) | Sustituye la casilla actual del pre-cadastro: **ciencia** obligatoria del aviso + **consentimientos opcionales** separados. | Paciente o responsable al registrarse |
 | [`termos-de-uso-plataforma.md`](./termos-de-uso-plataforma.md) | Reglas de uso de la cuenta para secretarias, médicos, psicólogos y administradores; sigilo; tratamiento de los datos del propio usuario. | Cada usuario, aceptación en el primer login |
 | [`contrato-de-operador-dpa.md`](./contrato-de-operador-dpa.md) | Contrato art. 39 entre CuraDesk (operador) y la clínica (controladora): instrucciones, seguridad real (Anexo II), suboperadores (Anexo III), incidentes, auditoría, devolución y borrado. | CuraDesk y cada clínica, anexo al contrato comercial |
+| [`plano-de-resposta-a-incidentes.md`](./plano-de-resposta-a-incidentes.md) | Plan y runbook de respuesta a incidentes (art. 48 LGPD, Res. CD/ANPD nº 15/2024): detección, severidad, contención técnica en el stack real, aviso al controlador en 24 h, plantillas ANPD/titulares y registro interno de 5 años. | Equipo técnico y Encarregado de CuraDesk; referencia operativa para las clínicas |
+| [`registro-de-operacoes-art37.md`](./registro-de-operacoes-art37.md) | Inventario de las operaciones de tratamiento del operador (ROPA, art. 37 LGPD): tablas reales, categorías de datos, bases legales, retención, controles técnicos y suboperadores. | Encarregado de CuraDesk, clínicas controladoras y eventual fiscalización de la ANPD |
+| [`ripd-curadesk.md`](./ripd-curadesk.md) | Relatório de Impacto à Proteção de Dados Pessoais (RIPD, art. 38 LGPD): análisis de alto riesgo (salud, psicología, menores, SaaS multiclínica, R2), matriz de riesgos, mitigaciones reales y plan de acción residual. | Encarregado de CuraDesk y clínicas controladoras (base técnica para su RIPD) |
+| [`politica-de-retencao-e-descarte.md`](./politica-de-retencao-e-descarte.md) | Matriz de plazos de guarda y descarte (prontuario 20 años, psicología 5/20 años, `audit_logs`, enlaces públicos / Marco Civil, financiero 5 años, backups) distinguiendo lo ya automatizado de lo pendiente. | Equipo técnico y Encarregado de CuraDesk; referencia para las clínicas y auditorías |
 
 ## 2. Consentimiento vs. otras bases legales
 
@@ -49,7 +53,7 @@
 - Cláusulas de responsabilidad, CDC (si la clínica pequeña se considera consumidora) y art. 42 LGPD.
 - Si hace falta **RIPD** (relatório de impacto, art. 38) antes del piloto: con datos de salud y psicología, es muy recomendable.
 
-## 5. Tickets propuestos (1–6, 10 y 14 implementados; el resto, pendientes)
+## 5. Tickets propuestos (1–6, 10 y 14 implementados; 11–13 en borrador; 7–9 pendientes)
 
 1. **Ciencia + consentimientos persistidos en el pre-cadastro.** Sustituir la casilla `lgpdConsent` por la Parte A (ciencia, con enlace al aviso) y la Parte B (opcionales, desmarcados). Nueva tabla `patient_privacy_acknowledgements` / `patient_consents` (tipo, versión del texto, `granted`/`revoked`, `granted_at`, canal, actor, IP), append-only y con auditoría. Ajustar textos en `onboarding-form.tsx`, `onboarding-model.ts`, `onboarding-service.ts`. **Implementado 2026-12-16, commit b9c17eb**: tabla única `patient_privacy_records` (migración `0070`, `docs/06`), versión de texto `0.1-2026-12-16`; los pacientes anteriores quedan "Sem registro".
 2. **Ciencia y consentimientos en el cadastro de recepción** (ficha del paciente): mismos registros con actor = secretaria; mostrar el estado de cada consentimiento en la ficha y permitir revocar. **Implementado 2026-12-16, commit b9c17eb**: botón "Privacidade" en Recepção › Pacientes; revocar añade una fila, nunca edita.
@@ -61,18 +65,20 @@
 8. **Backups**: activar la réplica externa (ya obligatoria según `docs/11`) en un destino en Brasil o con cláusulas ANPD; **cifrar también las copias locales**; decidir bucket/prefijo por clínica para poder cumplir la devolución y el borrado.
 9. **Cifrado del disco del VPS** (o al menos de los volúmenes de PostgreSQL y anexos) y documentar quién tiene acceso root.
 10. **Flags por clínica**: mover `TV_SHOW_FULL_NAMES` y `VOICE_DICTATION_ENABLED` a ajustes por clínica, auditados, con aviso del riesgo al activarlos. **Implementado 2026-12-28**: columnas `tv_show_full_names_enabled` y `voice_dictation_enabled` (`DEFAULT false`, migración `0072`) en `clinics`, toggles con avisos de riesgo LGPD en Configurações, auditoría `CLINIC_SETTINGS_UPDATED` con cambios de bandera sin PII, `painel-service` leyendo la clínica activa y `FeatureFlagsProvider` movido a `AppShell`; variables globales retiradas de `.env.example` y `docker-compose.coolify.yml`.
-11. **Plan de respuesta a incidentes** en `docs/` (runbook: detección, contención, aviso al controlador en 24 h, plantilla de comunicación ANPD/titulares, registro de 5 años).
-12. **Registro de operaciones (art. 37) y RIPD** del CuraDesk como documentos en `docs/legal/`.
-13. **Política de retención de `audit_logs` y de registros de acceso** a enlaces públicos (hoy no hay plazo definido).
+11. **Plan de respuesta a incidentes** en `docs/legal/` (runbook: detección, contención, aviso al controlador en 24 h, plantilla de comunicación ANPD/titulares, registro de 5 años). **Borrador redactado 2026-12-28**: [`plano-de-resposta-a-incidentes.md`](./plano-de-resposta-a-incidentes.md) (pendiente de revisión jurídica OAB y rellenar contactos/confirmar `fail2ban` en el VPS).
+12. **Registro de operaciones (art. 37) y RIPD** del CuraDesk como documentos en `docs/legal/`. **Borrador redactado 2026-12-28**: [`registro-de-operacoes-art37.md`](./registro-de-operacoes-art37.md) y [`ripd-curadesk.md`](./ripd-curadesk.md) (pendientes de revisión jurídica OAB, confirmación del datacenter Hostinger y cierre de riesgos residuales de los tickets 7–9 y R2).
+13. **Política de retención de `audit_logs` y de registros de acceso** a enlaces públicos. **Borrador redactado 2026-12-28**: [`politica-de-retencao-e-descarte.md`](./politica-de-retencao-e-descarte.md) (matriz completa por tabla/volumen, diferenciando controles ya automatizados de tareas de poda/particionamiento pendientes; pendiente de revisión OAB/contable).
 14. **MFA obligatorio para `DOCTOR`** (pendiente en `docs/11`): refuerza el Anexo II del DPA. **Implementado 2026-12-28**: `DOCTOR` añadido a `MFA_REQUIRED_ROLES` (`ADMIN`, `PSYCHOLOGIST`, `DOCTOR`); solo `SECRETARY` queda con MFA opcional.
 
 ## 6. Hechos verificados en el repositorio
 
-- Multi-tenant con RLS forzada, papel de aplicación restringido (`docs/07`, `wiki/compliance/brazil-healthcare-invariants.md`).
-- Psicología cifrada AES-256-GCM en aplicación (`src/lib/psychology/crypto.ts`, `PSYCHOLOGY_ENCRYPTION_KEY`).
+- Multi-tenant con RLS forzada (`FORCE ROW LEVEL SECURITY`), papel de aplicación restringido `clinica_chang_app` y guarda fail-closed en arranque y `/api/health` (`docs/07`, `docs/09`, `wiki/compliance/brazil-healthcare-invariants.md`).
+- Psicología cifrada AES-256-GCM en aplicación (`src/lib/psychology/crypto.ts`, `PSYCHOLOGY_ENCRYPTION_KEY`, soporte de lectura de claves retiradas vía `PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS`; sin rascunhos locales en navegador).
 - MFA TOTP obligatorio para `ADMIN`, `PSYCHOLOGIST` y `DOCTOR` (opcional para `SECRETARY`); Argon2id; inactividad 30/15 min, 12 h absoluta (`docs/07` §seguridad).
-- Backups: diarios locales 30 días **sin cifrar**; réplica GPG/AES-256 + `rclone` a R2/S3 **aún desactivada** (`docs/09` §5, `docs/13`).
-- Enlaces: pre-cadastro y TCLE 24 h; documentos 72 h por defecto, máximo 30 días, últimos 4 dígitos del CPF, 5 intentos (`src/lib/documents/share-service.ts`, `src/lib/consents/consent-issuance.ts`).
+- Controles LGPD en base de datos y aplicación: `patient_privacy_records` (ciencia y consentimientos append-only, migración `0070`), `clinics.dpo_*` y aviso público `/privacidade/[clinicSlug]`, banderas LGPD por clínica `tv_show_full_names_enabled` y `voice_dictation_enabled` (`false` por defecto, migración `0072`), bandeja de solicitudes Art. 18 `data_subject_requests` + Declaração Completa Art. 19 II + exportación JSON (`schemaVersion: "1.0"`, migración `0073`) y aceptación obligatoria append-only de Termos de Uso en `user_terms_acceptances` (migración `0074`).
+- Borradores locales en el navegador (`src/lib/client/local-draft/`): solo para prontuário **médico** (nunca psicología) cuando falla el guardado, cifrados en IndexedDB con AES-256-GCM y clave no extraíble por `(userId, clinicId)`, TTL 24 h y borrado total al cerrar sesión.
+- Backups: diarios locales 30 días **sin cifrar**; réplica externa cifrada GPG/AES-256 + `rclone` a **Cloudflare R2 activa desde 2026-12-13** (`docs/09` §5, `docs/13`; pendiente validación jurídica del art. 33 para R2 o traslado a bucket en Brasil, y cifrado de las copias locales).
+- Enlaces: pre-cadastro (24 h por defecto, máx. 7 días) y TCLE 24 h; documentos 72 h por defecto, máximo 30 días, últimos 4 dígitos del CPF, 5 intentos (`src/lib/documents/share-service.ts`, `src/lib/consents/consent-issuance.ts`).
 - WhatsApp: solo enlaces `wa.me` que abre la recepción (`src/lib/client/patient-messages.ts`); no hay integración.
 - **No hay uso de Claude/Anthropic ni de ninguna IA** en `src/` ni en `package.json`; por eso Anthropic no figura como suboperador.
 - Terceros reales: ViaCEP (solo el CEP, desde el servidor) y el reconocimiento de voz del navegador si se activa el dictado.
