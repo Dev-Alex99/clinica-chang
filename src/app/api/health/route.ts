@@ -3,6 +3,7 @@ import { readPlatformRuntimeRole } from "@/db";
 import type { RuntimeRole } from "@/db/runtime-role";
 import { readBackupFreshness } from "@/lib/backup/backup-status-file";
 import { logger } from "@/lib/logger";
+import { readStorageDiskSpace } from "@/lib/storage/disk-space";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
  * are shown only to ADMIN, in Administração.
  */
 export async function GET() {
-  const backup = await readBackupFreshness();
+  const [backup, storage] = await Promise.all([readBackupFreshness(), readStorageDiskSpace()]);
   let role: RuntimeRole | null = null;
   try {
     role = await readPlatformRuntimeRole();
@@ -40,6 +41,7 @@ export async function GET() {
       service: "clinica-chang",
       database: { rlsEnforced: role?.rlsEnforced ?? false },
       backup: { status: backup.state, lastSuccessAgeHours: backup.lastSuccessAgeHours },
+      storage,
       timestamp: new Date().toISOString(),
     },
     { status: isHealthy ? 200 : 503, headers: { "Cache-Control": "no-store" } },

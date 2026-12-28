@@ -1,5 +1,6 @@
 import { closeDbPool } from "@/db";
 import { createTenantScope } from "@/db/tenant-scope";
+import { createAttachmentObjectStoreJanitor } from "@/lib/storage/attachment-object-store";
 import {
   createDocumentObjectStore,
   createDocumentObjectStoreJanitor,
@@ -37,6 +38,7 @@ async function main(): Promise<void> {
       },
       documentStore: createDocumentObjectStore(),
       janitor: createDocumentObjectStoreJanitor(),
+      attachmentJanitor: createAttachmentObjectStoreJanitor(),
       stdout: process.stdout,
       stderr: process.stderr,
     };

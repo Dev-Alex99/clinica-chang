@@ -144,6 +144,7 @@ const ACTION_CATEGORY: Readonly<Record<AuditAction, AuditActionCategory>> = {
   ATTACHMENT_LISTED: "read",
   ATTACHMENT_UPLOADED: "write",
   ATTACHMENT_DOWNLOADED: "read",
+  ATTACHMENT_ORPHAN_OBJECT_DELETED: "admin",
   CONSENT_TERM_CREATED: "write",
   CONSENT_TERM_REISSUED: "write",
   CONSENT_TERM_SIGNED: "write",

@@ -120,6 +120,7 @@ export const AUDIT_ACTIONS = {
   ATTACHMENT_LISTED: "Anexos consultados",
   ATTACHMENT_UPLOADED: "Anexo enviado",
   ATTACHMENT_DOWNLOADED: "Anexo baixado",
+  ATTACHMENT_ORPHAN_OBJECT_DELETED: "Arquivo órfão de anexo removido",
   CONSENT_TERM_CREATED: "Termo de consentimento criado",
   CONSENT_TERM_REISSUED: "Novo link de termo de consentimento gerado",
   CONSENT_TERM_SIGNED: "Termo de consentimento assinado",

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
-import { dirname, resolve, sep } from "node:path";
+import { unlink } from "node:fs/promises";
+import { resolve, sep } from "node:path";
 import { and, desc, eq } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -21,6 +21,12 @@ import {
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { assertObjectKeyBelongsToClinic, clinicObjectKey } from "@/lib/storage/clinic-object-store";
+import {
+  ATTACHMENT_BUCKET_NAME,
+  resolveAttachmentStorageDir,
+} from "@/lib/storage/attachment-object-store";
+import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
+import type { LocalObjectStoreFs } from "@/lib/storage/local-object-store";
 
 export const ALLOWED_ATTACHMENT_MIME_TYPES = [
   "image/jpeg",
@@ -56,19 +62,22 @@ export interface AttachmentStorage {
 
 /**
  * Local filesystem adapter under `storage/attachments/` with strict
- * path-traversal protection and UUID-only object keys.
+ * path-traversal protection, UUID-only object keys, and atomic write-once
+ * publishing via `LocalFilesystemObjectStore.putImmutable`.
  */
 export class LocalFilesystemAttachmentStorage implements AttachmentStorage {
   public readonly bucketName: string;
   private readonly baseDir: string;
+  private readonly objectStore: LocalFilesystemObjectStore;
 
   constructor(
-    baseDir: string = process.env.ATTACHMENT_STORAGE_DIR ??
-      resolve(process.cwd(), "storage", "attachments"),
-    bucketName: string = "local-clinica-chang-attachments",
+    baseDir: string = resolveAttachmentStorageDir(),
+    bucketName: string = ATTACHMENT_BUCKET_NAME,
+    fsOps?: Partial<LocalObjectStoreFs>,
   ) {
     this.baseDir = resolve(baseDir);
     this.bucketName = bucketName;
+    this.objectStore = new LocalFilesystemObjectStore(this.baseDir, this.bucketName, fsOps);
   }
 
   private resolveSafePath(key: string): string {
@@ -85,16 +94,14 @@ export class LocalFilesystemAttachmentStorage implements AttachmentStorage {
     return fullPath;
   }
 
-  public async putObject(key: string, data: Uint8Array, _contentType: string): Promise<void> {
-    const targetPath = this.resolveSafePath(key);
-    await mkdir(dirname(targetPath), { recursive: true });
-    await writeFile(targetPath, data);
+  public async putObject(key: string, data: Uint8Array, contentType: string): Promise<void> {
+    this.resolveSafePath(key);
+    await this.objectStore.putImmutable(key, data, contentType);
   }
 
   public async getObject(key: string): Promise<Uint8Array> {
-    const targetPath = this.resolveSafePath(key);
-    const buffer = await readFile(targetPath);
-    return new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    this.resolveSafePath(key);
+    return this.objectStore.get(key);
   }
 
   public async deleteObject(key: string): Promise<void> {

@@ -11,6 +11,26 @@ import {
 
 const READ_ONLY_FILE_MODE = 0o444;
 
+export interface LocalObjectStoreFileHandle {
+  writeFile(data: Uint8Array): Promise<void>;
+  sync(): Promise<void>;
+  close(): Promise<void>;
+}
+
+export interface LocalObjectStoreFs {
+  readonly mkdir: typeof mkdir;
+  readonly open: (
+    path: string,
+    flags: string,
+    mode?: number,
+  ) => Promise<LocalObjectStoreFileHandle>;
+  readonly link: typeof link;
+  readonly unlink: typeof unlink;
+  readonly readFile: typeof readFile;
+}
+
+const DEFAULT_FS: LocalObjectStoreFs = { mkdir, open, link, unlink, readFile };
+
 export function hasErrorCode(error: unknown, code: string): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === code;
 }
@@ -28,8 +48,8 @@ export function resolveObjectPath(baseDir: string, key: string): string {
 }
 
 /** Flushes a directory entry (a new link) to disk. */
-async function syncDirectory(directory: string): Promise<void> {
-  const handle = await open(directory, "r");
+async function syncDirectory(directory: string, openFn: LocalObjectStoreFs["open"]): Promise<void> {
+  const handle = await openFn(directory, "r");
   try {
     await handle.sync();
   } finally {
@@ -45,10 +65,12 @@ async function syncDirectory(directory: string): Promise<void> {
 export class LocalFilesystemObjectStore implements ImmutableObjectStore {
   public readonly bucketName: string;
   private readonly baseDir: string;
+  private readonly fs: LocalObjectStoreFs;
 
-  constructor(baseDir: string, bucketName: string) {
+  constructor(baseDir: string, bucketName: string, fsOps: Partial<LocalObjectStoreFs> = {}) {
     this.baseDir = resolve(baseDir);
     this.bucketName = bucketName;
+    this.fs = { ...DEFAULT_FS, ...fsOps };
   }
 
   private resolveSafePath(key: string): string {
@@ -58,38 +80,55 @@ export class LocalFilesystemObjectStore implements ImmutableObjectStore {
   /**
    * Writes and fsyncs a temporary file in the target directory, publishes it with
    * `link` (which fails atomically with `EEXIST` when the key exists), then removes
-   * the temporary name and fsyncs the directory. A crash leaves at most an unreferenced
-   * `*.partial` file, which the orphan reconciliation removes.
+   * the temporary name and fsyncs the directory. Any failure after creating the
+   * temporary file unlinks it immediately; only a hard crash can leave a `*.partial`
+   * file behind, which the orphan reconciliation removes.
    */
   public async putImmutable(key: string, bytes: Uint8Array, _contentType: string): Promise<void> {
     const targetPath = this.resolveSafePath(key);
     const directory = dirname(targetPath);
     const temporaryPath = `${targetPath}.${randomUUID()}.partial`;
-    await mkdir(directory, { recursive: true });
-    const handle = await open(temporaryPath, "wx", READ_ONLY_FILE_MODE);
+    await this.fs.mkdir(directory, { recursive: true });
+    const handle = await this.fs.open(temporaryPath, "wx", READ_ONLY_FILE_MODE);
+    let tempCreated = true;
     try {
-      await handle.writeFile(bytes);
-      await handle.sync();
-    } finally {
-      await handle.close();
-    }
-    try {
-      await link(temporaryPath, targetPath);
+      let writeError: unknown = null;
+      try {
+        await handle.writeFile(bytes);
+        await handle.sync();
+      } catch (error: unknown) {
+        writeError = error;
+        throw error;
+      } finally {
+        if (writeError !== null) {
+          await handle.close().catch(() => undefined);
+        } else {
+          await handle.close();
+        }
+      }
+      try {
+        await this.fs.link(temporaryPath, targetPath);
+      } catch (error: unknown) {
+        if (hasErrorCode(error, "EEXIST")) {
+          throw new ObjectAlreadyExistsError(key);
+        }
+        throw error;
+      }
+      await this.fs.unlink(temporaryPath);
+      tempCreated = false;
+      await syncDirectory(directory, this.fs.open);
     } catch (error: unknown) {
-      if (hasErrorCode(error, "EEXIST")) {
-        throw new ObjectAlreadyExistsError(key);
+      if (tempCreated) {
+        await this.fs.unlink(temporaryPath).catch(() => undefined);
       }
       throw error;
-    } finally {
-      await unlink(temporaryPath);
-      await syncDirectory(directory);
     }
   }
 
   public async get(key: string): Promise<Uint8Array> {
     const targetPath = this.resolveSafePath(key);
     try {
-      const buffer = await readFile(targetPath);
+      const buffer = await this.fs.readFile(targetPath);
       return new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
     } catch (error: unknown) {
       if (hasErrorCode(error, "ENOENT")) {

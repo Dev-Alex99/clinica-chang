@@ -5,9 +5,13 @@ import type { ClinicId } from "@/db/clinic-id";
 import { backfillMissingDocumentPdfs } from "@/lib/documents/backfill-document-pdfs";
 import {
   DEFAULT_ORPHAN_MIN_AGE_MS,
+  reconcileOrphanAttachmentObjects,
   reconcileOrphanDocumentObjects,
 } from "@/lib/documents/reconcile-document-objects";
-import type { OpenClinicScope } from "@/lib/documents/reconcile-document-objects";
+import type {
+  OpenClinicScope,
+  OrphanReconciliationReport,
+} from "@/lib/documents/reconcile-document-objects";
 import type { ImmutableObjectStore, ObjectStoreJanitor } from "@/lib/storage/object-store";
 
 export interface TextSink {
@@ -21,6 +25,7 @@ export interface DocumentsMaintenanceDependencies {
   readonly listClinics: () => Promise<readonly ClinicId[]>;
   readonly documentStore: ImmutableObjectStore;
   readonly janitor: ObjectStoreJanitor;
+  readonly attachmentJanitor: ObjectStoreJanitor;
   readonly stdout: TextSink;
   readonly stderr: TextSink;
 }
@@ -33,9 +38,9 @@ export const DOCUMENTS_MAINTENANCE_USAGE = `Usage:
       without a stored PDF (or only the given ones). Idempotent: a second run
       archives nothing. Only clinic nº 1 has documents issued before PDFs were stored.
   documents-maintenance reconcile-orphans (--clinic <uuid> | --all-clinics) [--apply] [--min-age-minutes <n>]
-      Lists stored document objects that no clinical_document_files row of their
-      clinic references. Deletes them only with --apply. Objects younger than --min-age-minutes
-      (default ${DEFAULT_ORPHAN_MIN_AGE_MS / 60_000}) are never reported.
+      Lists stored document objects (clinical_document_files) and attachment objects
+      (attachments) that no row of their clinic references. Deletes them only with --apply.
+      Objects younger than --min-age-minutes (default ${DEFAULT_ORPHAN_MIN_AGE_MS / 60_000}) are never reported.
   --all-clinics lists the clinics with the owner's credentials (MIGRATION_DATABASE_URL);
   objects of a clinic it does not list are never touched.
 `;
@@ -135,6 +140,31 @@ async function runBackfill(
   return failures > 0 ? EXIT_FAILURES : EXIT_OK;
 }
 
+function writeReconcileReport(
+  label: string,
+  bucketName: string,
+  clinicCount: number,
+  allClinics: boolean,
+  report: OrphanReconciliationReport,
+  stdout: TextSink,
+): void {
+  for (const orphan of report.orphans) {
+    stdout.write(
+      `  orphan key=${orphan.key} bytes=${orphan.byteSize} modified=${orphan.lastModified.toISOString()}\n`,
+    );
+  }
+  stdout.write(
+    `${label} (${bucketName}, ${clinicCount} clinic(s)): ` +
+      `${report.scanned} scanned, ${report.orphans.length} orphan(s), ${report.deleted.length} deleted, ` +
+      `${report.recentUnreferenced} too recent to judge\n`,
+  );
+  if (allClinics && report.outsideClinics > 0) {
+    stdout.write(
+      `Warning: ${report.outsideClinics} object(s) of unlisted clinics left untouched.\n`,
+    );
+  }
+}
+
 async function runReconcile(
   values: CommandValues,
   deps: DocumentsMaintenanceDependencies,
@@ -147,30 +177,37 @@ async function runReconcile(
     minAgeMinutes: values["min-age-minutes"],
   });
   const clinicIds = await chosenClinics(values, deps);
-  const report = await reconcileOrphanDocumentObjects(
+  const reconcileOptions = {
+    apply,
+    clinicIds,
+    ...(minAgeMinutes === undefined ? {} : { minAgeMs: minAgeMinutes * 60_000 }),
+  };
+  const documentReport = await reconcileOrphanDocumentObjects(
     deps.janitor,
-    {
-      apply,
-      clinicIds,
-      ...(minAgeMinutes === undefined ? {} : { minAgeMs: minAgeMinutes * 60_000 }),
-    },
+    reconcileOptions,
     deps.openScope,
   );
-  for (const orphan of report.orphans) {
-    deps.stdout.write(
-      `  orphan key=${orphan.key} bytes=${orphan.byteSize} modified=${orphan.lastModified.toISOString()}\n`,
-    );
-  }
-  deps.stdout.write(
-    `Document object reconciliation (${deps.janitor.bucketName}, ${clinicIds.length} clinic(s)): ` +
-      `${report.scanned} scanned, ${report.orphans.length} orphan(s), ${report.deleted.length} deleted, ` +
-      `${report.recentUnreferenced} too recent to judge\n`,
+  writeReconcileReport(
+    "Document object reconciliation",
+    deps.janitor.bucketName,
+    clinicIds.length,
+    values["all-clinics"],
+    documentReport,
+    deps.stdout,
   );
-  if (values["all-clinics"] && report.outsideClinics > 0) {
-    deps.stdout.write(
-      `Warning: ${report.outsideClinics} object(s) of unlisted clinics left untouched.\n`,
-    );
-  }
+  const attachmentReport = await reconcileOrphanAttachmentObjects(
+    deps.attachmentJanitor,
+    reconcileOptions,
+    deps.openScope,
+  );
+  writeReconcileReport(
+    "Attachment object reconciliation",
+    deps.attachmentJanitor.bucketName,
+    clinicIds.length,
+    values["all-clinics"],
+    attachmentReport,
+    deps.stdout,
+  );
   if (!apply) {
     deps.stdout.write("Dry run: nothing deleted. Re-run with --apply to delete.\n");
   }

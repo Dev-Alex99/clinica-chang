@@ -19,6 +19,13 @@ const healthBodySchema = z.object({
       lastSuccessAgeHours: z.number().int().nullable(),
     })
     .strict(),
+  storage: z
+    .object({
+      status: z.enum(["ok", "low", "critical", "unknown"]),
+      freeBytes: z.number().int().nonnegative().nullable(),
+      totalBytes: z.number().int().nonnegative().nullable(),
+    })
+    .strict(),
 });
 type HealthBody = z.infer<typeof healthBodySchema>;
 
@@ -155,5 +162,31 @@ describe("GET /api/health reports how old the last good backup is", () => {
 
     expect(status).toBe(200);
     expect(body.backup).toEqual({ status: "unknown", lastSuccessAgeHours: null });
+  });
+});
+
+describe("GET /api/health reports free disk space of the data volume", () => {
+  let storageDir = "";
+
+  beforeEach(async () => {
+    storageDir = await mkdtemp(join(tmpdir(), "health-storage-"));
+  });
+
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await rm(storageDir, { recursive: true, force: true });
+  });
+
+  it("reports freeBytes and totalBytes for the configured storage volume without exposing its path", async () => {
+    vi.stubEnv("ATTACHMENT_STORAGE_DIR", storageDir);
+    const { status, body } = await checkHealth(
+      withSessionRole(inject("testDatabaseUrl"), "clinica_chang_app"),
+    );
+
+    expect(status).toBe(200);
+    expect(["ok", "low", "critical"]).toContain(body.storage.status);
+    expect(body.storage.freeBytes).toBeGreaterThanOrEqual(0);
+    expect(body.storage.totalBytes).toBeGreaterThan(0);
+    expect(JSON.stringify(body)).not.toContain(storageDir);
   });
 });

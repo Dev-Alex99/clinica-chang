@@ -332,11 +332,11 @@ export async function addReportImages(
       sha256: createHash("sha256").update(file.data).digest("hex"),
     };
   });
-  for (const item of stored) {
-    await storage.putObject(item.storageKey, item.file.data, item.mimeType);
-  }
-
   try {
+    for (const item of stored) {
+      await storage.putObject(item.storageKey, item.file.data, item.mimeType);
+    }
+
     return await auditRefusalAfterRollback(
       scope,
       actor,

@@ -18,7 +18,9 @@ describe("documents maintenance command", () => {
   let databases: TestDatabases;
   let clinic: TestClinic;
   let storageDir: string;
+  let attachmentStorageDir: string;
   let store: LocalFilesystemObjectStore;
+  let attachmentStore: LocalFilesystemObjectStore;
   let stdout: string[];
   let stderr: string[];
 
@@ -29,6 +31,10 @@ describe("documents maintenance command", () => {
       listClinics: async () => [LEGACY_CLINIC_ID, clinic.clinicId],
       documentStore: store,
       janitor: new LocalFilesystemObjectStoreJanitor(storageDir, "cli-test-documents"),
+      attachmentJanitor: new LocalFilesystemObjectStoreJanitor(
+        attachmentStorageDir,
+        "cli-test-attachments",
+      ),
       stdout: { write: (text) => stdout.push(text) },
       stderr: { write: (text) => stderr.push(text) },
     };
@@ -43,9 +49,17 @@ describe("documents maintenance command", () => {
     return key;
   }
 
-  async function exists(key: string): Promise<boolean> {
+  async function leaveOldAttachmentOrphan(inClinic?: TestClinic): Promise<string> {
+    const path = `ultrasound_image/${generateUuidV7()}.png`;
+    const key = inClinic === undefined ? path : `clinics/${inClinic.clinicId}/${path}`;
+    await attachmentStore.putImmutable(key, new Uint8Array([0x89, 0x50, 0x4e, 0x47]), "image/png");
+    await utimes(join(attachmentStorageDir, key), THREE_HOURS_AGO, THREE_HOURS_AGO);
+    return key;
+  }
+
+  async function exists(key: string, root: string = storageDir): Promise<boolean> {
     try {
-      await access(join(storageDir, key));
+      await access(join(root, key));
       return true;
     } catch {
       return false;
@@ -59,11 +73,14 @@ describe("documents maintenance command", () => {
 
   beforeEach(async () => {
     storageDir = await mkdtemp(join(tmpdir(), "clinica-chang-documents-cli-"));
+    attachmentStorageDir = await mkdtemp(join(tmpdir(), "clinica-chang-attachments-cli-"));
     store = new LocalFilesystemObjectStore(storageDir, "cli-test-documents");
+    attachmentStore = new LocalFilesystemObjectStore(attachmentStorageDir, "cli-test-attachments");
     stdout = [];
     stderr = [];
     return async () => {
       await rm(storageDir, { recursive: true, force: true });
+      await rm(attachmentStorageDir, { recursive: true, force: true });
     };
   });
 
@@ -219,6 +236,33 @@ describe("documents maintenance command", () => {
     ).toBe(2);
 
     expect(stderr.join("")).toContain("Usage:");
+  });
+
+  it("reconcile-orphans also scans and deletes attachment orphans alongside document orphans", async () => {
+    const docOrphan = await leaveOldOrphan(clinic);
+    const attOrphan = await leaveOldAttachmentOrphan(clinic);
+
+    const dryExit = await runDocumentsMaintenance(
+      ["reconcile-orphans", "--clinic", clinic.clinicId],
+      dependencies(),
+    );
+    expect(dryExit).toBe(0);
+    expect(stdout.join("")).toContain(docOrphan);
+    expect(stdout.join("")).toContain(attOrphan);
+    expect(stdout.join("")).toContain("Attachment object reconciliation");
+    expect(await exists(attOrphan, attachmentStorageDir)).toBe(true);
+
+    stdout = [];
+    const applyExit = await runDocumentsMaintenance(
+      ["reconcile-orphans", "--clinic", clinic.clinicId, "--apply"],
+      dependencies(),
+    );
+    expect(applyExit).toBe(0);
+    expect(stdout.join("")).toContain(
+      "Attachment object reconciliation (cli-test-attachments, 1 clinic(s)): 1 scanned, 1 orphan(s), 1 deleted",
+    );
+    expect(await exists(docOrphan)).toBe(false);
+    expect(await exists(attOrphan, attachmentStorageDir)).toBe(false);
   });
 
   it("prints the usage on stdout and succeeds when asked for --help", async () => {
