@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { PrivacyNoticeView } from "@/components/public/privacy-notice-view";
 import { PublicPageShell } from "@/components/public/public-page-shell";
 import { getPlatformName } from "@/lib/env";
@@ -12,20 +13,28 @@ interface PrivacyNoticePageProps {
   readonly params: Promise<{ readonly clinicSlug: string }>;
 }
 
+const loadPrivacyNotice = cache((clinicSlug: string) => getPublicPrivacyNotice(clinicSlug));
+
 export async function generateMetadata({ params }: PrivacyNoticePageProps): Promise<Metadata> {
   const { clinicSlug } = await params;
-  const clinic = await getPublicPrivacyNotice(clinicSlug);
-  const name = clinic?.displayName ?? getPlatformName();
+  const clinic = await loadPrivacyNotice(clinicSlug);
+  const platformName = getPlatformName();
+  if (clinic === null) {
+    return {
+      title: `Aviso de privacidade não encontrado — ${platformName}`,
+      robots: { index: false, follow: false },
+    };
+  }
   return {
-    title: `Aviso de Privacidade — ${name}`,
-    description: `Como a ${name} trata os dados pessoais e de saúde dos seus pacientes (LGPD).`,
+    title: `Aviso de Privacidade — ${clinic.displayName}`,
+    description: `Como a ${clinic.displayName} trata os dados pessoais e de saúde dos seus pacientes (LGPD).`,
   };
 }
 
 /** The patient privacy notice of one clinic (LGPD art. 9), public, with its own data filled in. */
 export default async function PrivacyNoticePage({ params }: PrivacyNoticePageProps) {
   const { clinicSlug } = await params;
-  const clinic = await getPublicPrivacyNotice(clinicSlug);
+  const clinic = await loadPrivacyNotice(clinicSlug);
   if (clinic === null) {
     notFound();
   }

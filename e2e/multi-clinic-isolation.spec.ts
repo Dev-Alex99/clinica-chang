@@ -82,9 +82,10 @@ test("a user of clinic B finds nothing of clinic A, and only a shared link opens
   });
 
   await test.step("pasting the URL of a clinic A encounter shows the not-found page", async () => {
-    // The root loading boundary streams the response, so the status is already sent (200) when
-    // the page calls notFound(): what the user gets is the not-found page itself.
-    await clinicBUser.goto(`/atendimento/${CLINIC_CHANG_QUEUE_PATIENT.encounterId}`);
+    const response = await clinicBUser.goto(
+      `/atendimento/${CLINIC_CHANG_QUEUE_PATIENT.encounterId}`,
+    );
+    expect(response?.status()).toBe(404);
     await expect(
       clinicBUser.getByRole("heading", { level: 1, name: "Página não encontrada" }),
     ).toBeVisible();

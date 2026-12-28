@@ -90,6 +90,12 @@ test("pre-cadastro records the privacy notice acknowledgement and the reception 
     await expect(visitor.locator('a[href^="/privacidade/"]')).toHaveCount(0);
     await expect(visitor.getByText(/Clínica Chang|Clínica Demo Ilhéus/)).toHaveCount(0);
     await expectNoSeriousAccessibilityViolations(visitor, "the privacy notices page");
+
+    const missingResponse = await visitor.goto("/privacidade/clinica-que-nao-existe");
+    expect(missingResponse?.status()).toBe(404);
+    await expect(
+      visitor.getByRole("heading", { level: 1, name: "Aviso de privacidade não encontrado" }),
+    ).toBeVisible();
     await context.close();
   });
 
